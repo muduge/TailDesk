@@ -1,0 +1,99 @@
+/build
+/target
+.vscode
+.idea
+.DS_Store
+.env
+extractor
+__pycache__
+src/version.rs
+*dmg
+*exe
+*tgz
+cert.pfx
+*.bak
+*png
+*svg
+*jpg
+**pdb
+src/bridge_generated.rs
+src/bridge_generated.io.rs
+*deb
+rustdesk
+*.cache
+# appimage
+appimage/AppDir
+appimage/*.AppImage
+appimage/appimage-build
+appimage/*.xz
+# flutter
+flutter/linux/build/**
+flutter/linux/cmake-build-debug/**
+# flatpak
+flatpak/.flatpak-builder/**
+flatpak/ccache/**
+flatpak/.flatpak-builder/build/**
+flatpak/.flatpak-builder/shared-modules/**
+flatpak/.flatpak-builder/shared-modules/*.tar.xz
+flatpak/.flatpak-builder/debian-binary
+flatpak/build/**
+flatpak/repo/**
+flatpak/*.flatpak
+# bridge file
+lib/generated_bridge.dart
+# vscode devcontainer
+.gitconfig
+.vscode-server/
+.ssh
+.devcontainer/.*
+# build cache in examples
+examples/**/target/
+# ===
+vcpkg_installed
+flutter/lib/generated_plugin_registrant.dart
+# Android signing credentials (keep key.properties outside the repository)
+key.properties
+flutter/android/key.properties
+flutter/web/
+# libdrmtap is cloned at build time by build.py (not a submodule)
+/third_party/libdrmtap/
+# Local git worktrees
+.worktrees/
+
+# SealDesk application icon source and Flutter raster fallback
+!/res/sealdesk-icon.svg
+!/flutter/assets/icon.png
+!/res/sealdesk-icon-small.svg
+!/res/sealdesk-icon-approved.png
+!/res/sealdesk-icon-approved-sheet.png
+!/res/sealdesk-icon-monochrome.png
+!/flutter/android/app/src/main/res/mipmap-mdpi/ic_launcher_monochrome.png
+!/flutter/android/app/src/main/res/mipmap-hdpi/ic_launcher_monochrome.png
+!/flutter/android/app/src/main/res/mipmap-xhdpi/ic_launcher_monochrome.png
+!/flutter/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_monochrome.png
+!/flutter/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_monochrome.png
+!/flutter/android/app/src/main/res/mipmap-mdpi/ic_launcher_background.png
+!/flutter/android/app/src/main/res/mipmap-hdpi/ic_launcher_background.png
+!/flutter/android/app/src/main/res/mipmap-xhdpi/ic_launcher_background.png
+!/flutter/android/app/src/main/res/mipmap-xxhdpi/ic_launcher_background.png
+!/flutter/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_background.png
+
+# Private local configuration, credentials, and generated packages
+.env.*
+!.env.example
+!.env.template
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.apk
+*.aab
+*.apk.sha256
+*.aab.sha256
+*.deb.sha256
+/tmp/
+/flutter/android/build/
+
+# SealDesk does not configure Firebase clients
+google-services.json
+GoogleService-Info.plist

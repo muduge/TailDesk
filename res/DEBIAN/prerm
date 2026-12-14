@@ -1,0 +1,8 @@
+#!/bin/bash
+set -e
+
+case "$1" in
+    remove|upgrade)
+        rm -f /usr/bin/sealdesk
+        ;;
+esac

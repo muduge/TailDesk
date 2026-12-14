@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 722 722" width="722" height="722">
+  <defs>
+    <radialGradient id="plateGrad" cx="0.42" cy="0.35" r="0.8">
+      <stop offset="0" stop-color="#13718D"/>
+      <stop offset="0.75" stop-color="#0D5D77"/>
+      <stop offset="1" stop-color="#08455D"/>
+    </radialGradient>
+    <linearGradient id="bevel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.32"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="1" stop-color="#021E2A" stop-opacity="0.35"/>
+    </linearGradient>
+    <radialGradient id="fur" cx="0.5" cy="0.3" r="0.72">
+      <stop offset="0" stop-color="#FFFFFD"/>
+      <stop offset="0.55" stop-color="#F6F7F4"/>
+      <stop offset="0.82" stop-color="#D8E2E4"/>
+      <stop offset="1" stop-color="#AFC3C8"/>
+    </radialGradient>
+    <linearGradient id="belly" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0.55" stop-color="#9DB6BC" stop-opacity="0"/>
+      <stop offset="1" stop-color="#9DB6BC" stop-opacity="0.5"/>
+    </linearGradient>
+    <linearGradient id="paw" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFD"/>
+      <stop offset="0.6" stop-color="#EEF2F1"/>
+      <stop offset="1" stop-color="#C6D5D8"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#93DECD"/>
+      <stop offset="1" stop-color="#58AC9D"/>
+    </linearGradient>
+    <linearGradient id="mintBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6FC5B5"/>
+      <stop offset="1" stop-color="#4F9F92"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#FFE9A3"/>
+      <stop offset="0.45" stop-color="#F0BE4A"/>
+      <stop offset="1" stop-color="#B37A16"/>
+    </linearGradient>
+    <linearGradient id="cord" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2D6574"/>
+      <stop offset="1" stop-color="#143A45"/>
+    </linearGradient>
+    <clipPath id="plateClip">
+      <rect x="16" y="30" width="690" height="662" rx="150"/>
+    </clipPath>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0B3340" flood-opacity="0.28"/>
+    </filter>
+    <filter id="pawShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="-3" stdDeviation="9" flood-color="#5E7D86" flood-opacity="0.55"/>
+    </filter>
+    <filter id="lockShadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#1E3F3A" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+
+  <g id="plate">
+    <rect x="16" y="30" width="690" height="662" rx="150" fill="url(#plateGrad)"/>
+    <rect x="20" y="34" width="682" height="654" rx="146" fill="none" stroke="url(#bevel)" stroke-width="8"/>
+  </g>
+
+  <g id="subject" clip-path="url(#plateClip)">
+    <g filter="url(#soft)">
+      <path d="M361 132 C470 132 560 200 595 330 C620 420 670 480 688 560 C700 625 650 690 562 690 L160 690 C72 690 22 625 34 560 C52 480 102 420 127 330 C162 200 252 132 361 132 Z" fill="url(#fur)"/>
+    </g>
+    <path d="M361 132 C470 132 560 200 595 330 C620 420 670 480 688 560 C700 625 650 690 562 690 L160 690 C72 690 22 625 34 560 C52 480 102 420 127 330 C162 200 252 132 361 132 Z" fill="url(#belly)"/>
+
+    <ellipse cx="248" cy="298" rx="27" ry="25" fill="#0F1E28"/>
+    <ellipse cx="474" cy="298" rx="27" ry="25" fill="#0F1E28"/>
+    <circle cx="257" cy="289" r="7" fill="#FFFFFF" opacity="0.85"/>
+    <circle cx="483" cy="289" r="7" fill="#FFFFFF" opacity="0.85"/>
+    <path d="M306 324 C303 296 419 296 416 324 C413 350 386 358 372 368 L372 388 C372 400 350 400 350 388 L350 368 C336 358 309 350 306 324 Z" fill="#0F1E28"/>
+    <ellipse cx="342" cy="313" rx="20" ry="7" fill="#FFFFFF" opacity="0.18"/>
+    <g stroke="#0F1E28" stroke-width="13" stroke-linecap="round" fill="none">
+      <path d="M170 352 Q205 345 242 349"/>
+      <path d="M178 392 Q210 377 240 371"/>
+      <path d="M552 352 Q517 345 480 349"/>
+      <path d="M544 392 Q512 377 482 371"/>
+    </g>
+
+    <path d="M258 600 Q260 562 300 558 L422 558 Q462 562 464 600 L466 690 L256 690 Z" fill="url(#mintBody)"/>
+    <path d="M262 486 L250 388 Q300 396 336 428 Z" fill="url(#mint)"/>
+    <path d="M460 486 L472 388 Q422 396 386 428 Z" fill="url(#mint)"/>
+    <path d="M274 462 L266 410 Q294 416 314 434 Z" fill="#B7EEE2"/>
+    <path d="M448 462 L456 410 Q428 416 408 434 Z" fill="#B7EEE2"/>
+    <ellipse cx="361" cy="500" rx="118" ry="96" fill="url(#mint)"/>
+    <ellipse cx="305" cy="506" rx="17" ry="18" fill="#0F1E28"/>
+    <ellipse cx="417" cy="506" rx="17" ry="18" fill="#0F1E28"/>
+    <circle cx="311" cy="499" r="5" fill="#FFFFFF" opacity="0.85"/>
+    <circle cx="423" cy="499" r="5" fill="#FFFFFF" opacity="0.85"/>
+    <path d="M344 520 Q361 512 378 520 Q376 530 361 538 Q346 530 344 520 Z" fill="#0F1E28"/>
+    <path d="M361 536 Q354 546 346 543 M361 536 Q368 546 376 543" stroke="#0F1E28" stroke-width="3" fill="none" stroke-linecap="round"/>
+
+    <!-- cord collar with hanging lock: shackle loops over the cord -->
+    <g filter="url(#lockShadow)">
+      <path d="M347 622 V606 Q347 590 361 590 Q375 590 375 606 V622" fill="none" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <path d="M272 584 Q361 622 450 584" fill="none" stroke="url(#cord)" stroke-width="9" stroke-linecap="round"/>
+    <path d="M276 582 Q361 618 446 582" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M375 600 V622" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+    <g filter="url(#lockShadow)">
+      <rect x="340" y="616" width="42" height="36" rx="8" fill="url(#gold)"/>
+    </g>
+    <rect x="344" y="619" width="34" height="6" rx="3" fill="#FFFFFF" opacity="0.35"/>
+    <circle cx="361" cy="631" r="5" fill="#6E4A10"/>
+    <rect x="359" y="632" width="4" height="11" rx="2" fill="#6E4A10"/>
+
+    <g filter="url(#pawShadow)" stroke="#C2D2D6" stroke-width="3">
+      <path d="M40 588 C64 542 138 512 198 512 C246 512 278 540 296 574 C312 608 312 644 298 668 C284 690 250 690 200 690 L130 690 C70 682 36 646 40 588 Z" fill="url(#paw)"/>
+      <path d="M682 588 C658 542 584 512 524 512 C476 512 444 540 426 574 C410 608 410 644 424 668 C438 690 472 690 522 690 L592 690 C652 682 686 646 682 588 Z" fill="url(#paw)"/>
+    </g>
+
+    <g stroke="#0F1E28" stroke-width="4" stroke-linecap="round" fill="none">
+      <path d="M272 542 Q298 540 326 545"/>
+      <path d="M278 560 Q302 552 326 552"/>
+      <path d="M450 542 Q424 540 396 545"/>
+      <path d="M444 560 Q420 552 396 552"/>
+    </g>
+  </g>
+</svg>
