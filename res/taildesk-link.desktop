@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=TailDesk
+NoDisplay=true
+MimeType=x-scheme-handler/taildesk;
+TryExec=taildesk
+Exec=taildesk %u
+Icon=com.runseal.taildesk
+Terminal=false
+Type=Application
+StartupNotify=false
+StartupWMClass=taildesk

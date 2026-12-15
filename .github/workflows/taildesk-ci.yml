@@ -151,7 +151,7 @@ jobs:
       - name: Build TailDesk (Windows x64)
         timeout-minutes: 70
         run: |
-          python build.py --portable --flutter --skip-portable-pack --hwcodec --vram
+          python build.py --portable --flutter --skip-portable-pack
 
       - name: Collect Windows bundle
         run: |
@@ -348,6 +348,17 @@ jobs:
           BINDGEN_EXTRA_CLANG_ARGS: "--target=aarch64-linux-android21 --sysroot=${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
           TAILCAT_CC: ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang
         run: bash flutter/ndk_arm64.sh
+
+      - name: Free runner disk before Gradle
+        if: always()
+        run: |
+          sudo rm -rf "$VCPKG_ROOT/buildtrees" "$VCPKG_ROOT/packages" "$VCPKG_ROOT/downloads" || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost || true
+          NDK_DIR="$(dirname "${{ steps.setup-ndk.outputs.ndk-path }}")"
+          KEEP="$(basename "${{ steps.setup-ndk.outputs.ndk-path }}")"
+          for d in "$NDK_DIR"/*; do [ "$(basename "$d")" = "$KEEP" ] || sudo rm -rf "$d"; done
+          rm -rf ~/.cargo/registry ~/.cargo/git ~/.gradle/caches || true
+          df -h
 
       - name: Build release APK (arm64-v8a, unsigned allowed)
         working-directory: flutter
