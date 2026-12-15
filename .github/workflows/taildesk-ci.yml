@@ -11,6 +11,11 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: "What to run: all, or comma-separated subset of analyze,windows,linux,android,macos"
+        type: string
+        default: "all"
 
 permissions:
   contents: read
@@ -24,12 +29,13 @@ env:
   CARGO_TERM_COLOR: always
 
 concurrency:
-  group: taildesk-ci-${{ github.ref }}
+  group: taildesk-ci-${{ github.ref }}-${{ inputs.platforms || 'auto' }}
   cancel-in-progress: false
 
 jobs:
   flutter-analyze:
     name: Flutter analyze
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'analyze')
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
@@ -37,7 +43,7 @@ jobs:
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -53,6 +59,7 @@ jobs:
 
   build-windows:
     name: Build Windows x64
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'windows')
     runs-on: windows-latest
     timeout-minutes: 90
     defaults:
@@ -67,13 +74,21 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Ensure unzip is available (used by subosito/flutter-action)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue) -and -not (Test-Path "$env:ProgramData\chocolatey\bin\unzip.exe")) {
+            choco install unzip -y --no-progress
+          }
+          Test-Path "$env:ProgramData\chocolatey\bin\unzip.exe"
+
       - name: Install LLVM 15 (libclang for bindgen)
         uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0 # v2.0.9
         with:
           version: "15.0.6"
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -156,6 +171,7 @@ jobs:
 
   build-linux:
     name: Build Linux x64
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'linux')
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
@@ -187,7 +203,7 @@ jobs:
             rpm xz-utils patchelf file
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -241,6 +257,7 @@ jobs:
 
   build-android:
     name: Build Android arm64
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'android')
     runs-on: ubuntu-22.04
     timeout-minutes: 100
     steps:
@@ -263,6 +280,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             clang cmake ninja-build pkg-config libclang-dev llvm-dev nasm \
+            gcc-multilib g++-multilib libc6-dev \
             libgtk-3-dev libayatana-appindicator3-dev libasound2-dev libpulse-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
             libva-dev libxcb-randr0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
@@ -270,7 +288,7 @@ jobs:
             rpm xz-utils unzip tree openjdk-17-jdk-headless
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -326,6 +344,9 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
           ANDROID_NDK_ROOT: ${{ steps.setup-ndk.outputs.ndk-path }}
+          # bindgen (magnum-opus) and Go/cgo must use the NDK sysroot, not host /usr/include.
+          BINDGEN_EXTRA_CLANG_ARGS: "--target=aarch64-linux-android21 --sysroot=${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          TAILCAT_CC: ${{ steps.setup-ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang
         run: bash flutter/ndk_arm64.sh
 
       - name: Build release APK (arm64-v8a, unsigned allowed)
@@ -359,10 +380,12 @@ jobs:
           retention-days: 7
 
   build-macos:
-    name: Build macOS arm64
-    # macos-15 is GitHub's arm64 runner used by the upstream workflow at the time
-    # this CI was written; it keeps Xcode compatible with Flutter 3.24.5.
-    runs-on: macos-15
+    name: Build macOS x64
+    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'macos')
+    # x86_64 macOS runner (same as upstream's x64 job). The arm64 macos-15 runner
+    # was capacity-constrained on the first run and the queued job was cancelled
+    # without ever acquiring a runner, so CI targets Intel macOS instead.
+    runs-on: macos-15-intel
     timeout-minutes: 100
     steps:
       - name: Checkout
@@ -379,7 +402,7 @@ jobs:
           nasm --version || true
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225 # v2.12.0
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -396,7 +419,7 @@ jobs:
         uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # stable
         with:
           toolchain: ${{ env.RUST_VERSION }}
-          targets: aarch64-apple-darwin
+          targets: x86_64-apple-darwin
 
       - name: Rust cache
         uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
@@ -409,9 +432,9 @@ jobs:
           vcpkgDirectory: ${{ runner.temp }}/vcpkg
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
 
-      - name: Install vcpkg dependencies (arm64-osx)
+      - name: Install vcpkg dependencies (x64-osx)
         run: |
-          "$VCPKG_ROOT/vcpkg" install --triplet arm64-osx --x-install-root="$VCPKG_ROOT/installed"
+          "$VCPKG_ROOT/vcpkg" install --triplet x64-osx --x-install-root="$VCPKG_ROOT/installed"
 
       - name: Setup Go
         uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v5
@@ -419,7 +442,7 @@ jobs:
           go-version-file: libs/tailcat-ffi/go.mod
           cache-dependency-path: libs/tailcat-ffi/go.sum
 
-      - name: Prepare macOS arm64 build settings
+      - name: Prepare macOS x64 build settings
         run: |
           python3 - <<'PY'
           import pathlib, re
@@ -431,21 +454,15 @@ jobs:
               print(path, "replacements:", n)
               p.write_text(s2, encoding="utf-8")
 
-          # arm64 macOS 12.3 minimum (same values as the upstream arm64 job).
-          sub("build.py", r"MACOSX_DEPLOYMENT_TARGET=\d+\.\d+", "MACOSX_DEPLOYMENT_TARGET=12.3")
-          sub("flutter/macos/Podfile", r"platform :osx, '[^']+'", "platform :osx, '12.3'")
-          sub("Cargo.toml", r'osx_minimum_system_version = "[^"]+"', 'osx_minimum_system_version = "12.3"')
-          sub("flutter/macos/Runner.xcodeproj/project.pbxproj", r"MACOSX_DEPLOYMENT_TARGET = \d+\.\d+;", "MACOSX_DEPLOYMENT_TARGET = 12.3;")
           # build.py copies the service binary into TailDesk.app, while the current
           # xcconfig still says SealDesk. Align the bundle name for CI packaging.
           sub("flutter/macos/Runner/Configs/AppInfo.xcconfig", r"(?m)^PRODUCT_NAME = SealDesk$", "PRODUCT_NAME = TailDesk")
           PY
-          echo "MACOSX_DEPLOYMENT_TARGET=12.3" >> "$GITHUB_ENV"
 
-      - name: Build TailDesk (macOS arm64, unsigned)
+      - name: Build TailDesk (macOS x64, unsigned)
         timeout-minutes: 75
         run: |
-          python3 build.py --flutter --hwcodec --unix-file-copy-paste --screencapturekit
+          python3 build.py --flutter --hwcodec --unix-file-copy-paste
           ls -la flutter/build/macos/Build/Products/Release/
 
       - name: Package macOS app
@@ -453,13 +470,13 @@ jobs:
           APP="$(ls -d flutter/build/macos/Build/Products/Release/*.app | head -n 1)"
           echo "App bundle: $APP"
           mkdir -p dist
-          ditto -c -k --keepParent "$APP" dist/TailDesk-macos-arm64.zip
+          ditto -c -k --keepParent "$APP" dist/TailDesk-macos-x64.zip
           ls -lh dist
 
       - name: Upload macOS artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: taildesk-macos-arm64
-          path: dist/TailDesk-macos-arm64.zip
+          name: taildesk-macos-x64
+          path: dist/TailDesk-macos-x64.zip
           if-no-files-found: error
           retention-days: 7
