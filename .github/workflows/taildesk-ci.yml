@@ -241,6 +241,9 @@ jobs:
           go-version-file: libs/tailcat-ffi/go.mod
           cache-dependency-path: libs/tailcat-ffi/go.sum
 
+      - name: Ensure Debian maintainer scripts are executable
+        run: chmod +x res/DEBIAN/preinst res/DEBIAN/postinst res/DEBIAN/prerm res/DEBIAN/postrm
+
       - name: Build TailDesk Linux package
         timeout-minutes: 70
         run: |
