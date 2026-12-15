@@ -9,7 +9,7 @@
 #include <dispatch/dispatch.h>
 #include <spawn.h>
 
-extern "C" void sealdesk_open_listen_event_settings(void);
+extern "C" void taildesk_open_listen_event_settings(void);
 #include <vector>
 #include <map>
 #include <set>
@@ -58,7 +58,7 @@ extern "C" bool InputMonitoringAuthStatus(bool prompt) {
                 break;
             case kIOHIDAccessTypeDenied: {
                 if (prompt) {
-                    sealdesk_open_listen_event_settings();
+                    taildesk_open_listen_event_settings();
                 }
                 break;
             }
