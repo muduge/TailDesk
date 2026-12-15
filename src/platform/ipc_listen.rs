@@ -62,7 +62,7 @@ mod tests {
     #[test]
     fn live_socket_is_listening_and_a_stale_file_is_not() {
         let dir = std::env::temp_dir().join(format!(
-            "sealdesk-ipc-listen-{}-{}",
+            "taildesk-ipc-listen-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

@@ -9,7 +9,7 @@ import sys
 
 
 def prepare_bundle(bundle, library_directories, patchelf):
-    core = bundle / "lib" / "libsealdesk.so"
+    core = bundle / "lib" / "libtaildesk.so"
     if not core.is_file():
         raise ValueError(f"找不到原生库：{core}")
     if shutil.which(patchelf) is None:

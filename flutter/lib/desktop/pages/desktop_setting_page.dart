@@ -5,21 +5,21 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/common/sealdesk_connect.dart';
-import 'package:sealdesk/common/widgets/audio_input.dart';
-import 'package:sealdesk/common/widgets/setting_widgets.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/desktop/pages/sealdesk_home_page.dart';
-import 'package:sealdesk/common/widgets/keyboard_shortcuts/page_body.dart';
-import 'package:sealdesk/desktop/pages/desktop_keyboard_shortcuts_page.dart';
-import 'package:sealdesk/desktop/pages/desktop_tab_page.dart';
-import 'package:sealdesk/desktop/widgets/remote_toolbar.dart';
-import 'package:sealdesk/models/platform_model.dart';
-import 'package:sealdesk/models/printer_model.dart';
-import 'package:sealdesk/models/server_model.dart';
-import 'package:sealdesk/models/shortcut_model.dart';
-import 'package:sealdesk/models/state_model.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/common/taildesk_connect.dart';
+import 'package:taildesk/common/widgets/audio_input.dart';
+import 'package:taildesk/common/widgets/setting_widgets.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/desktop/pages/taildesk_home_page.dart';
+import 'package:taildesk/common/widgets/keyboard_shortcuts/page_body.dart';
+import 'package:taildesk/desktop/pages/desktop_keyboard_shortcuts_page.dart';
+import 'package:taildesk/desktop/pages/desktop_tab_page.dart';
+import 'package:taildesk/desktop/widgets/remote_toolbar.dart';
+import 'package:taildesk/models/platform_model.dart';
+import 'package:taildesk/models/printer_model.dart';
+import 'package:taildesk/models/server_model.dart';
+import 'package:taildesk/models/shortcut_model.dart';
+import 'package:taildesk/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -866,27 +866,27 @@ class _GeneralState extends State<_General> {
   Widget network(BuildContext context) {
     return _Card(title: 'Network', children: [
       _Button('Relay settings', () {
-        showSealDeskRelaySettings(context);
+        showTailDeskRelaySettings(context);
       }),
       _OptionCheckBox(
         context,
         'Allow RustDesk compatible connections',
-        kOptionSealDeskRustDeskCompat,
+        kOptionTailDeskRustDeskCompat,
         enabled: !bind.isDisableSettings(),
         update: (_) => setState(() {}),
         optSetter: (key, value) async {
-          if (value && !await confirmSealDeskCompatEnable(context)) {
+          if (value && !await confirmTailDeskCompatEnable(context)) {
             return;
           }
           await mainSetBoolOption(key, value);
         },
       ),
-      if (mainGetBoolOptionSync(kOptionSealDeskRustDeskCompat))
+      if (mainGetBoolOptionSync(kOptionTailDeskRustDeskCompat))
         Padding(
           padding: const EdgeInsets.only(left: _kContentHMargin, right: 8),
           child: Text(
-            translate(kSealDeskCompatEnableWarning),
-            key: const ValueKey('sealdesk-compat-warning-text'),
+            translate(kTailDeskCompatEnableWarning),
+            key: const ValueKey('taildesk-compat-warning-text'),
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
         ),
@@ -1933,7 +1933,7 @@ class _AboutState extends State<_About> {
       final scrollController = ScrollController();
       return SingleChildScrollView(
         controller: scrollController,
-        child: _Card(title: 'About SealDesk', children: [
+        child: _Card(title: 'About TailDesk', children: [
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1958,7 +1958,7 @@ class _AboutState extends State<_About> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Copyright © ${DateTime.now().toString().substring(0, 4)} SealDesk contributors.\n'
+                            'Copyright © ${DateTime.now().toString().substring(0, 4)} TailDesk contributors.\n'
                             'Based on RustDesk (AGPL-3.0), © Purslane Tech Pte. Ltd. and contributors.\n'
                             '$license',
                             style: const TextStyle(color: Colors.white),
@@ -2179,14 +2179,14 @@ class _WaylandCardState extends State<WaylandCard> {
   final _clearShortcutsInhibitorFailedMsg = ''.obs;
   // Don't show the shortcuts permission reset button for now.
   // Users can change it manually:
-  //   "Settings" -> "Apps" -> "SealDesk" -> "Permissions" -> "Inhibit Shortcuts".
+  //   "Settings" -> "Apps" -> "TailDesk" -> "Permissions" -> "Inhibit Shortcuts".
   // For resetting(clearing) the permission from the portal permission store, you can
-  // use (replace <desktop-id> with the SealDesk desktop file ID):
+  // use (replace <desktop-id> with the TailDesk desktop file ID):
   //   busctl --user call org.freedesktop.impl.portal.PermissionStore \
   //   /org/freedesktop/impl/portal/PermissionStore org.freedesktop.impl.portal.PermissionStore \
   //   DeletePermission sss "gnome" "shortcuts-inhibitor" "<desktop-id>"
-  // On a native install this is typically "sealdesk.desktop"; on Flatpak it is usually
-  // the exported desktop ID derived from the Flatpak app-id (e.g. "com.runseal.SealDesk.desktop").
+  // On a native install this is typically "taildesk.desktop"; on Flatpak it is usually
+  // the exported desktop ID derived from the Flatpak app-id (e.g. "com.runseal.TailDesk.desktop").
   //
   // We may add it back in the future if needed.
   final showResetInhibitorPermission = false;

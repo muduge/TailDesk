@@ -2,26 +2,26 @@ import 'dart:ui' as ui;
 
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common/widgets/dialog.dart';
-import 'package:sealdesk/common/widgets/peers_view.dart';
-import 'package:sealdesk/common/widgets/peer_card.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/desktop/widgets/popup_menu.dart';
-import 'package:sealdesk/desktop/widgets/material_mod_popup_menu.dart'
+import 'package:taildesk/common/widgets/dialog.dart';
+import 'package:taildesk/common/widgets/peers_view.dart';
+import 'package:taildesk/common/widgets/peer_card.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/desktop/widgets/popup_menu.dart';
+import 'package:taildesk/desktop/widgets/material_mod_popup_menu.dart'
     as mod_menu;
-import 'package:sealdesk/desktop/widgets/tabbar_widget.dart';
+import 'package:taildesk/desktop/widgets/tabbar_widget.dart';
 
-import 'package:sealdesk/models/peer_tab_model.dart';
-import 'package:sealdesk/models/state_model.dart';
+import 'package:taildesk/models/peer_tab_model.dart';
+import 'package:taildesk/models/state_model.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:pull_down_button/pull_down_button.dart';
 
 import '../../common.dart';
-import '../sealdesk_connect.dart';
-import '../sealdesk_connect_target.dart';
-import 'sealdesk_lan_peers_tab.dart';
+import '../taildesk_connect.dart';
+import '../taildesk_connect_target.dart';
+import 'taildesk_lan_peers_tab.dart';
 import '../../models/platform_model.dart';
 
 class PeerTabPage extends StatefulWidget {
@@ -49,7 +49,7 @@ class _PeerTabPageState extends State<PeerTabPage>
     _TabEntry(FavoritePeersView(
       menuPadding: _menuPadding(),
     )),
-    if (isSealDeskApp()) _TabEntry(const SealDeskLanPeersTab()),
+    if (isTailDeskApp()) _TabEntry(const TailDeskLanPeersTab()),
   ];
   RelativeRect? mobileTabContextMenuPos;
 
@@ -62,12 +62,12 @@ class _PeerTabPageState extends State<PeerTabPage>
   @override
   void initState() {
     super.initState();
-    if (isSealDeskApp()) SealDeskLanDirectory.instance.retain();
+    if (isTailDeskApp()) TailDeskLanDirectory.instance.retain();
   }
 
   @override
   void dispose() {
-    if (isSealDeskApp()) SealDeskLanDirectory.instance.release();
+    if (isTailDeskApp()) TailDeskLanDirectory.instance.release();
     super.dispose();
   }
 
@@ -446,7 +446,7 @@ class _PeerTabPageState extends State<PeerTabPage>
 
   Widget _clearHistoryButton() {
     return IconButton(
-      key: const ValueKey('sealdesk-history-menu'),
+      key: const ValueKey('taildesk-history-menu'),
       tooltip: translate('More'),
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
@@ -458,7 +458,7 @@ class _PeerTabPageState extends State<PeerTabPage>
           items: [
             PopupMenuItem(
               value: 'clear',
-              child: Text(translate(kSealDeskClearHistory)),
+              child: Text(translate(kTailDeskClearHistory)),
             ),
           ],
         );
@@ -466,9 +466,9 @@ class _PeerTabPageState extends State<PeerTabPage>
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            key: const ValueKey('sealdesk-clear-history'),
-            title: Text(translate(kSealDeskClearHistoryTitle)),
-            content: Text(translate(kSealDeskClearHistoryBody)),
+            key: const ValueKey('taildesk-clear-history'),
+            title: Text(translate(kTailDeskClearHistoryTitle)),
+            content: Text(translate(kTailDeskClearHistoryBody)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -487,7 +487,7 @@ class _PeerTabPageState extends State<PeerTabPage>
           ...recent.peers.map((peer) => peer.id),
           ...recent.restPeerIds,
         ];
-        await clearSealDeskHistory(ids);
+        await clearTailDeskHistory(ids);
       },
       icon: const Icon(Icons.more_vert, size: 20),
     );
@@ -497,7 +497,7 @@ class _PeerTabPageState extends State<PeerTabPage>
     final model = Provider.of<PeerTabModel>(context);
     if (model.currentTab == PeerTabIndex.lan.index) return [];
     return [
-      if (isSealDeskApp() && model.currentTab == PeerTabIndex.recent.index)
+      if (isTailDeskApp() && model.currentTab == PeerTabIndex.recent.index)
         _clearHistoryButton(),
       const PeerSearchBar().marginOnly(right: 13),
       Offstage(
@@ -515,7 +515,7 @@ class _PeerTabPageState extends State<PeerTabPage>
   List<Widget> _portraitRightActions(BuildContext context) {
     final model = Provider.of<PeerTabModel>(context);
     if (model.currentTab == PeerTabIndex.lan.index) return [];
-    final clearHistory = isSealDeskApp() &&
+    final clearHistory = isTailDeskApp() &&
             model.currentTab == PeerTabIndex.recent.index
         ? _clearHistoryButton()
         : null;

@@ -1244,8 +1244,8 @@ pub fn portable_service_logon_helper_paths() -> Option<(PathBuf, PathBuf)> {
         .home_dir()
         .join("AppData")
         .join("Local")
-        .join("sealdesk");
-    let dst = dir.join("sealdesk.exe");
+        .join("taildesk");
+    let dst = dir.join("taildesk.exe");
     Some((dir, dst))
 }
 
@@ -1986,8 +1986,8 @@ fn get_public_base_dir() -> PathBuf {
 #[inline]
 pub fn get_custom_client_staging_dir() -> PathBuf {
     get_public_base_dir()
-        .join("SealDesk")
-        .join("SealDeskCustomClientStaging")
+        .join("TailDesk")
+        .join("TailDeskCustomClientStaging")
 }
 
 /// Removes the custom client staging directory.
@@ -1996,7 +1996,7 @@ pub fn get_custom_client_staging_dir() -> PathBuf {
 ///
 /// Rationale
 /// - The staging directory only contains a small `custom.txt`, leaving it is harmless.
-/// - Deleting directories under a public location (e.g., C:\\ProgramData\\SealDesk) is
+/// - Deleting directories under a public location (e.g., C:\\ProgramData\\TailDesk) is
 ///   susceptible to TOCTOU attacks if an unprivileged user can replace the path with a
 ///   symlink/junction between checks and deletion.
 ///
@@ -3142,13 +3142,10 @@ pub fn uninstall_cert() -> ResultType<()> {
 mod cert {
     use hbb_common::ResultType;
 
-    extern "C" {
-        fn DeleteSealDeskTestCertsW();
-    }
+    // 上游这里会调用一个外部符号来删除自签测试证书。
+    // TailDesk 不使用自签证书（连接走 tailcat 的 WireGuard，证书由对端校验），
+    // 因此没有需要清理的内容，保持空实现即可。
     pub fn uninstall_cert() -> ResultType<()> {
-        unsafe {
-            DeleteSealDeskTestCertsW();
-        }
         Ok(())
     }
 }
@@ -3252,7 +3249,7 @@ impl Drop for WakeLock {
 // and every miss spawns one more tray icon.
 //
 // The case confirmed in #15689: `run_after_run_cmds()` spawns the tray in the
-// caller's own context, so installing or toggling the service from a SealDesk
+// caller's own context, so installing or toggling the service from a TailDesk
 // that was itself started elevated leaves a high integrity tray behind. A main
 // window started normally afterwards runs at medium integrity and cannot open
 // that process with `PROCESS_QUERY_INFORMATION | PROCESS_VM_READ`. sysinfo then
@@ -4037,7 +4034,7 @@ pub fn message_box(text: &str) {
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect::<Vec<u16>>();
-    let caption = "SealDesk Output"
+    let caption = "TailDesk Output"
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect::<Vec<u16>>();
@@ -4152,7 +4149,7 @@ pub fn is_x64() -> bool {
 }
 
 pub fn try_kill_rustdesk_main_window_process() -> ResultType<()> {
-    // Kill sealdesk.exe without extra arg, should only be called by --server
+    // Kill taildesk.exe without extra arg, should only be called by --server
     // We can find the exact process which occupies the ipc, see more from https://github.com/winsiderss/systeminformer
     let app_name = crate::get_app_name().to_lowercase();
     log::info!("try kill main window process");
@@ -4464,7 +4461,7 @@ pub fn send_raw_data_to_printer(printer_name: Option<String>, data: Vec<u8>) -> 
             data.len() as c_ulong,
         );
         if res != 0 {
-            bail!("Failed to send data to the printer, see logs in C:\\Windows\\temp\\test_sealdesk.log for more details.");
+            bail!("Failed to send data to the printer, see logs in C:\\Windows\\temp\\test_taildesk.log for more details.");
         } else {
             log::info!("Successfully sent data to the printer");
         }
@@ -4574,10 +4571,10 @@ fn get_pids_with_args_from_wmic_output<S2: AsRef<str>>(
     // CommandLine=
     // ProcessId=34668
     //
-    // CommandLine="C:\Program Files\SealDesk\SealDesk.exe" --tray
+    // CommandLine="C:\Program Files\TailDesk\TailDesk.exe" --tray
     // ProcessId=13728
     //
-    // CommandLine="C:\Program Files\SealDesk\SealDesk.exe"
+    // CommandLine="C:\Program Files\TailDesk\TailDesk.exe"
     // ProcessId=10136
     let mut pids = Vec::new();
     let mut proc_found = false;

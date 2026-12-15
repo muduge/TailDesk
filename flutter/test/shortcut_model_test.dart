@@ -4,19 +4,19 @@ import 'dart:convert';
 import 'package:dash_chat_2/dash_chat_2.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/common.dart' show SessionID;
-import 'package:sealdesk/common/widgets/keyboard_shortcuts/shortcut_constants.dart';
-import 'package:sealdesk/generated_bridge.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/models/chat_model.dart';
-import 'package:sealdesk/models/input_model.dart';
-import 'package:sealdesk/models/local_flutter_shortcuts.dart';
-import 'package:sealdesk/models/model.dart';
-import 'package:sealdesk/models/platform_model.dart';
-import 'package:sealdesk/models/shortcut_model.dart';
+import 'package:taildesk/common.dart' show SessionID;
+import 'package:taildesk/common/widgets/keyboard_shortcuts/shortcut_constants.dart';
+import 'package:taildesk/generated_bridge.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/models/chat_model.dart';
+import 'package:taildesk/models/input_model.dart';
+import 'package:taildesk/models/local_flutter_shortcuts.dart';
+import 'package:taildesk/models/model.dart';
+import 'package:taildesk/models/platform_model.dart';
+import 'package:taildesk/models/shortcut_model.dart';
 import 'package:uuid/uuid.dart';
 
-class _ChatBinding extends Fake implements SealdeskImpl {
+class _ChatBinding extends Fake implements TaildeskImpl {
   final sent = <(SessionID, String)>[];
   final cmSent = <(int, String)>[];
 

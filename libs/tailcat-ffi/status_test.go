@@ -323,7 +323,7 @@ func TestLastInitErrRecordAndClear(t *testing.T) {
 		mu.Unlock()
 	})
 
-	keyPath := "/var/lib/sealdesk/identity.key"
+	keyPath := "/var/lib/taildesk/identity.key"
 	keyErr := fmt.Errorf("parse %s: %w", keyPath, errors.New("invalid character"))
 	mu.Lock()
 	setLastInitErrLocked(initStageKey, keyErr, keyPath)

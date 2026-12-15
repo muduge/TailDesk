@@ -68,7 +68,7 @@ lazy_static::lazy_static! {
     static ref STATUS: RwLock<Status> = RwLock::new(Status::load());
     static ref TRUSTED_DEVICES: RwLock<(Vec<TrustedDevice>, bool)> = Default::default();
     static ref ONLINE: Mutex<HashMap<String, i64>> = Default::default();
-    pub static ref APP_NAME: RwLock<String> = RwLock::new("SealDesk".to_owned());
+    pub static ref APP_NAME: RwLock<String> = RwLock::new("TailDesk".to_owned());
     static ref KEY_PAIR: Mutex<Option<KeyPair>> = Default::default();
     static ref USER_DEFAULT_CONFIG: RwLock<(UserDefaultConfig, Instant)> = RwLock::new((UserDefaultConfig::load(), Instant::now()));
     pub static ref NEW_STORED_PEER_CONFIG: Mutex<HashSet<String>> = Default::default();
@@ -96,14 +96,14 @@ lazy_static::lazy_static! {
     pub static ref APP_HOME_DIR: RwLock<String> = Default::default();
 }
 
-pub const LINK_DOCS_HOME: &str = "https://github.com/runseal-labs/sealdesk#readme";
+pub const LINK_DOCS_HOME: &str = "https://github.com/runseal-labs/taildesk#readme";
 pub const LINK_DOCS_X11_REQUIRED: &str =
-    "https://github.com/runseal-labs/sealdesk/blob/main/docs/linux-x11.md";
+    "https://github.com/runseal-labs/taildesk/blob/main/docs/linux-x11.md";
 
 lazy_static::lazy_static! {
     pub static ref HELPER_URL: HashMap<&'static str, &'static str> = HashMap::from([
-        ("sealdesk docs home", LINK_DOCS_HOME),
-        ("sealdesk docs x11-required", LINK_DOCS_X11_REQUIRED),
+        ("taildesk docs home", LINK_DOCS_HOME),
+        ("taildesk docs x11-required", LINK_DOCS_X11_REQUIRED),
         ]);
 }
 
@@ -2538,7 +2538,7 @@ pub fn is_disable_installation() -> bool {
 // sciter: Does not have the function, but it should be kept the same.
 pub fn option2bool(option: &str, value: &str) -> bool {
     // Unencrypted RustDesk compatibility is opt-in. A missing value stays off.
-    if option == "sealdesk-rustdesk-compat" {
+    if option == "taildesk-rustdesk-compat" {
         return value == "Y";
     }
     if option.starts_with("enable-") {

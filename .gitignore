@@ -97,3 +97,12 @@ flutter/web/
 # SealDesk does not configure Firebase clients
 google-services.json
 GoogleService-Info.plist
+
+# Source assets (icons, SVG/PNG/JPG artwork, Android/iOS launcher resources) are
+# part of the repository. The broad binary-output rules above (*png, *svg, *jpg,
+# *exe, ...) must not hide them, otherwise a fresh clone cannot build or package.
+!/flutter/assets/**
+!/res/**
+!/flutter/android/app/src/main/res/**
+!/flutter/ios/Runner/Assets.xcassets/**
+!/libs/portable/src/res/**

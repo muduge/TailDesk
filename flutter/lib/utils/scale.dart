@@ -1,5 +1,5 @@
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/models/platform_model.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/models/platform_model.dart';
 import 'package:uuid/uuid.dart';
 
 /// Clamp custom scale percent to supported bounds.

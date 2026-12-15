@@ -5,12 +5,12 @@ use std::io::{BufRead, Read};
 use std::sync::Mutex;
 
 pub(crate) const MAX_IMAGE_BYTES: u64 = 20 * 1024 * 1024;
-pub(crate) const CONTROL_CODE_ENV: &str = "SEALDESK_CONTROL_CODE";
+pub(crate) const CONTROL_CODE_ENV: &str = "TAILDESK_CONTROL_CODE";
 const MAX_CONTROL_TEXT_BYTES: u64 = 16 * 1024;
-const CONTROL_USAGE: &str = "用法：--host，或 --control [不含密码的配对码 | 二维码图片 | -]，或 --control-file <配对码文件>（仅 Linux 与 macOS）；含密码的配对码请从标准输入、限制权限的文件或环境变量 SEALDESK_CONTROL_CODE 读取。Windows 不支持 --control-file，请改用 --control - 或 SEALDESK_CONTROL_CODE。--host 不能与 --no-server 同用";
-const INLINE_SECRET_ERROR: &str = "配对码含有密码，不能写在命令行参数里。请改用 --control - 从标准输入读取，或环境变量 SEALDESK_CONTROL_CODE。在 Linux 与 macOS 上也可以使用 --control-file <模式为 0600 且属于当前用户的文件>。Windows 不支持 --control-file";
+const CONTROL_USAGE: &str = "用法：--host，或 --control [不含密码的配对码 | 二维码图片 | -]，或 --control-file <配对码文件>（仅 Linux 与 macOS）；含密码的配对码请从标准输入、限制权限的文件或环境变量 TAILDESK_CONTROL_CODE 读取。Windows 不支持 --control-file，请改用 --control - 或 TAILDESK_CONTROL_CODE。--host 不能与 --no-server 同用";
+const INLINE_SECRET_ERROR: &str = "配对码含有密码，不能写在命令行参数里。请改用 --control - 从标准输入读取，或环境变量 TAILDESK_CONTROL_CODE。在 Linux 与 macOS 上也可以使用 --control-file <模式为 0600 且属于当前用户的文件>。Windows 不支持 --control-file";
 #[cfg_attr(unix, allow(dead_code))]
-pub(crate) const CONTROL_FILE_WINDOWS_ERROR: &str = "--control-file 在 Windows 上不可用：无法在这里校验文件所有者和 ACL。请改用 --control - 从标准输入读取，或环境变量 SEALDESK_CONTROL_CODE";
+pub(crate) const CONTROL_FILE_WINDOWS_ERROR: &str = "--control-file 在 Windows 上不可用：无法在这里校验文件所有者和 ACL。请改用 --control - 从标准输入读取，或环境变量 TAILDESK_CONTROL_CODE";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mode {
@@ -45,7 +45,7 @@ pub(crate) struct Launch {
 }
 
 /// What the UI process is allowed to see. `staged_env` is copied into
-/// `SEALDESK_CONTROL_CODE` before the UI starts. `argv` is the rewritten
+/// `TAILDESK_CONTROL_CODE` before the UI starts. `argv` is the rewritten
 /// argument list and never contains a password-bearing code.
 #[cfg(any(feature = "flutter", test))]
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -108,7 +108,7 @@ pub(crate) fn take_ui_argv_replacement() -> bool {
 
 /// Overwrites process arguments the UI will see with `--control` and zeroes
 /// the previous argument bytes, so a file path or marker value does not remain
-/// on the command line. The code itself is only in `SEALDESK_CONTROL_CODE`.
+/// on the command line. The code itself is only in `TAILDESK_CONTROL_CODE`.
 #[cfg(any(feature = "flutter", test))]
 pub(crate) fn apply_control_marker_argv(
     argc: *mut std::os::raw::c_int,
@@ -174,9 +174,9 @@ pub(crate) fn apply_staged_process_argv() {
     }
 }
 
-const NON_FLUTTER_PASSWORD_ERROR: &str = "这个构建没有可以接收含密码配对码的界面，因此不会启动连接。请使用 Flutter 版本；密码通过标准输入、SEALDESK_CONTROL_CODE 或（Linux 与 macOS）--control-file 交给界面，不会放进命令行参数。";
+const NON_FLUTTER_PASSWORD_ERROR: &str = "这个构建没有可以接收含密码配对码的界面，因此不会启动连接。请使用 Flutter 版本；密码通过标准输入、TAILDESK_CONTROL_CODE 或（Linux 与 macOS）--control-file 交给界面，不会放进命令行参数。";
 
-/// Password-bearing codes need a UI that reads `SEALDESK_CONTROL_CODE`.
+/// Password-bearing codes need a UI that reads `TAILDESK_CONTROL_CODE`.
 /// Builds without Flutter have no such UI, and `StartUi` arguments are not
 /// applied on Linux or macOS, so continuing would drop the password.
 pub(crate) struct NonFlutterConnect {
@@ -221,7 +221,7 @@ pub(crate) fn control_file_stat_error(stat: ControlFileStat) -> Option<&'static 
     None
 }
 
-/// Reads and clears `SEALDESK_CONTROL_CODE` so later child processes do not inherit it.
+/// Reads and clears `TAILDESK_CONTROL_CODE` so later child processes do not inherit it.
 pub(crate) fn take_control_code_env() -> Option<String> {
     let value = std::env::var(CONTROL_CODE_ENV).ok();
     std::env::remove_var(CONTROL_CODE_ENV);
@@ -240,7 +240,7 @@ fn pairing_prefix(input: &str) -> bool {
     input
         .trim()
         .get(..9)
-        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("SEALDESK:"))
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("TAILDESK:"))
 }
 
 /// Agrees with `PairingCode::parse`: only a code that parses and carries a
@@ -401,7 +401,7 @@ impl Launch {
             bail!(CONTROL_USAGE);
         }
         // `--control -` reads stdin. `--control-file` is handled above and
-        // reads the file. Neither is replaced by SEALDESK_CONTROL_CODE.
+        // reads the file. Neither is replaced by TAILDESK_CONTROL_CODE.
         // Any other `--control` form uses that variable when it is set, except
         // an inline value that declares a password: that is still rejected so
         // the secret does not remain on the process command line.
@@ -482,7 +482,7 @@ pub(crate) struct StartupServicePlan {
 }
 
 /// Desktop cold start always shares unless the launch or the stop-service
-/// setting says not to. `sealdesk-mode` is not consulted.
+/// setting says not to. `taildesk-mode` is not consulted.
 pub(crate) fn plan_startup_service(gate: HostServiceGate) -> StartupServicePlan {
     if gate.explicit_control || gate.no_server || gate.outgoing_only {
         StartupServicePlan {
@@ -576,7 +576,7 @@ mod tests {
             .to_string();
         assert!(!error.contains("秘密"));
         assert!(!error.contains(&encoded));
-        assert!(error.contains("SEALDESK_CONTROL_CODE"));
+        assert!(error.contains("TAILDESK_CONTROL_CODE"));
         assert!(error.contains("--control-file"));
         assert!(error.contains("--control -"));
 
@@ -630,7 +630,7 @@ mod tests {
         );
 
         let directory = std::env::temp_dir().join(format!(
-            "sealdesk-control-{}-{}",
+            "taildesk-control-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -775,8 +775,8 @@ mod tests {
     #[test]
     fn malformed_password_field_is_not_a_password_code() {
         let address = "tcABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef_-";
-        let unterminated = format!("SEALDESK:V:1;A:{address};P:dummy-secret");
-        let missing_terminator = format!("SEALDESK:V:1;A:{address};P:dummy-secret;");
+        let unterminated = format!("TAILDESK:V:1;A:{address};P:dummy-secret");
+        let missing_terminator = format!("TAILDESK:V:1;A:{address};P:dummy-secret;");
         assert!(!pairing_declares_password(&unterminated));
         assert!(!pairing_declares_password(&missing_terminator));
         let error = Launch::parse(&args(&["--control", &missing_terminator]), false)
@@ -791,7 +791,7 @@ mod tests {
     #[test]
     fn windows_control_file_error_points_at_stdin_and_env() {
         assert!(CONTROL_FILE_WINDOWS_ERROR.contains("--control -"));
-        assert!(CONTROL_FILE_WINDOWS_ERROR.contains("SEALDESK_CONTROL_CODE"));
+        assert!(CONTROL_FILE_WINDOWS_ERROR.contains("TAILDESK_CONTROL_CODE"));
         assert!(CONTROL_FILE_WINDOWS_ERROR.contains("Windows"));
     }
 
@@ -837,7 +837,7 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(!connect.contains("秘密"));
-        assert!(connect.contains("SEALDESK_CONTROL_CODE"));
+        assert!(connect.contains("TAILDESK_CONTROL_CODE"));
         let plain = non_flutter_connect(&encoded).unwrap();
         assert_eq!(plain.address, passwordless.address);
         assert!(plain.name.is_none());
@@ -850,7 +850,7 @@ mod tests {
             bytes.push(0);
             bytes
         }
-        let mut exe = c_buf("sealdesk");
+        let mut exe = c_buf("taildesk");
         let mut flag = c_buf("--control-file");
         let mut value = c_buf("dummy-secret-value");
         let value_len = b"dummy-secret-value".len();
@@ -874,7 +874,7 @@ mod tests {
     #[test]
     fn image_metadata_rejects_missing_directory_empty_and_oversized_files() {
         let directory = std::env::temp_dir().join(format!(
-            "sealdesk-launch-{}-{}",
+            "taildesk-launch-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

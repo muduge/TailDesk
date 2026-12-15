@@ -41,8 +41,8 @@ class MacosUpdateScriptTests(unittest.TestCase):
                     script = DAEMON_SCRIPT.split("  set sh to", 1)[0]
                     script += f"  return {check}\nend run\n"
                     for old in (
-                        "/tmp/SealDesk-service/ipc_service",
-                        "/tmp/SealDesk-$uid/ipc",
+                        "/tmp/TailDesk-service/ipc_service",
+                        "/tmp/TailDesk-$uid/ipc",
                     ):
                         self.assertIn(old, script, f"replacement target not found: {old}")
                         script = script.replace(old, path)
@@ -79,7 +79,7 @@ class MacosUpdateScriptTests(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         root = Path(directory.name)
-        bundle_id = "com.runseal.sealdesk"
+        bundle_id = "com.runseal.taildesk"
         cases = (
             ("new", None, bundle_id, 0),
             ("installed", bundle_id, bundle_id, 0),

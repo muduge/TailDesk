@@ -3,21 +3,21 @@ import 'dart:math';
 
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common/widgets/connection_page_title.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/desktop/widgets/popup_menu.dart';
-import 'package:sealdesk/models/state_model.dart';
+import 'package:taildesk/common/widgets/connection_page_title.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/desktop/widgets/popup_menu.dart';
+import 'package:taildesk/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:window_manager/window_manager.dart';
-import 'package:sealdesk/models/peer_model.dart';
+import 'package:taildesk/models/peer_model.dart';
 
 import '../../common.dart';
-import '../../common/sealdesk_startup.dart';
+import '../../common/taildesk_startup.dart';
 import '../../common/formatter/id_formatter.dart';
-import '../../common/sealdesk_connect.dart';
-import '../../common/sealdesk_connect_target.dart';
+import '../../common/taildesk_connect.dart';
+import '../../common/taildesk_connect_target.dart';
 import '../../common/widgets/peer_tab_page.dart';
-import '../../common/widgets/sealdesk_connect_field.dart';
+import '../../common/widgets/taildesk_connect_field.dart';
 import '../../common/widgets/autocomplete.dart';
 import '../../models/platform_model.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
@@ -166,7 +166,7 @@ class _ConnectionPageState extends State<ConnectionPage>
     super.initState();
     _allPeersLoader.init(setState);
     _idFocusNode.addListener(onFocusChanged);
-    if (!isSealDeskApp() && _idController.text.isEmpty) {
+    if (!isTailDeskApp() && _idController.text.isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         final lastRemoteId = await bind.mainGetLastRemoteId();
         if (lastRemoteId != _idController.id) {
@@ -177,10 +177,10 @@ class _ConnectionPageState extends State<ConnectionPage>
       });
     }
     final startup = widget.initialInput;
-    if (isSealDeskApp() && startup != null && startup.isNotEmpty) {
+    if (isTailDeskApp() && startup != null && startup.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
-        await importSealDeskStartup(context, startup);
+        await importTailDeskStartup(context, startup);
       });
     }
     Get.put<TextEditingController>(_idEditingController);
@@ -238,8 +238,8 @@ class _ConnectionPageState extends State<ConnectionPage>
     super.onWindowClose();
     // Hiding to the tray must not stop sharing. That only happens when this
     // launch advertised a tray host. Every other close still does.
-    if (bind.mainGetAppNameSync() == 'SealDesk' &&
-        bind.mainGetEnv(key: sealDeskTrayHostEnv) == '1') {
+    if (bind.mainGetAppNameSync() == 'TailDesk' &&
+        bind.mainGetEnv(key: tailDeskTrayHostEnv) == '1') {
       return;
     }
     bind.mainOnMainWindowClose();
@@ -290,8 +290,8 @@ class _ConnectionPageState extends State<ConnectionPage>
       bool isViewCamera = false,
       bool isTerminal = false,
       bool isTcpTunneling = false}) {
-    if (isSealDeskApp()) {
-      connectSealDeskInput(
+    if (isTailDeskApp()) {
+      connectTailDeskInput(
         context,
         _idEditingController.text,
         isFileTransfer: isFileTransfer,
@@ -312,8 +312,8 @@ class _ConnectionPageState extends State<ConnectionPage>
   /// UI for the remote ID TextField.
   /// Search for a peer.
   Widget _buildRemoteIDTextField(BuildContext context) {
-    if (isSealDeskApp()) {
-      return SealDeskConnectField(
+    if (isTailDeskApp()) {
+      return TailDeskConnectField(
         controller: _idEditingController,
         desktop: true,
       ).marginOnly(right: 12, bottom: 8);

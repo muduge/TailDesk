@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common/widgets/setting_widgets.dart';
-import 'package:sealdesk/desktop/pages/desktop_setting_page.dart';
+import 'package:taildesk/common/widgets/setting_widgets.dart';
+import 'package:taildesk/desktop/pages/desktop_setting_page.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 import 'package:settings_ui/settings_ui.dart';
 
 import '../../common.dart';
-import '../../common/sealdesk_connect.dart';
+import '../../common/taildesk_connect.dart';
 import '../../common/widgets/id_text.dart';
 import '../../common/widgets/dialog.dart';
 import '../../consts.dart';
@@ -20,7 +20,7 @@ import '../../models/state_model.dart';
 import '../../models/shortcut_model.dart';
 import '../widgets/android_update_banner.dart';
 import '../widgets/dialog.dart';
-import '../../desktop/pages/sealdesk_home_page.dart';
+import '../../desktop/pages/taildesk_home_page.dart';
 import 'home_page.dart';
 import 'mobile_keyboard_shortcuts_page.dart';
 
@@ -119,7 +119,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
         bind.mainGetOptionSync(key: kOptionAutoDisconnectTimeout);
     _enableTrustedDevices = mainGetBoolOptionSync(kOptionEnableTrustedDevices);
     _allowRustDeskCompat =
-        mainGetBoolOptionSync(kOptionSealDeskRustDeskCompat);
+        mainGetBoolOptionSync(kOptionTailDeskRustDeskCompat);
     _preventSleepWhileConnected =
         mainGetLocalBoolOptionSync(kOptionKeepAwakeDuringOutgoingSessions);
     _allowAutoUpdate = mainGetBoolOptionSync(kOptionAllowAutoUpdate);
@@ -495,7 +495,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
               title: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(translate('Keep SealDesk background service')),
+                    Text(translate('Keep TailDesk background service')),
                     Text('* ${translate('Ignore Battery Optimizations')}',
                         style: Theme.of(context).textTheme.bodySmall),
                   ]),
@@ -637,7 +637,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
             title: Text(translate('Relay settings')),
             trailing: const Icon(Icons.arrow_forward_ios),
             onPressed: (context) {
-              showSealDeskRelaySettings(context);
+              showTailDeskRelaySettings(context);
             },
           ),
           SettingsTile.switchTile(
@@ -647,8 +647,8 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 Text(translate('Allow RustDesk compatible connections')),
                 if (_allowRustDeskCompat)
                   Text(
-                    translate(kSealDeskCompatEnableWarning),
-                    key: const ValueKey('sealdesk-compat-warning-text'),
+                    translate(kTailDeskCompatEnableWarning),
+                    key: const ValueKey('taildesk-compat-warning-text'),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                       fontSize: 12,
@@ -658,16 +658,16 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
             ),
             initialValue: _allowRustDeskCompat,
             onToggle: disabledSettings ||
-                    isOptionFixed(kOptionSealDeskRustDeskCompat)
+                    isOptionFixed(kOptionTailDeskRustDeskCompat)
                 ? null
                 : (v) async {
-                    if (v && !await confirmSealDeskCompatEnable(context)) {
+                    if (v && !await confirmTailDeskCompatEnable(context)) {
                       return;
                     }
-                    await mainSetBoolOption(kOptionSealDeskRustDeskCompat, v);
+                    await mainSetBoolOption(kOptionTailDeskRustDeskCompat, v);
                     setState(() {
                       _allowRustDeskCompat = mainGetBoolOptionSync(
-                          kOptionSealDeskRustDeskCompat);
+                          kOptionTailDeskRustDeskCompat);
                     });
                   },
           ),
@@ -960,7 +960,7 @@ void showThemeSettings(OverlayDialogManager dialogManager) async {
 void showAbout(OverlayDialogManager dialogManager) {
   dialogManager.show((setState, close, context) {
     return CustomAlertDialog(
-      title: Text(translate('About SealDesk')),
+      title: Text(translate('About TailDesk')),
       content: Wrap(direction: Axis.vertical, spacing: 12, children: [
         Text('Version: $version'),
       ]),

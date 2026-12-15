@@ -11,24 +11,24 @@ import time
 
 def main():
     repository = Path(__file__).resolve().parents[1]
-    binary = repository / "target/debug/sealdesk"
+    binary = repository / "target/debug/taildesk"
     candidates = [
         Path(path)
-        for path in glob.glob(str(repository / "target/debug/deps/libsealdesk-*"))
+        for path in glob.glob(str(repository / "target/debug/deps/libtaildesk-*"))
         if Path(path).is_file() and os.access(path, os.X_OK)
     ]
     test_binary = max(candidates, key=lambda path: path.stat().st_mtime)
     ipc = socket.socket(socket.AF_UNIX)
     try:
-        ipc.connect(f"/tmp/SealDesk-{os.geteuid()}/ipc")
+        ipc.connect(f"/tmp/TailDesk-{os.geteuid()}/ipc")
     except OSError:
         pass
     else:
-        raise RuntimeError("已有 SealDesk 服务正在运行；请在隔离账户中运行此测试")
+        raise RuntimeError("已有 TailDesk 服务正在运行；请在隔离账户中运行此测试")
     finally:
         ipc.close()
 
-    with tempfile.TemporaryDirectory(prefix="sealdesk-security-") as directory:
+    with tempfile.TemporaryDirectory(prefix="taildesk-security-") as directory:
         temporary = Path(directory)
         environment = dict(os.environ, XDG_CONFIG_HOME=str(temporary / "host"))
         with (temporary / "server.log").open("w") as server_log:
@@ -54,7 +54,7 @@ def main():
                         text=True,
                         timeout=5,
                     )
-                    if result.returncode == 0 and "SEALDESK:" in result.stdout:
+                    if result.returncode == 0 and "TAILDESK:" in result.stdout:
                         code_file.write_text(result.stdout.splitlines()[-1] + "\n")
                         code_file.chmod(0o600)
                         break
@@ -82,13 +82,13 @@ def main():
                 with socket.create_connection(("127.0.0.1", ports[0]), timeout=2) as bypass:
                     bypass.sendall(bytes(32) + bytes([100, 64, 0, 1]))
                     assert bypass.recv(1) == b"", "本机进程绕过了 tailcat 认证"
-                print("PASS local bypass refused before SealDesk login", flush=True)
+                print("PASS local bypass refused before TailDesk login", flush=True)
 
                 policies = subprocess.run(
                     [str(test_binary), "tailcat::live_tests::live_pairing_password_policies",
                      "--ignored", "--exact", "--nocapture", "--test-threads=1"],
                     cwd=repository,
-                    env=dict(environment, SEALDESK_LIVE_CODE_FILE=str(code_file)),
+                    env=dict(environment, TAILDESK_LIVE_CODE_FILE=str(code_file)),
                     capture_output=True,
                     text=True,
                     timeout=15,
@@ -117,11 +117,11 @@ def main():
                     controller_environment = dict(
                         os.environ,
                         XDG_CONFIG_HOME=str(temporary / identity),
-                        SEALDESK_LIVE_CODE_FILE=str(code_file),
+                        TAILDESK_LIVE_CODE_FILE=str(code_file),
                     )
-                    controller_environment.pop("SEALDESK_LIVE_REJECT", None)
+                    controller_environment.pop("TAILDESK_LIVE_REJECT", None)
                     if reject:
-                        controller_environment["SEALDESK_LIVE_REJECT"] = "1"
+                        controller_environment["TAILDESK_LIVE_REJECT"] = "1"
                     result = subprocess.run(
                         [
                             str(test_binary),
@@ -179,7 +179,7 @@ def main():
                         [str(binary), "--tc-pair"], cwd=repository, env=environment,
                         capture_output=True, text=True, timeout=5,
                     )
-                    if refreshed.returncode == 0 and "SEALDESK:" in refreshed.stdout:
+                    if refreshed.returncode == 0 and "TAILDESK:" in refreshed.stdout:
                         new_address = refreshed.stdout.split("A:", 1)[1].split(";", 1)[0]
                         if new_address != original_address:
                             break

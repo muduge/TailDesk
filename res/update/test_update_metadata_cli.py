@@ -44,7 +44,7 @@ class UpdateMetadataCliTests(unittest.TestCase):
 
     def test_sign_rejects_empty_artifact(self):
         with tempfile.TemporaryDirectory() as directory:
-            artifact = Path(directory) / "sealdesk-1.4.6-aarch64.dmg"
+            artifact = Path(directory) / "taildesk-1.4.6-aarch64.dmg"
             artifact.touch()
             result = subprocess.run(
                 [
@@ -54,9 +54,9 @@ class UpdateMetadataCliTests(unittest.TestCase):
                     "--artifact", "macos", "aarch64", "dmg", str(artifact),
                     "--version", "1.4.6",
                     "--release-id", "v1.4.6",
-                    "--package-id", "sealdesk",
+                    "--package-id", "taildesk",
                     "--release-base-url",
-                    "https://github.com/runseal-labs/sealdesk/releases/download",
+                    "https://github.com/runseal-labs/taildesk/releases/download",
                     "--published-at", "2026-05-14T00:00:00Z",
                     "--metadata-out", str(Path(directory) / "metadata.json"),
                     "--signature-out", str(Path(directory) / "metadata.json.sig"),

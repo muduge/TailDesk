@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/common.dart' show supportedLocales;
+import 'package:taildesk/common.dart' show supportedLocales;
 
 void main() {
   test('supported locales are only en then zh, without country codes', () {

@@ -1,18 +1,18 @@
 [package]
-name = "sealdesk"
+name = "taildesk"
 version = "0.5.10"
 authors = ["rustdesk <info@rustdesk.com>"]
 edition = "2021"
 build= "build.rs"
-description = "SealDesk Remote Desktop"
+description = "TailDesk Remote Desktop"
 license = "AGPL-3.0-only"
-repository = "https://github.com/runseal-labs/sealdesk"
+repository = "https://github.com/runseal-labs/taildesk"
 readme = "README.md"
-default-run = "sealdesk"
+default-run = "taildesk"
 rust-version = "1.75"
 
 [lib]
-name = "sealdesk"
+name = "taildesk"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [[bin]]
@@ -226,10 +226,10 @@ exclude = ["vdi/host"]
 libxdo-sys = { path = "libs/libxdo-sys-stub" }
 
 [package.metadata.winres]
-LegalCopyright = "Copyright © 2026 SealDesk contributors. All rights reserved."
-ProductName = "SealDesk"
-FileDescription = "SealDesk Remote Desktop"
-OriginalFilename = "sealdesk.exe"
+LegalCopyright = "Copyright © 2026 TailDesk contributors. All rights reserved."
+ProductName = "TailDesk"
+FileDescription = "TailDesk Remote Desktop"
+OriginalFilename = "taildesk.exe"
 
 [target.'cfg(target_os="windows")'.build-dependencies]
 winres = "0.1"
@@ -246,8 +246,8 @@ docopt = "1.1"
 tokio = { version = "1.44", features = ["test-util"] }
 
 [package.metadata.bundle]
-name = "SealDesk"
-identifier = "com.runseal.sealdesk"
+name = "TailDesk"
+identifier = "com.runseal.taildesk"
 icon = ["res/32x32.png", "res/128x128.png", "res/128x128@2x.png"]
 osx_minimum_system_version = "10.14"
 

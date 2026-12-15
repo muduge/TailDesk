@@ -17,13 +17,13 @@ use hbb_common::{
 #[test]
 #[ignore]
 fn live_controller_does_not_start_host() {
-    assert!(std::env::var("SEALDESK_CONTROLLER_PROBE").is_ok());
+    assert!(std::env::var("TAILDESK_CONTROLLER_PROBE").is_ok());
     *hbb_common::config::APP_NAME.write().unwrap() =
-        format!("SealDeskCliProbe-{}", std::process::id());
+        format!("TailDeskCliProbe-{}", std::process::id());
     assert!(!std::path::Path::new(&Config::ipc_path("")).exists());
     assert!(!crate::common::is_server_running());
     host::request_mode("control").unwrap();
-    assert!(hbb_common::config::LocalConfig::get_option(keys::OPTION_SEALDESK_MODE).is_empty());
+    assert!(hbb_common::config::LocalConfig::get_option(keys::OPTION_TAILDESK_MODE).is_empty());
     crate::start_server(false, true);
     std::thread::sleep(std::time::Duration::from_secs(2));
     assert!(!crate::common::is_server_running());
@@ -43,9 +43,9 @@ fn live_host_role_switch() {
         time::{Duration, Instant},
     };
 
-    assert!(std::env::var("SEALDESK_CONTROLLER_PROBE").is_ok());
+    assert!(std::env::var("TAILDESK_CONTROLLER_PROBE").is_ok());
     *hbb_common::config::APP_NAME.write().unwrap() =
-        format!("SealDeskRoleProbe-{}", std::process::id());
+        format!("TailDeskRoleProbe-{}", std::process::id());
     let listening_ports = || -> Vec<u16> {
         let inodes: HashSet<String> = std::fs::read_dir("/proc/self/fd")
             .unwrap()
@@ -74,10 +74,10 @@ fn live_host_role_switch() {
     };
     let select = |mode: &str| {
         host::request_mode(mode).unwrap();
-        assert!(LocalConfig::get_option(keys::OPTION_SEALDESK_MODE).is_empty());
+        assert!(LocalConfig::get_option(keys::OPTION_TAILDESK_MODE).is_empty());
         assert_eq!(host::query_mode().unwrap(), mode);
     };
-    assert!(LocalConfig::get_option(keys::OPTION_SEALDESK_MODE).is_empty());
+    assert!(LocalConfig::get_option(keys::OPTION_TAILDESK_MODE).is_empty());
     select("control");
     assert!(!std::path::Path::new(&Config::ipc_path("")).exists());
     assert!(!std::path::Path::new(&server_key_path()).exists());
@@ -160,7 +160,7 @@ fn live_host_role_switch() {
         );
     }
     assert!(host::request_mode("invalid").is_err());
-    assert!(LocalConfig::get_option(keys::OPTION_SEALDESK_MODE).is_empty());
+    assert!(LocalConfig::get_option(keys::OPTION_TAILDESK_MODE).is_empty());
     assert_eq!(host::query_mode().unwrap(), "control");
     println!(
         "LIVE_ROLE_LIFECYCLE_OK initial control, host start, stop, and restart keep the same key"
@@ -173,9 +173,9 @@ fn live_reset_address() {
     use std::io::{Read, Write};
     use std::time::{Duration, Instant};
 
-    assert!(std::env::var("SEALDESK_CONTROLLER_PROBE").is_ok());
+    assert!(std::env::var("TAILDESK_CONTROLLER_PROBE").is_ok());
     *hbb_common::config::APP_NAME.write().unwrap() =
-        format!("SealDeskResetProbe-{}", std::process::id());
+        format!("TailDeskResetProbe-{}", std::process::id());
     assert!(host::reset_address().is_err());
     host::request_mode("host").unwrap();
     let address = || {
@@ -191,7 +191,7 @@ fn live_reset_address() {
     };
     let original_address = address();
     let original_key = std::fs::read(server_key_path()).unwrap();
-    assert!(crate::ipc::set_config(keys::OPTION_SEALDESK_RESET_ADDRESS, "Y".to_owned()).is_err());
+    assert!(crate::ipc::set_config(keys::OPTION_TAILDESK_RESET_ADDRESS, "Y".to_owned()).is_err());
     assert_eq!(std::fs::read(server_key_path()).unwrap(), original_key);
     let token = transport::local_token();
     let old_forward = forward(&original_address, 10_000, &token).unwrap();
@@ -246,7 +246,7 @@ fn live_reset_address() {
 #[test]
 #[ignore]
 fn live_pairing_password_policies() {
-    assert!(std::env::var("SEALDESK_LIVE_CODE_FILE").is_ok());
+    assert!(std::env::var("TAILDESK_LIVE_CODE_FILE").is_ok());
     *hbb_common::config::APP_NAME.write().unwrap() = APP_NAME.to_owned();
     let original = crate::ipc::get_options();
     assert!(original.contains_key(OPTION_ADDR));

@@ -11,11 +11,11 @@ import 'dart:ui' as ui;
 import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/foundation.dart';
-import 'package:sealdesk/models/state_model.dart';
-import 'package:sealdesk/models/web_video_frame_queue.dart';
+import 'package:taildesk/models/state_model.dart';
+import 'package:taildesk/models/web_video_frame_queue.dart';
 
-import 'package:sealdesk/web/bridge.dart';
-import 'package:sealdesk/common.dart';
+import 'package:taildesk/web/bridge.dart';
+import 'package:taildesk/common.dart';
 import 'package:uuid/uuid.dart';
 
 final List<StreamSubscription<MouseEvent>> mouseListeners = [];
@@ -41,7 +41,7 @@ typedef HandleEvent = Future<void> Function(Map<String, dynamic> evt);
 
 class PlatformFFI {
   final _eventHandlers = <String, Map<String, HandleEvent>>{};
-  final SealdeskImpl _ffiBind = SealdeskImpl();
+  final TaildeskImpl _ffiBind = TaildeskImpl();
 
   static String getByName(String name, [String arg = '']) {
     return context.callMethod('getByName', [name, arg]);
@@ -70,7 +70,7 @@ class PlatformFFI {
   static final PlatformFFI instance = PlatformFFI._();
 
   static get localeName => window.navigator.language;
-  SealdeskImpl get ffiBind => _ffiBind;
+  TaildeskImpl get ffiBind => _ffiBind;
 
   static Future<String> getVersion() async {
     throw UnimplementedError();

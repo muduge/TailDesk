@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/common/widgets/dialog.dart';
-import 'package:sealdesk/utils/event_loop.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/common/widgets/dialog.dart';
+import 'package:taildesk/utils/event_loop.dart';
 import 'package:get/get.dart';
 import 'package:path/path.dart' as path;
-import 'package:sealdesk/web/dummy.dart'
-    if (dart.library.html) 'package:sealdesk/web/web_unique.dart';
+import 'package:taildesk/web/dummy.dart'
+    if (dart.library.html) 'package:taildesk/web/web_unique.dart';
 
 import '../consts.dart';
 import 'model.dart';

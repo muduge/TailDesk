@@ -2,15 +2,15 @@ import 'dart:collection';
 
 import 'package:dynamic_layouts/dynamic_layouts.dart';
 import 'package:flutter/material.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/models/peer_tab_model.dart';
-import 'package:sealdesk/models/state_model.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/models/peer_tab_model.dart';
+import 'package:taildesk/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../../common.dart';
-import '../sealdesk_connect.dart';
-import '../sealdesk_connect_target.dart';
+import '../taildesk_connect.dart';
+import '../taildesk_connect_target.dart';
 import '../../models/peer_model.dart';
 import '../../models/platform_model.dart';
 import 'peer_card.dart';
@@ -75,9 +75,9 @@ class _PeersView extends StatefulWidget {
 class _PeersViewState extends State<_PeersView> {
   final HashMap<String, String> _emptyMessages = HashMap.from({
     LoadEvent.recent:
-        isSealDeskApp() ? kSealDeskNoRecords : 'empty_recent_tip',
+        isTailDeskApp() ? kTailDeskNoRecords : 'empty_recent_tip',
     LoadEvent.favorite:
-        isSealDeskApp() ? kSealDeskNoFavorites : 'empty_favorite_tip',
+        isTailDeskApp() ? kTailDeskNoFavorites : 'empty_favorite_tip',
   });
   final space = (isDesktop || isWebDesktop) ? 12.0 : 8.0;
   final _scrollController = ScrollController();
@@ -90,7 +90,7 @@ class _PeersViewState extends State<_PeersView> {
 
   Widget _emptyPeers() {
     final recent = widget.peers.loadEvent == LoadEvent.recent;
-    final icon = isSealDeskApp()
+    final icon = isTailDeskApp()
         ? (recent ? Icons.history : Icons.star_border)
         : Icons.sentiment_very_dissatisfied_rounded;
     return Center(
@@ -215,9 +215,9 @@ class _PeersViewState extends State<_PeersView> {
     if (widget.peerFilter != null) {
       peers = peers.where((peer) => widget.peerFilter!(peer)).toList();
     }
-    if (isSealDeskApp() && widget.peerTabIndex == PeerTabIndex.recent) {
+    if (isTailDeskApp() && widget.peerTabIndex == PeerTabIndex.recent) {
       final keep =
-          sealDeskVisibleRecentIds(peers.map((peer) => peer.id)).toSet();
+          tailDeskVisibleRecentIds(peers.map((peer) => peer.id)).toSet();
       peers = peers.where((peer) => keep.contains(peer.id)).toList();
     }
 
@@ -307,7 +307,7 @@ class RecentPeersView extends BasePeersView {
       : super(
           key: key,
           peerTabIndex: PeerTabIndex.recent,
-          peerFilter: (peer) => sealDeskHistoryVisible(peer.id),
+          peerFilter: (peer) => tailDeskHistoryVisible(peer.id),
           peerCardBuilder: (Peer peer) => RecentPeerCard(
             peer: peer,
             menuPadding: menuPadding,

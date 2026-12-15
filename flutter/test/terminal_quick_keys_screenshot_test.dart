@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/mobile/widgets/terminal_quick_key_bar.dart';
+import 'package:taildesk/mobile/widgets/terminal_quick_key_bar.dart';
 import 'package:xterm/xterm.dart';
 
 const _shotFont = 'DejaVuSans';
@@ -61,7 +61,7 @@ void main() {
 
       final sansFont = await _loadFirstFont(_shotFont, _sansFontPaths);
       final monoFont = await _loadFirstFont(_shotMonoFont, _monoFontPaths);
-      final terminal = Terminal()..write('SealDesk\r\n\$ ');
+      final terminal = Terminal()..write('TailDesk\r\n\$ ');
       final controller = TerminalController();
       addTearDown(controller.dispose);
       await tester.pumpWidget(MaterialApp(

@@ -1,5 +1,5 @@
-import 'package:sealdesk/common/widgets/autocomplete.dart';
-import 'package:sealdesk/models/peer_model.dart';
+import 'package:taildesk/common/widgets/autocomplete.dart';
+import 'package:taildesk/models/peer_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Peer _peer({

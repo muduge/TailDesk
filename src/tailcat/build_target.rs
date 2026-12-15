@@ -83,12 +83,12 @@ mod tests {
     #[test]
     fn sidecar_profile_dir_accepts_pre_1_100_and_1_100_out_dir() {
         let legacy = Path::new(
-            "/work/target/aarch64-linux-android/release/build/sealdesk-9c04762e0410be5e/out",
+            "/work/target/aarch64-linux-android/release/build/taildesk-9c04762e0410be5e/out",
         );
         let current = Path::new(
-            "/work/target/aarch64-linux-android/release/build/sealdesk/d1703f797afaf68f/out",
+            "/work/target/aarch64-linux-android/release/build/taildesk/d1703f797afaf68f/out",
         );
-        let host = Path::new("/work/target/release/build/sealdesk/d1703f797afaf68f/out");
+        let host = Path::new("/work/target/release/build/taildesk/d1703f797afaf68f/out");
         let profile = Path::new("/work/target/aarch64-linux-android/release");
         assert_eq!(sidecar_profile_dir(legacy), Some(profile));
         assert_eq!(legacy.ancestors().nth(3), Some(profile));

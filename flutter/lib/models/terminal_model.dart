@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/main.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/main.dart';
 import 'package:xterm/xterm.dart';
 
 import 'input_modifier_utils.dart';
@@ -159,7 +159,7 @@ class TerminalModel with ChangeNotifier {
   }
 
   TerminalModel(this.parent, [this.terminalId = 0]) : id = parent.id {
-    terminal = SealDeskTerminal(
+    terminal = TailDeskTerminal(
       maxLines: 10000,
       onClipboardWrite: writeTerminalClipboard,
       clipboardWritePermission: () => terminalClipboardWritePermission(

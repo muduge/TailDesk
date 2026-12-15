@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/desktop/macos_permission_guide.dart';
+import 'package:taildesk/desktop/macos_permission_guide.dart';
 
 void main() {
   test('screen recording restart is prompted once after access is observed',

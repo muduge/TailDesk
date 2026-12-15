@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common/formatter/id_formatter.dart';
-import 'package:sealdesk/common/widgets/id_text.dart';
+import 'package:taildesk/common/formatter/id_formatter.dart';
+import 'package:taildesk/common/widgets/id_text.dart';
 import '../../../models/platform_model.dart';
-import 'package:sealdesk/models/peer_model.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/common/widgets/peer_card.dart';
+import 'package:taildesk/models/peer_model.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/common/widgets/peer_card.dart';
 
 @visibleForTesting
 List<Peer> mergeAutocompletePeers({

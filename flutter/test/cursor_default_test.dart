@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_custom_cursor/flutter_custom_cursor.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/generated_bridge.dart' show CursorShape;
-import 'package:sealdesk/models/model.dart';
-import 'package:sealdesk/native/custom_cursor.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/generated_bridge.dart' show CursorShape;
+import 'package:taildesk/models/model.dart';
+import 'package:taildesk/native/custom_cursor.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 

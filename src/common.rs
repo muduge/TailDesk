@@ -818,8 +818,8 @@ pub(crate) fn release_id_from_update_url(update_url: &str) -> ResultType<String>
     };
     let segments = segments.collect::<Vec<_>>();
     let release_id = match segments.as_slice() {
-        ["runseal-labs", "sealdesk", "releases", "tag", release_id] => *release_id,
-        ["runseal-labs", "sealdesk", "releases", "tag", release_id, ""] => *release_id,
+        ["runseal-labs", "taildesk", "releases", "tag", release_id] => *release_id,
+        ["runseal-labs", "taildesk", "releases", "tag", release_id, ""] => *release_id,
         _ => bail!(
             "Update URL is not a release tag URL: {}",
             update_url
@@ -867,7 +867,7 @@ pub(crate) fn display_version_from_release_id(release_id: &str) -> ResultType<St
 }
 
 const GITHUB_LATEST_RELEASE_URL: &str =
-    "https://api.github.com/repos/runseal-labs/sealdesk/releases/latest";
+    "https://api.github.com/repos/runseal-labs/taildesk/releases/latest";
 
 /// `releases/latest` JSON is normally a few KB. A larger body is a failed check.
 const UPDATE_CHECK_MAX_BODY: usize = 1024 * 1024;
@@ -898,7 +898,7 @@ fn publish_software_update_url(update_url: &str) {
 }
 
 fn release_page_url(tag: &str) -> String {
-    format!("https://github.com/runseal-labs/sealdesk/releases/tag/{tag}")
+    format!("https://github.com/runseal-labs/taildesk/releases/tag/{tag}")
 }
 
 /// Picks a release-page URL only when GitHub `releases/latest` names a stable
@@ -953,7 +953,7 @@ async fn fetch_newer_update_url() -> ResultType<Option<String>> {
     // stalled api.github.com cannot pin the update thread or the macOS update lock.
     let response = client
         .get(GITHUB_LATEST_RELEASE_URL)
-        .header("User-Agent", format!("SealDesk/{}", crate::VERSION))
+        .header("User-Agent", format!("TailDesk/{}", crate::VERSION))
         .header("Accept", "application/vnd.github+json")
         .timeout(Duration::from_millis(
             CONNECT_TIMEOUT.saturating_add(READ_TIMEOUT),
@@ -1078,14 +1078,14 @@ pub fn is_rustdesk() -> bool {
 
 #[inline]
 pub fn is_custom_client() -> bool {
-    // The old check compared with "RustDesk", which is true for every SealDesk build
+    // The old check compared with "RustDesk", which is true for every TailDesk build
     // and would send the Windows installer down the pro custom-client path.
-    get_app_name() != "SealDesk"
+    get_app_name() != "TailDesk"
 }
 
 #[inline]
 pub fn get_uri_prefix() -> String {
-    "sealdesk://".to_owned()
+    "taildesk://".to_owned()
 }
 
 #[cfg(target_os = "macos")]
@@ -1397,7 +1397,7 @@ pub fn get_builtin_option(key: &str) -> String {
         .unwrap_or_default()
 }
 
-/// Tray is hidden when built-in `hide-tray` or the user option (`SealDesk2.toml`
+/// Tray is hidden when built-in `hide-tray` or the user option (`TailDesk2.toml`
 /// `[options]`) is `Y`. The two maps are otherwise independent.
 #[inline]
 pub fn is_tray_hidden() -> bool {
@@ -1495,7 +1495,7 @@ mod tests {
     };
     #[test]
     fn parses_stable_rustdesk_release_url() {
-        let update_url = "https://github.com/runseal-labs/sealdesk/releases/tag/v1.4.6";
+        let update_url = "https://github.com/runseal-labs/taildesk/releases/tag/v1.4.6";
 
         assert_eq!(release_id_from_update_url(update_url).unwrap(), "v1.4.6");
         assert_eq!(display_version_from_release_id("v1.4.6").unwrap(), "1.4.6");
@@ -1509,19 +1509,19 @@ mod tests {
     fn rejects_untrusted_release_urls_and_unstable_versions() {
         for update_url in [
             "https://github.com/rustdesk/rustdesk/releases/tag/v1.4.6",
-            "http://github.com/runseal-labs/sealdesk/releases/tag/v1.4.6",
-            "https://github.com:8443/runseal-labs/sealdesk/releases/tag/v1.4.6",
-            "https://github.com:443/runseal-labs/sealdesk/releases/tag/v1.4.6",
-            "https://user@github.com/runseal-labs/sealdesk/releases/tag/v1.4.6",
-            "https://example.com/runseal-labs/sealdesk/releases/tag/v1.4.6",
-            "https://github.com/other/sealdesk/releases/tag/v1.4.6",
+            "http://github.com/runseal-labs/taildesk/releases/tag/v1.4.6",
+            "https://github.com:8443/runseal-labs/taildesk/releases/tag/v1.4.6",
+            "https://github.com:443/runseal-labs/taildesk/releases/tag/v1.4.6",
+            "https://user@github.com/runseal-labs/taildesk/releases/tag/v1.4.6",
+            "https://example.com/runseal-labs/taildesk/releases/tag/v1.4.6",
+            "https://github.com/other/taildesk/releases/tag/v1.4.6",
             "https://github.com/runseal-labs/other/releases/tag/v1.4.6",
-            "https://github.com/runseal-labs/sealdesk/releases/download/v1.4.6/rustdesk.exe",
-            "https://github.com/runseal-labs/sealdesk/releases/tag/v1.4.6?x=1",
-            "https://github.com/runseal-labs/sealdesk/releases/tag/v1.4.6#asset",
-            "https://github.com/runseal-labs/sealdesk/releases/tag/v1.4.6/extra",
-            "https://github.com/runseal-labs/sealdesk/releases/tag/v1%2F4%2F6",
-            "https://github.com/runseal-labs/sealdesk/releases/tag/%2e%2e",
+            "https://github.com/runseal-labs/taildesk/releases/download/v1.4.6/rustdesk.exe",
+            "https://github.com/runseal-labs/taildesk/releases/tag/v1.4.6?x=1",
+            "https://github.com/runseal-labs/taildesk/releases/tag/v1.4.6#asset",
+            "https://github.com/runseal-labs/taildesk/releases/tag/v1.4.6/extra",
+            "https://github.com/runseal-labs/taildesk/releases/tag/v1%2F4%2F6",
+            "https://github.com/runseal-labs/taildesk/releases/tag/%2e%2e",
         ] {
             assert!(release_id_from_update_url(update_url).is_err());
         }
@@ -1548,7 +1548,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             newer.as_deref(),
-            Some("https://github.com/runseal-labs/sealdesk/releases/tag/v0.5.10")
+            Some("https://github.com/runseal-labs/taildesk/releases/tag/v0.5.10")
         );
 
         let same = newer_update_url_from_latest_http(

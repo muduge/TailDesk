@@ -7,13 +7,13 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/main.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/main.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../common.dart';
-import '../common/sealdesk_startup.dart';
+import '../common/taildesk_startup.dart';
 import '../generated_bridge.dart';
 
 final class RgbaFrame extends Struct {
@@ -26,13 +26,13 @@ typedef F3 = Pointer<Uint8> Function(Pointer<Utf8>, int);
 typedef F3Dart = Pointer<Uint8> Function(Pointer<Utf8>, Int32);
 typedef HandleEvent = Future<void> Function(Map<String, dynamic> evt);
 
-/// The Linux bundle keeps the core library at lib/libsealdesk.so next to the
+/// The Linux bundle keeps the core library at lib/libtaildesk.so next to the
 /// executable. Prefer that copy, mirroring flutter/linux/main.cc: the plain
 /// name relies on the loader search path, which repackaged installs may not
 /// cover. https://github.com/rustdesk/rustdesk/discussions/14407
 DynamicLibrary _openLinuxCoreLib() {
   final bundled =
-      '${File(Platform.resolvedExecutable).parent.path}/lib/libsealdesk.so';
+      '${File(Platform.resolvedExecutable).parent.path}/lib/libtaildesk.so';
   try {
     if (File(bundled).existsSync()) {
       return DynamicLibrary.open(bundled);
@@ -40,7 +40,7 @@ DynamicLibrary _openLinuxCoreLib() {
   } catch (e) {
     debugPrint("Failed to load '$bundled': $e");
   }
-  return DynamicLibrary.open('libsealdesk.so');
+  return DynamicLibrary.open('libtaildesk.so');
 }
 
 /// FFI wrapper around the native Rust core.
@@ -50,7 +50,7 @@ class PlatformFFI {
   // _homeDir is only needed for Android and IOS.
   String _homeDir = '';
   final _eventHandlers = <String, Map<String, HandleEvent>>{};
-  late SealdeskImpl _ffiBind;
+  late TaildeskImpl _ffiBind;
   late String _appType;
   StreamEventHandler? _eventCallback;
 
@@ -59,9 +59,9 @@ class PlatformFFI {
   static final PlatformFFI instance = PlatformFFI._();
   final _toAndroidChannel = const MethodChannel('mChannel');
 
-  SealdeskImpl get ffiBind => _ffiBind;
+  TaildeskImpl get ffiBind => _ffiBind;
   @visibleForTesting
-  void setBindingForTesting(SealdeskImpl binding) {
+  void setBindingForTesting(TaildeskImpl binding) {
     _ffiBind = binding;
     _ffiBindInitialized = true;
   }
@@ -148,17 +148,17 @@ class PlatformFFI {
   Future<void> init(String appType) async {
     _appType = appType;
     final dylib = isAndroid
-        ? DynamicLibrary.open('libsealdesk.so')
+        ? DynamicLibrary.open('libtaildesk.so')
         : isLinux
             ? _openLinuxCoreLib()
             : isWindows
-                ? DynamicLibrary.open('libsealdesk.dll')
+                ? DynamicLibrary.open('libtaildesk.dll')
                 :
                 // Use executable itself as the dynamic library for MacOS.
                 // Multiple dylib instances will cause some global instances to be invalid.
                 // eg. `lazy_static` objects in rust side, will be created more than once, which is not expected.
                 //
-                // isMacOS? DynamicLibrary.open("libsealdesk.dylib") :
+                // isMacOS? DynamicLibrary.open("libtaildesk.dylib") :
                 DynamicLibrary.process();
     debugPrint('initializing FFI $_appType');
     try {
@@ -169,9 +169,9 @@ class PlatformFFI {
       } catch (e) {
         debugPrint('Failed to get documents directory: $e');
       }
-      _ffiBind = SealdeskImpl(dylib);
+      _ffiBind = TaildeskImpl(dylib);
       _ffiBindInitialized = true;
-      SealDeskStartup.clearStagedControlCode((key) {
+      TailDeskStartup.clearStagedControlCode((key) {
         _ffiBind.mainSetEnv(key: key, value: null);
       });
 
@@ -267,7 +267,7 @@ class PlatformFFI {
   }
 
   /// Start listening to the Rust core's events and frames.
-  void _startListenEvent(SealdeskImpl rustdeskImpl) {
+  void _startListenEvent(TaildeskImpl rustdeskImpl) {
     final appType =
         _appType == kAppTypeDesktopRemote ? '$_appType,$kWindowId' : _appType;
     var sink = rustdeskImpl.startGlobalEventStream(appType: appType);
@@ -294,7 +294,7 @@ class PlatformFFI {
 
   void startMainWindowUriServer() {
     if (isWeb || !_ffiBindInitialized || !isMain) return;
-    if (!sealDeskOwnsMainWindowUriServer(kBootArgs)) return;
+    if (!tailDeskOwnsMainWindowUriServer(kBootArgs)) return;
     if (isLinux) _ffiBind.mainStartDbusServer();
     if (isMacOS) _ffiBind.mainStartIpcUrlServer();
   }

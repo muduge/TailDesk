@@ -2,7 +2,7 @@
 name = "rustdesk-portable-packer"
 version = "0.5.10"
 edition = "2021"
-description = "SealDesk Remote Desktop"
+description = "TailDesk Remote Desktop"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -27,10 +27,10 @@ windows = { version = "0.61", features = [
 native-windows-gui = {version = "1.0", default-features = false, features = ["animation-timer", "image-decoder"]}
 
 [package.metadata.winres]
-LegalCopyright = "Copyright © 2026 SealDesk contributors. All rights reserved."
-ProductName = "SealDesk"
-OriginalFilename = "sealdesk.exe"
-FileDescription = "SealDesk Remote Desktop"
+LegalCopyright = "Copyright © 2026 TailDesk contributors. All rights reserved."
+ProductName = "TailDesk"
+OriginalFilename = "taildesk.exe"
+FileDescription = "TailDesk Remote Desktop"
 #ProductVersion = ""
 
 [target.'cfg(target_os="windows")'.build-dependencies]

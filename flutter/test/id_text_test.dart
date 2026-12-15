@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/common/widgets/id_text.dart';
+import 'package:taildesk/common/widgets/id_text.dart';
 
 void main() {
   test('ellipsizeDeviceId keeps short values and caps long ones', () {

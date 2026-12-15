@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:debounce_throttle/debounce_throttle.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/models/model.dart';
-import 'package:sealdesk/models/platform_model.dart';
-import 'package:sealdesk/utils/scale.dart';
-import 'package:sealdesk/common.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/models/model.dart';
+import 'package:taildesk/models/platform_model.dart';
+import 'package:taildesk/utils/scale.dart';
+import 'package:taildesk/common.dart';
 
 /// Base class providing shared custom scale control logic for both mobile and desktop widgets.
 /// Implementations must provide [ffi] and [onScaleChanged] getters.

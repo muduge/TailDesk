@@ -3,7 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 
-import 'package:sealdesk/common.dart';
+import 'package:taildesk/common.dart';
 
 Future<ui.Image?> decodeImageFromPixels(
   Uint8List pixels,

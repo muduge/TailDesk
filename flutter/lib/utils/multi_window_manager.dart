@@ -4,10 +4,10 @@ import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/main.dart';
-import 'package:sealdesk/models/input_model.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/main.dart';
+import 'package:taildesk/models/input_model.dart';
 
 /// must keep the order
 // ignore: constant_identifier_names
@@ -52,10 +52,10 @@ class MultiWindowCallResult {
 /// Window Manager
 /// mainly use it in `Main Window`
 /// use it in sub window is not recommended
-class SealDeskMultiWindowManager {
-  SealDeskMultiWindowManager._();
+class TailDeskMultiWindowManager {
+  TailDeskMultiWindowManager._();
 
-  static final instance = SealDeskMultiWindowManager._();
+  static final instance = TailDeskMultiWindowManager._();
 
   final Set<int> _inactiveWindows = {};
   final Set<int> _activeWindows = {};
@@ -578,4 +578,4 @@ class SealDeskMultiWindowManager {
   }
 }
 
-final rustDeskWinManager = SealDeskMultiWindowManager.instance;
+final rustDeskWinManager = TailDeskMultiWindowManager.instance;

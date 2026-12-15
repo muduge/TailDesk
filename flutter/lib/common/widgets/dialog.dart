@@ -4,13 +4,13 @@ import 'dart:convert';
 import 'package:bot_toast/bot_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sealdesk/common/shared_state.dart';
-import 'package:sealdesk/common/widgets/setting_widgets.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/desktop/widgets/tabbar_widget.dart';
-import 'package:sealdesk/models/peer_model.dart';
-import 'package:sealdesk/models/peer_tab_model.dart';
-import 'package:sealdesk/models/state_model.dart';
+import 'package:taildesk/common/shared_state.dart';
+import 'package:taildesk/common/widgets/setting_widgets.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/desktop/widgets/tabbar_widget.dart';
+import 'package:taildesk/models/peer_model.dart';
+import 'package:taildesk/models/peer_tab_model.dart';
+import 'package:taildesk/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -1030,7 +1030,7 @@ _connectDialog(
       ValueChanged<bool?>? onChanged,
     ) {
       return CheckboxListTile(
-        key: const ValueKey('sealdesk-remember-password'),
+        key: const ValueKey('taildesk-remember-password'),
         contentPadding: const EdgeInsets.all(0),
         dense: true,
         controlAffinity: ListTileControlAffinity.leading,

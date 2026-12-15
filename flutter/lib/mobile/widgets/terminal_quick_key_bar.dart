@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:sealdesk/mobile/terminal_keyboard_utils.dart';
+import 'package:taildesk/mobile/terminal_keyboard_utils.dart';
 
 /// Two rows of terminal keys shown above the soft keyboard.
 class TerminalQuickKeyBar extends StatelessWidget {

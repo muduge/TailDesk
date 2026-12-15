@@ -3,15 +3,15 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/common/shared_state.dart';
-import 'package:sealdesk/common/widgets/dialog.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/desktop/widgets/remote_toolbar.dart';
-import 'package:sealdesk/models/model.dart';
-import 'package:sealdesk/models/platform_model.dart';
-import 'package:sealdesk/models/shortcut_model.dart';
-import 'package:sealdesk/utils/multi_window_manager.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/common/shared_state.dart';
+import 'package:taildesk/common/widgets/dialog.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/desktop/widgets/remote_toolbar.dart';
+import 'package:taildesk/models/model.dart';
+import 'package:taildesk/models/platform_model.dart';
+import 'package:taildesk/models/shortcut_model.dart';
+import 'package:taildesk/utils/multi_window_manager.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -1434,7 +1434,7 @@ bool showVirtualDisplayMenu(FFI ffi) {
   if (!ffi.ffiModel.pi.isInstalled) {
     return false;
   }
-  if (ffi.ffiModel.pi.isSealDeskIdd || ffi.ffiModel.pi.isAmyuniIdd) {
+  if (ffi.ffiModel.pi.isTailDeskIdd || ffi.ffiModel.pi.isAmyuniIdd) {
     return true;
   }
   return false;
@@ -1447,8 +1447,8 @@ List<Widget> getVirtualDisplayMenuChildren(
   }
   final pi = ffi.ffiModel.pi;
   final privacyModeState = PrivacyModeState.find(id);
-  if (pi.isSealDeskIdd) {
-    final virtualDisplays = ffi.ffiModel.pi.SealDeskVirtualDisplays;
+  if (pi.isTailDeskIdd) {
+    final virtualDisplays = ffi.ffiModel.pi.TailDeskVirtualDisplays;
     final children = <Widget>[];
     for (var i = 0; i < kMaxVirtualDisplayCount; i++) {
       children.add(Obx(() => CkbMenuButton(

@@ -6,8 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:html' as html;
 
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/models/shortcut_model.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/models/shortcut_model.dart';
 
 final _privateConstructorUsedError = UnsupportedError(
     'It seems like you constructed your class using `MyClass._()`. This constructor is only meant to be used by freezed and you are not supposed to need it nor use it.\nPlease check the documentation here for more information: https://github.com/rrousselGit/freezed#adding-getters-and-methods-to-our-models');
@@ -92,7 +92,7 @@ class CursorShape {
   });
 }
 
-class SealdeskImpl {
+class TaildeskImpl {
   // The core answers through the callback, before callMethod returns.
   Future<CursorShape?> sessionGetCursorShape(
       {required UuidValue sessionId, required String id, dynamic hint}) {
@@ -816,15 +816,15 @@ class SealdeskImpl {
     return Future.value(mainGetOptionSync(key: key));
   }
 
-  Future<String> mainResetSealdeskAddress({dynamic hint}) async {
+  Future<String> mainResetTaildeskAddress({dynamic hint}) async {
     return 'Web does not support resetting the controlled address';
   }
 
-  Future<String> mainGetSealdeskClipboardImage({dynamic hint}) async {
+  Future<String> mainGetTaildeskClipboardImage({dynamic hint}) async {
     throw const FormatException('On the web, import a QR image instead');
   }
 
-  Future<String> mainCaptureSealdeskRegion(
+  Future<String> mainCaptureTaildeskRegion(
       {required int x,
       required int y,
       required int width,
@@ -1135,8 +1135,8 @@ class SealdeskImpl {
         () => js.context.callMethod('getByName', ['load_recent_peers']));
   }
 
-  Future<void> mainHideSealdeskRecentPeers({dynamic hint}) {
-    throw UnimplementedError('mainHideSealdeskRecentPeers');
+  Future<void> mainHideTaildeskRecentPeers({dynamic hint}) {
+    throw UnimplementedError('mainHideTaildeskRecentPeers');
   }
 
   String mainLoadRecentPeersSync({dynamic hint}) {
@@ -1734,8 +1734,8 @@ class SealdeskImpl {
   }
 
   bool isCustomClient({dynamic hint}) {
-    // is_custom_client() checks if app name is not "SealDesk"
-    return mainGetAppNameSync(hint: hint) != "SealDesk";
+    // is_custom_client() checks if app name is not "TailDesk"
+    return mainGetAppNameSync(hint: hint) != "TailDesk";
   }
 
   bool isDisableSettings({dynamic hint}) {

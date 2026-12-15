@@ -3,10 +3,10 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/models/rustdesk_terminal.dart';
-import 'package:sealdesk/models/terminal_copy_shortcut.dart';
-import 'package:sealdesk/models/terminal_mouse_handler.dart';
-import 'package:sealdesk/models/terminal_physical_key.dart';
+import 'package:taildesk/models/rustdesk_terminal.dart';
+import 'package:taildesk/models/terminal_copy_shortcut.dart';
+import 'package:taildesk/models/terminal_mouse_handler.dart';
+import 'package:taildesk/models/terminal_physical_key.dart';
 import 'package:xterm/xterm.dart';
 
 void main() {
@@ -351,7 +351,7 @@ void main() {
       try {
         final output = <String>[];
         final terminal = Terminal(
-          platform: sealDeskTerminalPlatform(platform),
+          platform: tailDeskTerminalPlatform(platform),
           mouseHandler: const WheelButtonFixMouseHandler(),
         )..onOutput = output.add;
         final controller = TerminalController();
@@ -420,12 +420,12 @@ void main() {
       TargetPlatform.android,
       TargetPlatform.iOS,
     ]) {
-      final terminal = SealDeskTerminal(
-        platform: sealDeskTerminalPlatform(platform),
+      final terminal = TailDeskTerminal(
+        platform: tailDeskTerminalPlatform(platform),
         clipboardWritePermission: () => TerminalClipboardWritePermission.denied,
         onClipboardWrite: (_) async => false,
       );
-      expect(terminal.platform, sealDeskTerminalPlatform(platform));
+      expect(terminal.platform, tailDeskTerminalPlatform(platform));
     }
   });
 }

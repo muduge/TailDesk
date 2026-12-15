@@ -6,16 +6,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:sealdesk/common/sealdesk_share_settings.dart';
-import 'package:sealdesk/desktop/pages/sealdesk_home_page.dart';
-import 'package:sealdesk/desktop/widgets/desktop_sidebar.dart';
-import 'package:sealdesk/generated_bridge.dart';
-import 'package:sealdesk/models/platform_model.dart';
-import 'package:sealdesk/models/server_model.dart';
+import 'package:taildesk/common/taildesk_share_settings.dart';
+import 'package:taildesk/desktop/pages/taildesk_home_page.dart';
+import 'package:taildesk/desktop/widgets/desktop_sidebar.dart';
+import 'package:taildesk/generated_bridge.dart';
+import 'package:taildesk/models/platform_model.dart';
+import 'package:taildesk/models/server_model.dart';
 
 const _address = 'tcABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef_-';
 
-class _Binding extends Fake implements SealdeskImpl {
+class _Binding extends Fake implements TaildeskImpl {
   @override
   String translate(
           {required String name, required String locale, dynamic hint}) =>
@@ -52,10 +52,10 @@ void main() {
     expect(find.byType(QrImageView), findsOneWidget);
     final qrTop = tester.getTopLeft(find.byType(QrImageView)).dy;
     final settingsTop = tester
-        .getTopLeft(find.byKey(const ValueKey('sealdesk-share-settings')))
+        .getTopLeft(find.byKey(const ValueKey('taildesk-share-settings')))
         .dy;
     expect(settingsTop, greaterThan(qrTop));
-    final bottom = find.byKey(const ValueKey('sealdesk-otp-numeric'));
+    final bottom = find.byKey(const ValueKey('taildesk-otp-numeric'));
     expect(_fullyVisible(tester, bottom), isFalse);
     await tester.scrollUntilVisible(
       bottom,
@@ -164,7 +164,7 @@ void main() {
   });
 
   testWidgets('desktop sidebar screenshots', (tester) async {
-    final dir = Platform.environment['SEALDESK_SIDE_SHOT'];
+    final dir = Platform.environment['TAILDESK_SIDE_SHOT'];
     if (dir == null || dir.isEmpty) return;
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -233,17 +233,17 @@ Future<void> _pumpSplit(
 }
 
 Widget _sharePane() {
-  return SealDeskHomePage(
+  return TailDeskHomePage(
     sidePane: true,
     hostOnly: true,
     initialMode: 'host',
-    loadHost: () async => const SealDeskHostState(
+    loadHost: () async => const TailDeskHostState(
         address: _address, password: 'secret', name: '电脑'),
     refreshPassword: () async {},
     connect: (_) async {},
     saveMode: (_) async {},
     now: () => 100,
-    shareSettings: SealDeskShareSettingsView(
+    shareSettings: TailDeskShareSettingsView(
       approveMode: 'password-click',
       verificationMethod: kUseTemporaryPassword,
       otpLength: '6',

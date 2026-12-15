@@ -5,31 +5,32 @@ import 'dart:convert';
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/common/sealdesk_share_settings.dart';
-import 'package:sealdesk/common/sealdesk_startup.dart';
-import 'package:sealdesk/common/widgets/animated_rotation_widget.dart';
-import 'package:sealdesk/common/widgets/custom_password.dart';
-import 'package:sealdesk/common/widgets/id_text.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/desktop/macos_permission_guide.dart';
-import 'package:sealdesk/desktop/pages/connection_page.dart';
-import 'package:sealdesk/desktop/pages/desktop_setting_page.dart';
-import 'package:sealdesk/desktop/pages/desktop_tab_page.dart';
-import 'package:sealdesk/desktop/widgets/desktop_sidebar.dart';
-import 'package:sealdesk/desktop/widgets/update_progress.dart';
-import 'package:sealdesk/models/platform_model.dart';
-import 'package:sealdesk/models/server_model.dart';
-import 'package:sealdesk/models/state_model.dart';
-import 'package:sealdesk/utils/multi_window_manager.dart';
-import 'package:sealdesk/utils/platform_channel.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/common/taildesk_share_settings.dart';
+import 'package:taildesk/common/taildesk_startup.dart';
+import 'package:taildesk/common/widgets/animated_rotation_widget.dart';
+import 'package:taildesk/common/widgets/custom_password.dart';
+import 'package:taildesk/common/widgets/id_text.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/desktop/macos_permission_guide.dart';
+import 'package:taildesk/desktop/pages/connection_page.dart';
+import 'package:taildesk/desktop/pages/desktop_setting_page.dart';
+import 'package:taildesk/desktop/pages/desktop_tab_page.dart';
+import 'package:taildesk/desktop/widgets/desktop_sidebar.dart';
+import 'package:taildesk/desktop/widgets/update_progress.dart';
+import 'package:taildesk/models/platform_model.dart';
+import 'package:taildesk/models/server_model.dart';
+import 'package:taildesk/models/state_model.dart';
+import 'package:taildesk/utils/multi_window_manager.dart';
+import 'package:taildesk/utils/platform_channel.dart';
 import 'package:get/get.dart';
+import 'package:password_strength/password_strength.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:window_size/window_size.dart' as window_size;
 import '../widgets/button.dart';
-import 'sealdesk_native_home_page.dart';
+import 'taildesk_native_home_page.dart';
 
 class DesktopHomePage extends StatefulWidget {
   const DesktopHomePage({Key? key}) : super(key: key);
@@ -43,7 +44,7 @@ const borderColor = Color(0xFF2F65BA);
 class _DesktopHomePageState extends State<DesktopHomePage>
     with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   final _leftPaneScrollController = ScrollController();
-  final _sealdeskInitialInput = SealDeskStartup.takeTarget();
+  final _taildeskInitialInput = TailDeskStartup.takeTarget();
   String _savedSidebarWidth = '';
 
   @override
@@ -69,11 +70,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     super.build(context);
     final isIncomingOnly = bind.isIncomingOnly();
     final isOutgoingOnly = bind.isOutgoingOnly();
-    final sealDesk = bind.mainGetAppNameSync() == 'SealDesk';
+    final tailDesk = bind.mainGetAppNameSync() == 'TailDesk';
     final narrow = MediaQuery.sizeOf(context).width < 800;
     final defaultWidth = isIncomingOnly
         ? 280.0
-        : (sealDesk && !narrow
+        : (tailDesk && !narrow
             ? kDesktopSidebarDefaultWidth
             : kDesktopSidebarMinWidth);
     return _buildBlock(
@@ -96,7 +97,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: _leftPaneChildren(
-                  context, isIncomingOnly, isOutgoingOnly, sealDesk),
+                  context, isIncomingOnly, isOutgoingOnly, tailDesk),
             ),
           ),
         ],
@@ -112,18 +113,18 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 
   List<Widget> _leftPaneChildren(BuildContext context, bool isIncomingOnly,
-      bool isOutgoingOnly, bool sealDesk) {
+      bool isOutgoingOnly, bool tailDesk) {
     final children = <Widget>[
       if (!isOutgoingOnly) buildPresetPasswordWarning(),
-      if (!sealDesk)
+      if (!tailDesk)
         Align(
           alignment: Alignment.center,
           child: loadLogo(),
         ),
-      if (!sealDesk) buildTip(context),
-      if (!isOutgoingOnly && sealDesk) _sealDeskQrPane(),
-      if (!isOutgoingOnly && !sealDesk) buildIDBoard(context),
-      if (!isOutgoingOnly && !sealDesk) buildPasswordBoard(context),
+      if (!tailDesk) buildTip(context),
+      if (!isOutgoingOnly && tailDesk) _tailDeskQrPane(),
+      if (!isOutgoingOnly && !tailDesk) buildIDBoard(context),
+      if (!isOutgoingOnly && !tailDesk) buildPasswordBoard(context),
       Obx(() => buildHelpCards(stateGlobal.updateUrl.value)),
     ];
     if (isIncomingOnly) {
@@ -172,18 +173,18 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   buildRightPane(BuildContext context) {
     return Container(
       color: Theme.of(context).scaffoldBackgroundColor,
-      child: ConnectionPage(initialInput: _sealdeskInitialInput),
+      child: ConnectionPage(initialInput: _taildeskInitialInput),
     );
   }
 
-  Widget _sealDeskQrPane() {
-    return SealDeskNativeHomePage(
+  Widget _tailDeskQrPane() {
+    return TailDeskNativeHomePage(
       hostOnly: true,
       sidePane: true,
       onStart: () => start_service(true),
       onStop: () => start_service(false),
-      shareSettings: sealDeskShareSettingsAllowed()
-          ? SealDeskShareSettings(
+      shareSettings: tailDeskShareSettingsAllowed()
+          ? TailDeskShareSettings(
               openSetPassword: setPasswordDialog,
             )
           : null,
@@ -926,6 +927,43 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   }
 }
 
+/// 「设置密码」弹窗的外壳：只负责把统一的新弹窗主题（白卡、14 圆角、
+/// 中性柔和阴影、accent 文本选区）套在旧的自绘 AlertDialog 外层。
+class _TailDeskPasswordDialogShell extends CustomAlertDialog {
+  const _TailDeskPasswordDialogShell({
+    super.title,
+    required super.content,
+    super.actions,
+    super.onSubmit,
+    super.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: Theme.of(context).copyWith(
+        dialogTheme: const DialogTheme(
+          backgroundColor: Color(0xFFFFFFFF),
+          elevation: 12,
+          shadowColor: Color(0x240F172A),
+          surfaceTintColor: Colors.transparent,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(14)),
+            side: BorderSide(color: Color(0x140F172A), width: 1),
+          ),
+        ),
+        textSelectionTheme: const TextSelectionThemeData(
+          cursorColor: Color(0xFF83622A),
+          selectionColor: Color(0x33EFB348),
+          selectionHandleColor: Color(0xFF83622A),
+        ),
+      ),
+      child: super.build(context),
+    );
+  }
+}
+
 void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
   final p0 = TextEditingController(text: "");
   final p1 = TextEditingController(text: "");
@@ -996,170 +1034,446 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
       close();
     }
 
-    return CustomAlertDialog(
-      title: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.key, color: MyTheme.accent),
-          Text(translate("Set Password")).paddingOnly(left: 10),
-        ],
+    final baseTheme = Theme.of(context);
+    const surfaceColor = Color(0xFFFFFFFF);
+    const inkColor = Color(0xFF1F2937);
+    const text2Color = Color(0xFF4B5563);
+    const mutedColor = Color(0xFF6B7280);
+    const disabledColor = Color(0xFFA9AEB8);
+    const accentColor = Color(0xFFEFB348);
+    const onAccentColor = Color(0xFF33250A);
+    const accentInkColor = Color(0xFF83622A);
+    const accentSoftColor = Color(0x1AEFB348);
+    const accentHoverColor = Color(0xFFC4933B);
+    const accentPressedColor = Color(0xFFB08433);
+    const hairlineColor = Color(0x140F172A);
+    const softFillColor = Color(0xFFF3F5F9);
+    const hoverWarmColor = Color(0xFFFFF9EF);
+    const successDotColor = Color(0xFF16A34A);
+    const dangerColor = Color(0xFFDC2626);
+    const dangerBgColor = Color(0xFFFEF2F2);
+
+    final secondaryButtonStyle = ButtonStyle(
+      backgroundColor: WidgetStateProperty.resolveWith<Color?>(
+        (states) => states.contains(WidgetState.disabled)
+            ? softFillColor
+            : surfaceColor,
       ),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 500),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      foregroundColor: WidgetStateProperty.resolveWith<Color?>(
+        (states) => states.contains(WidgetState.disabled)
+            ? disabledColor
+            : inkColor,
+      ),
+      overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.disabled)) return Colors.transparent;
+        if (states.contains(WidgetState.pressed)) return accentSoftColor;
+        if (states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.focused)) {
+          return hoverWarmColor;
+        }
+        return Colors.transparent;
+      }),
+      side: const WidgetStatePropertyAll(
+        BorderSide(color: hairlineColor, width: 1),
+      ),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      elevation: const WidgetStatePropertyAll(0),
+      shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 16),
+      ),
+      minimumSize: const WidgetStatePropertyAll(Size(0, 38)),
+      textStyle: const WidgetStatePropertyAll(
+        TextStyle(fontSize: 13.5, height: 18 / 13.5, fontWeight: FontWeight.w600),
+      ),
+      iconSize: const WidgetStatePropertyAll(17),
+      splashFactory: NoSplash.splashFactory,
+    );
+
+    final primaryButtonStyle = ButtonStyle(
+      backgroundColor: WidgetStateProperty.resolveWith<Color?>(
+        (states) => states.contains(WidgetState.disabled)
+            ? softFillColor
+            : accentColor,
+      ),
+      foregroundColor: WidgetStateProperty.resolveWith<Color?>(
+        (states) => states.contains(WidgetState.disabled)
+            ? disabledColor
+            : onAccentColor,
+      ),
+      overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.disabled)) return Colors.transparent;
+        if (states.contains(WidgetState.pressed)) return accentPressedColor;
+        if (states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.focused)) {
+          return accentHoverColor;
+        }
+        return Colors.transparent;
+      }),
+      elevation: const WidgetStatePropertyAll(0),
+      shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 16),
+      ),
+      minimumSize: const WidgetStatePropertyAll(Size(0, 38)),
+      textStyle: const WidgetStatePropertyAll(
+        TextStyle(fontSize: 13.5, height: 18 / 13.5, fontWeight: FontWeight.w600),
+      ),
+      iconSize: const WidgetStatePropertyAll(17),
+      splashFactory: NoSplash.splashFactory,
+    );
+
+    final dangerButtonStyle = ButtonStyle(
+      backgroundColor: const WidgetStatePropertyAll(surfaceColor),
+      foregroundColor: const WidgetStatePropertyAll(dangerColor),
+      overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.disabled)) return Colors.transparent;
+        if (states.contains(WidgetState.pressed)) return dangerBgColor;
+        if (states.contains(WidgetState.hovered) ||
+            states.contains(WidgetState.focused)) {
+          return dangerBgColor;
+        }
+        return Colors.transparent;
+      }),
+      side: const WidgetStatePropertyAll(
+        BorderSide(color: Color(0x66DC2626), width: 1),
+      ),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+      elevation: const WidgetStatePropertyAll(0),
+      shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 16),
+      ),
+      minimumSize: const WidgetStatePropertyAll(Size(0, 38)),
+      textStyle: const WidgetStatePropertyAll(
+        TextStyle(fontSize: 13.5, height: 18 / 13.5, fontWeight: FontWeight.w600),
+      ),
+      iconSize: const WidgetStatePropertyAll(17),
+      splashFactory: NoSplash.splashFactory,
+    );
+
+    ThemeData themeWithButtons(ButtonStyle style) => baseTheme.copyWith(
+          outlinedButtonTheme: OutlinedButtonThemeData(style: style),
+          elevatedButtonTheme: ElevatedButtonThemeData(style: style),
+          textButtonTheme: TextButtonThemeData(style: style),
+        );
+
+    InputDecoration passwordDecoration(String label, String? error) =>
+        InputDecoration(
+          labelText: label,
+          labelStyle: const TextStyle(
+            fontSize: 13,
+            height: 18 / 13,
+            color: text2Color,
+            fontWeight: FontWeight.w500,
+          ),
+          floatingLabelStyle: const TextStyle(
+            fontSize: 12,
+            height: 16 / 12,
+            color: accentInkColor,
+            fontWeight: FontWeight.w500,
+          ),
+          errorText: error,
+          errorStyle: const TextStyle(
+            fontSize: 11.5,
+            height: 1.3,
+            color: dangerColor,
+          ),
+          counterStyle: const TextStyle(
+            fontSize: 11.5,
+            height: 1.3,
+            color: mutedColor,
+          ),
+          filled: true,
+          fillColor: surfaceColor,
+          isDense: true,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: hairlineColor, width: 1),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: accentColor, width: 1.5),
+          ),
+          errorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: dangerColor, width: 1),
+          ),
+          focusedErrorBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(10),
+            borderSide: const BorderSide(color: dangerColor, width: 1.5),
+          ),
+        );
+
+    const fieldTextStyle = TextStyle(
+      fontSize: 13,
+      height: 18 / 13,
+      color: inkColor,
+    );
+
+    return _TailDeskPasswordDialogShell(
+        title: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SizedBox(
-              height: showStatusTipOnMobile ? 0.0 : 6.0,
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    obscureText: true,
-                    decoration: InputDecoration(
-                        labelText: translate('Password'),
-                        errorText: errMsg0.isNotEmpty ? errMsg0 : null),
-                    controller: p0,
-                    autofocus: true,
-                    onChanged: (value) {
-                      rxPass.value = value.trim();
-                      setState(() {
-                        errMsg0 = '';
-                        updateCanSubmit();
-                      });
-                    },
-                    maxLength: maxLength,
-                  ).workaroundFreezeLinuxMint(),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                Expanded(child: PasswordStrengthIndicator(password: rxPass)),
-              ],
-            ).marginOnly(top: 2, bottom: showStatusTipOnMobile ? 2 : 8),
-            SizedBox(
-              height: showStatusTipOnMobile ? 0.0 : 8.0,
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    obscureText: true,
-                    decoration: InputDecoration(
-                        labelText: translate('Confirmation'),
-                        errorText: errMsg1.isNotEmpty ? errMsg1 : null),
-                    controller: p1,
-                    onChanged: (value) {
-                      setState(() {
-                        errMsg1 = '';
-                        updateCanSubmit();
-                      });
-                    },
-                    maxLength: maxLength,
-                  ).workaroundFreezeLinuxMint(),
-                ),
-              ],
-            ),
-            if (statusTip.isNotEmpty)
-              Row(
-                children: [
-                  Icon(Icons.info, color: Colors.amber, size: 18)
-                      .marginOnly(right: 6),
-                  Expanded(
-                      child: Text(
-                    statusTip,
-                    style: const TextStyle(fontSize: 13, height: 1.1),
-                  ))
-                ],
-              ).marginOnly(top: 6, bottom: 2),
-            SizedBox(
-              height: showStatusTipOnMobile ? 0.0 : 8.0,
-            ),
-            Obx(() => Wrap(
-                  runSpacing: showStatusTipOnMobile ? 2.0 : 8.0,
-                  spacing: 4,
-                  children: rules.map((e) {
-                    var checked = e.validate(rxPass.value.trim());
-                    return Chip(
-                        label: Text(
-                          e.name,
-                          style: TextStyle(
-                              color: checked
-                                  ? const Color(0xFF0A9471)
-                                  : Color.fromARGB(255, 198, 86, 157)),
-                        ),
-                        backgroundColor: checked
-                            ? const Color(0xFFD0F7ED)
-                            : Color.fromARGB(255, 247, 205, 232));
-                  }).toList(),
-                ))
-          ],
-        ),
-      ),
-      actions: (() {
-        final cancelButton = dialogButton(
-          "Cancel",
-          icon: Icon(Icons.close_rounded),
-          onPressed: close,
-          isOutline: true,
-        );
-        final removeButton = dialogButton(
-          "Remove",
-          icon: Icon(Icons.delete_outline_rounded),
-          onPressed: () async {
-            setState(() {
-              errMsg0 = "";
-              errMsg1 = "";
-            });
-            final ok =
-                await bind.mainSetPermanentPasswordWithResult(password: "");
-            if (!ok) {
-              setState(() {
-                errMsg0 = '${translate('Prompt')}: ${translate("Failed")}';
-              });
-              return;
-            }
-            close();
-          },
-          buttonStyle: ButtonStyle(
-              backgroundColor: MaterialStatePropertyAll(Colors.red)),
-        );
-        final okButton = dialogButton(
-          "OK",
-          icon: Icon(Icons.done_rounded),
-          onPressed: canSubmit ? submit : null,
-        );
-        if (!isDesktop && !isWebDesktop && localPasswordSet) {
-          return [
-            Align(
-              alignment: Alignment.centerRight,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    cancelButton,
-                    const SizedBox(width: 4),
-                    removeButton,
-                    const SizedBox(width: 4),
-                    okButton,
-                  ],
-                ),
+            Text(
+              translate("Set Password"),
+              style: const TextStyle(
+                fontSize: 16,
+                height: 22 / 16,
+                fontWeight: FontWeight.w600,
+                color: inkColor,
               ),
             ),
+          ],
+        ),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: showStatusTipOnMobile ? 0.0 : 6.0,
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      obscureText: true,
+                      style: fieldTextStyle,
+                      cursorColor: accentInkColor,
+                      decoration: passwordDecoration(
+                        translate('Password'),
+                        errMsg0.isNotEmpty ? errMsg0 : null,
+                      ),
+                      controller: p0,
+                      autofocus: true,
+                      onChanged: (value) {
+                        rxPass.value = value.trim();
+                        setState(() {
+                          errMsg0 = '';
+                          updateCanSubmit();
+                        });
+                      },
+                      maxLength: maxLength,
+                    ).workaroundFreezeLinuxMint(),
+                  ),
+                ],
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Obx(() {
+                      final value = rxPass.value;
+                      final rawStrength =
+                          value.isEmpty ? 0.0 : estimatePasswordStrength(value);
+                      final strength =
+                          rawStrength.clamp(0.0, 1.0).toDouble();
+                      final label = value.isEmpty
+                          ? ''
+                          : (strength < 0.33
+                              ? translate('Weak')
+                              : (strength < 0.67
+                                  ? translate('Medium')
+                                  : translate('Strong')));
+                      return Row(
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: LinearProgressIndicator(
+                                value: strength,
+                                minHeight: 4,
+                                backgroundColor: const Color(0xFFEFF1F5),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  accentColor,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (label.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: Text(
+                                label,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  height: 1.25,
+                                  color: mutedColor,
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    }),
+                  ),
+                ],
+              ).marginOnly(top: 8, bottom: showStatusTipOnMobile ? 4 : 10),
+              SizedBox(
+                height: showStatusTipOnMobile ? 0.0 : 8.0,
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      obscureText: true,
+                      style: fieldTextStyle,
+                      cursorColor: accentInkColor,
+                      decoration: passwordDecoration(
+                        translate('Confirmation'),
+                        errMsg1.isNotEmpty ? errMsg1 : null,
+                      ),
+                      controller: p1,
+                      onChanged: (value) {
+                        setState(() {
+                          errMsg1 = '';
+                          updateCanSubmit();
+                        });
+                      },
+                      maxLength: maxLength,
+                    ).workaroundFreezeLinuxMint(),
+                  ),
+                ],
+              ),
+              if (statusTip.isNotEmpty)
+                Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      color: mutedColor,
+                      size: 15,
+                    ).marginOnly(right: 6),
+                    Expanded(
+                        child: Text(
+                      statusTip,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        height: 1.3,
+                        color: text2Color,
+                      ),
+                    ))
+                  ],
+                ).marginOnly(top: 6, bottom: 2),
+              SizedBox(
+                height: showStatusTipOnMobile ? 0.0 : 8.0,
+              ),
+              Obx(() => Wrap(
+                    runSpacing: showStatusTipOnMobile ? 4.0 : 8.0,
+                    spacing: 12,
+                    children: rules.map((e) {
+                      final checked = e.validate(rxPass.value.trim());
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: checked
+                                  ? successDotColor
+                                  : const Color(0xFFD1D5DB),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            e.name,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              height: 1.25,
+                              fontWeight:
+                                  checked ? FontWeight.w500 : FontWeight.w400,
+                              color: checked
+                                  ? accentInkColor
+                                  : mutedColor,
+                            ),
+                          ),
+                        ],
+                      );
+                    }).toList(),
+                  ))
+            ],
+          ),
+        ),
+        actions: (() {
+          final cancelButton = Theme(
+            data: themeWithButtons(secondaryButtonStyle),
+            child: dialogButton(
+              "Cancel",
+              icon: const Icon(Icons.close_rounded),
+              onPressed: close,
+              isOutline: true,
+            ),
+          );
+          final removeButton = Theme(
+            data: themeWithButtons(dangerButtonStyle),
+            child: dialogButton(
+              "Remove",
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: () async {
+                setState(() {
+                  errMsg0 = "";
+                  errMsg1 = "";
+                });
+                final ok =
+                    await bind.mainSetPermanentPasswordWithResult(password: "");
+                if (!ok) {
+                  setState(() {
+                    errMsg0 = '${translate('Prompt')}: ${translate("Failed")}';
+                  });
+                  return;
+                }
+                close();
+              },
+              isOutline: true,
+            ),
+          );
+          final okButton = Theme(
+            data: themeWithButtons(primaryButtonStyle),
+            child: dialogButton(
+              "OK",
+              icon: const Icon(Icons.done_rounded),
+              onPressed: canSubmit ? submit : null,
+              buttonStyle: primaryButtonStyle,
+            ),
+          );
+          if (!isDesktop && !isWebDesktop && localPasswordSet) {
+            return [
+              Align(
+                alignment: Alignment.centerRight,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      cancelButton,
+                      const SizedBox(width: 4),
+                      removeButton,
+                      const SizedBox(width: 4),
+                      okButton,
+                    ],
+                  ),
+                ),
+              ),
+            ];
+          }
+          return [
+            cancelButton,
+            if (localPasswordSet) removeButton,
+            okButton,
           ];
-        }
-        return [
-          cancelButton,
-          if (localPasswordSet) removeButton,
-          okButton,
-        ];
-      })(),
-      onSubmit: canSubmit ? submit : null,
-      onCancel: close,
+        })(),
+        onSubmit: canSubmit ? submit : null,
+        onCancel: close,
     );
   });
 }

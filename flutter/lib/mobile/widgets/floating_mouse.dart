@@ -3,10 +3,10 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/models/input_model.dart';
-import 'package:sealdesk/models/model.dart';
-import 'package:sealdesk/utils/image.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/models/input_model.dart';
+import 'package:taildesk/models/model.dart';
+import 'package:taildesk/utils/image.dart';
 import 'package:provider/provider.dart';
 
 const int _kDotCount = 60;

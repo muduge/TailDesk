@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/common.dart' show defaultOptionLang, effectiveLangOption;
+import 'package:taildesk/common.dart' show defaultOptionLang, effectiveLangOption;
 
 void main() {
   test('unknown saved languages follow the system', () {

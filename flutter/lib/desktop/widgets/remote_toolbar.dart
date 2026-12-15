@@ -3,13 +3,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sealdesk/common/widgets/audio_input.dart';
-import 'package:sealdesk/common/widgets/dialog.dart';
-import 'package:sealdesk/common/widgets/keyboard_shortcuts/display.dart';
-import 'package:sealdesk/common/widgets/toolbar.dart';
-import 'package:sealdesk/models/chat_model.dart';
-import 'package:sealdesk/models/state_model.dart';
-import 'package:sealdesk/consts.dart';
+import 'package:taildesk/common/widgets/audio_input.dart';
+import 'package:taildesk/common/widgets/dialog.dart';
+import 'package:taildesk/common/widgets/keyboard_shortcuts/display.dart';
+import 'package:taildesk/common/widgets/toolbar.dart';
+import 'package:taildesk/models/chat_model.dart';
+import 'package:taildesk/models/state_model.dart';
+import 'package:taildesk/consts.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
@@ -21,11 +21,11 @@ import '../../common.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../../common/shared_state.dart';
-import '../../common/sealdesk_connection.dart';
+import '../../common/taildesk_connection.dart';
 import './popup_menu.dart';
 import './kb_layout_type_chooser.dart';
-import 'package:sealdesk/utils/scale.dart';
-import 'package:sealdesk/common/widgets/custom_scale_base.dart';
+import 'package:taildesk/utils/scale.dart';
+import 'package:taildesk/common/widgets/custom_scale_base.dart';
 
 enum _ToolbarEdge { top, right, bottom, left }
 
@@ -807,10 +807,10 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
     toolbarItems.add(_PinMenu(state: widget.state));
     toolbarItems.add(Obx(() {
         final streamType = ConnectionTypeState.find(widget.id).stream_type.value;
-        final label = sealDeskConnectionLabel(streamType);
+        final label = tailDeskConnectionLabel(streamType);
         if (label == null) return const SizedBox.shrink();
         return Tooltip(
-          message: translate(sealDeskConnectionDescription(streamType)!),
+          message: translate(tailDeskConnectionDescription(streamType)!),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             child: Text(translate(label)),
@@ -2211,8 +2211,11 @@ class _RectValueThumbShape extends SliderComponentShape {
         : (min + value * (max - min)).round();
     final TextSpan span = TextSpan(
       text: '$displayValue$unit',
-      style: const TextStyle(
-        color: Colors.white,
+      style: TextStyle(
+        // 浅色强调（金 #EFB348）底上用深字；旧的蓝色/深色 thumb 仍用白字。
+        color: fillColor.computeLuminance() > 0.42
+            ? const Color(0xFF33250A)
+            : Colors.white,
         fontSize: 12,
         fontWeight: FontWeight.w600,
       ),

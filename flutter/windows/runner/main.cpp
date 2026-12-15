@@ -25,7 +25,7 @@ static bool is_control_switch(const std::string& arg) {
 // Dart receives the original Win32 command line plus the rewritten Rust
 // arguments. Drop the original `--control` / `--control-file` values when
 // Rust rewrote the launch, so a code or file path is not also a Dart entry
-// argument. The password stays in SEALDESK_CONTROL_CODE, not in either list.
+// argument. The password stays in TAILDESK_CONTROL_CODE, not in either list.
 static void drop_original_control_arguments(
     std::vector<std::string>& arguments,
     const std::vector<std::string>& rust_args) {
@@ -58,17 +58,17 @@ const wchar_t* getWindowClassName();
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command)
 {
-  HINSTANCE hInstance = LoadLibraryA("libsealdesk.dll");
+  HINSTANCE hInstance = LoadLibraryA("libtaildesk.dll");
   if (!hInstance)
   {
-    std::cout << "Failed to load libsealdesk.dll." << std::endl;
+    std::cout << "Failed to load libtaildesk.dll." << std::endl;
     return EXIT_FAILURE;
   }
-  FUNC_RUSTDESK_CORE_MAIN sealdesk_core_main =
+  FUNC_RUSTDESK_CORE_MAIN taildesk_core_main =
       (FUNC_RUSTDESK_CORE_MAIN)GetProcAddress(hInstance, "rustdesk_core_main_args");
-  if (!sealdesk_core_main)
+  if (!taildesk_core_main)
   {
-    std::cout << "Failed to get sealdesk_core_main." << std::endl;
+    std::cout << "Failed to get taildesk_core_main." << std::endl;
     return EXIT_FAILURE;
   }
   FUNC_RUSTDESK_FREE_ARGS free_c_args =
@@ -86,22 +86,22 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   int args_len = 0;
-  char** c_args = sealdesk_core_main(&args_len);
+  char** c_args = taildesk_core_main(&args_len);
   if (!c_args)
   {
     std::string args_str = "";
     for (const auto& argument : command_line_arguments) {
       args_str += (argument + " ");
     }
-    // std::cout << "SealDesk [" << args_str << "], core returns false, exiting without launching Flutter app." << std::endl;
+    // std::cout << "TailDesk [" << args_str << "], core returns false, exiting without launching Flutter app." << std::endl;
     return EXIT_SUCCESS;
   }
   std::vector<std::string> rust_args(c_args, c_args + args_len);
   free_c_args(c_args, args_len);
-  FUNC_RUSTDESK_IS_DISABLE_INSTALLATION sealdesk_is_disable_installation =
-      (FUNC_RUSTDESK_IS_DISABLE_INSTALLATION)GetProcAddress(hInstance, "sealdesk_is_disable_installation");
+  FUNC_RUSTDESK_IS_DISABLE_INSTALLATION taildesk_is_disable_installation =
+      (FUNC_RUSTDESK_IS_DISABLE_INSTALLATION)GetProcAddress(hInstance, "taildesk_is_disable_installation");
   bool is_disable_installation =
-      sealdesk_is_disable_installation && sealdesk_is_disable_installation() != 0;
+      taildesk_is_disable_installation && taildesk_is_disable_installation() != 0;
   const auto installParam = std::string("--install");
   // Flutter reads the original process command line, not only rust_args, so
   // remove the `--install` injected by the portable wrapper here as well. This
@@ -115,11 +115,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
         command_line_arguments.end());
   }
 
-  std::wstring app_name = L"SealDesk";
-  FUNC_RUSTDESK_GET_APP_NAME get_sealdesk_app_name = (FUNC_RUSTDESK_GET_APP_NAME)GetProcAddress(hInstance, "get_sealdesk_app_name");
-  if (get_sealdesk_app_name) {
+  std::wstring app_name = L"TailDesk";
+  FUNC_RUSTDESK_GET_APP_NAME get_taildesk_app_name = (FUNC_RUSTDESK_GET_APP_NAME)GetProcAddress(hInstance, "get_taildesk_app_name");
+  if (get_taildesk_app_name) {
     wchar_t app_name_buffer[512] = {0};
-    if (get_sealdesk_app_name(app_name_buffer, 512) == 0) {
+    if (get_taildesk_app_name(app_name_buffer, 512) == 0) {
       app_name = std::wstring(app_name_buffer);
     }
   }
@@ -140,7 +140,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     if (!allow_multiple_instances) {
       if (!command_line_arguments.empty()) {
         // The process launched by the browser owns the foreground permission.
-        // Transfer it to the existing SealDesk process before dispatching the
+        // Transfer it to the existing TailDesk process before dispatching the
         // URI so that it can bring an existing session to the foreground.
         DWORD pid = 0;
         ::GetWindowThreadProcessId(hwnd, &pid);

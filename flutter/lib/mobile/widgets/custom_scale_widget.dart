@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:sealdesk/models/model.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/common/widgets/custom_scale_base.dart';
+import 'package:taildesk/models/model.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/common/widgets/custom_scale_base.dart';
 
 class MobileCustomScaleControls extends StatefulWidget {
   final FFI ffi;

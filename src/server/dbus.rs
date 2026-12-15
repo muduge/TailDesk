@@ -10,8 +10,8 @@ use hbb_common::log;
 use std::collections::HashMap;
 use std::{error::Error, fmt, time::Duration};
 
-const DBUS_NAME: &str = "com.runseal.sealdesk";
-const DBUS_PREFIX: &str = "/com/runseal/sealdesk";
+const DBUS_NAME: &str = "com.runseal.taildesk";
+const DBUS_PREFIX: &str = "/com/runseal/taildesk";
 const DBUS_METHOD_NEW_CONNECTION: &str = "NewConnection";
 const DBUS_METHOD_NEW_CONNECTION_ID: &str = "id";
 const DBUS_METHOD_RETURN: &str = "ret";
@@ -34,7 +34,7 @@ impl Error for DbusError {}
 /// [Tips]:
 /// How to test by CLI:
 /// - use dbus-send command:
-/// `dbus-send --session --print-reply --dest=com.runseal.sealdesk /com/runseal/sealdesk com.runseal.sealdesk.NewConnection string:'PEER_ID'`
+/// `dbus-send --session --print-reply --dest=com.runseal.taildesk /com/runseal/taildesk com.runseal.taildesk.NewConnection string:'PEER_ID'`
 pub fn invoke_new_connection(uni_links: String) -> Result<(), Box<dyn Error>> {
     log::info!("Starting dbus service for uni");
     let conn = Connection::new_session()?;

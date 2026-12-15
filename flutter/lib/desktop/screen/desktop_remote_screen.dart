@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/desktop/pages/remote_tab_page.dart';
-import 'package:sealdesk/models/platform_model.dart';
-import 'package:sealdesk/models/state_model.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/desktop/pages/remote_tab_page.dart';
+import 'package:taildesk/models/platform_model.dart';
+import 'package:taildesk/models/state_model.dart';
 import 'package:provider/provider.dart';
 
 /// multi-tab desktop remote screen

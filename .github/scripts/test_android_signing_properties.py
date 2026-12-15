@@ -107,8 +107,8 @@ class AndroidSigningPropertiesTests(unittest.TestCase):
                 "ANDROID_KEY_PASSWORD",
                 "ANDROID_ALIAS",
                 "ANDROID_SIGNING_KEY",
-                "SEALDESK_KEY_PROPERTIES",
-                "SEALDESK_ANDROID_ALLOW_UNSIGNED",
+                "TAILDESK_KEY_PROPERTIES",
+                "TAILDESK_ANDROID_ALLOW_UNSIGNED",
             ):
                 env.pop(name, None)
             env.update(
@@ -122,7 +122,7 @@ class AndroidSigningPropertiesTests(unittest.TestCase):
             command = "\n".join(
                 (
                     "source %s" % PREPARE_SCRIPT,
-                    'cp "$SEALDESK_KEY_PROPERTIES" %s' % copied,
+                    'cp "$TAILDESK_KEY_PROPERTIES" %s' % copied,
                 )
             )
             result = subprocess.run(

@@ -271,23 +271,23 @@ mod tests {
     #[test]
     fn install_app_names_enforce_ascii_command_safety() {
         for app_name in [
-            "SealDesk",
-            "SealDesk-2",
+            "TailDesk",
+            "TailDesk-2",
             "A",
             "A-0",
-            "1SealDesk",
-            "_SealDesk",
+            "1TailDesk",
+            "_TailDesk",
             "Rust_Desk",
         ] {
             assert!(validate_install_app_name(app_name).is_ok(), "{app_name}");
         }
-        for app_name in ["", "Rust.Desk", "Rust Desk", "RüstDesk", "SealDesk;touch"] {
+        for app_name in ["", "Rust.Desk", "Rust Desk", "RüstDesk", "TailDesk;touch"] {
             assert!(validate_install_app_name(app_name).is_err(), "{app_name}");
         }
 
         #[cfg(windows)]
-        assert!(validate_install_app_name("-SealDesk").is_ok());
+        assert!(validate_install_app_name("-TailDesk").is_ok());
         #[cfg(target_os = "macos")]
-        assert!(validate_install_app_name("-SealDesk").is_err());
+        assert!(validate_install_app_name("-TailDesk").is_err());
     }
 }

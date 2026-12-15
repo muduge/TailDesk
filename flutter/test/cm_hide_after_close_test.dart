@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/generated_bridge.dart';
-import 'package:sealdesk/main.dart';
-import 'package:sealdesk/models/platform_model.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/generated_bridge.dart';
+import 'package:taildesk/main.dart';
+import 'package:taildesk/models/platform_model.dart';
 
-class _Core extends Fake implements SealdeskImpl {
+class _Core extends Fake implements TaildeskImpl {
   @override
   String translate(
           {required String name, required String locale, dynamic hint}) =>

@@ -8,18 +8,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sealdesk/common/formatter/id_formatter.dart';
-import 'package:sealdesk/common/widgets/id_text.dart';
-import 'package:sealdesk/desktop/widgets/refresh_wrapper.dart';
-import 'package:sealdesk/desktop/widgets/tabbar_widget.dart';
-import 'package:sealdesk/main.dart';
-import 'package:sealdesk/models/peer_model.dart';
-import 'package:sealdesk/models/peer_tab_model.dart';
-import 'package:sealdesk/models/state_model.dart';
-import 'package:sealdesk/models/platform_model.dart';
-import 'package:sealdesk/models/native_model.dart';
-import 'package:sealdesk/utils/multi_window_manager.dart';
-import 'package:sealdesk/utils/platform_channel.dart';
+import 'package:taildesk/common/formatter/id_formatter.dart';
+import 'package:taildesk/common/widgets/id_text.dart';
+import 'package:taildesk/desktop/widgets/refresh_wrapper.dart';
+import 'package:taildesk/desktop/widgets/tabbar_widget.dart';
+import 'package:taildesk/desktop/ui/tokens.dart';
+import 'package:taildesk/main.dart';
+import 'package:taildesk/models/peer_model.dart';
+import 'package:taildesk/models/peer_tab_model.dart';
+import 'package:taildesk/models/state_model.dart';
+import 'package:taildesk/models/platform_model.dart';
+import 'package:taildesk/models/native_model.dart';
+import 'package:taildesk/utils/multi_window_manager.dart';
+import 'package:taildesk/utils/platform_channel.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:get/get_rx/src/rx_workers/utils/debouncer.dart';
@@ -32,9 +33,9 @@ import 'package:window_manager/window_manager.dart';
 import 'package:window_size/window_size.dart' as window_size;
 
 import '../consts.dart';
-import 'common/sealdesk_connection.dart';
-export 'common/sealdesk_connection.dart';
-import 'common/sealdesk_startup.dart';
+import 'common/taildesk_connection.dart';
+export 'common/taildesk_connection.dart';
+import 'common/taildesk_startup.dart';
 import 'common/system_ui_style.dart';
 import 'common/widgets/overlay.dart';
 import 'mobile/pages/file_manager_page.dart';
@@ -44,14 +45,14 @@ import 'mobile/pages/terminal_page.dart';
 import 'desktop/pages/remote_page.dart' as desktop_remote;
 import 'desktop/pages/file_manager_page.dart' as desktop_file_manager;
 import 'desktop/pages/view_camera_page.dart' as desktop_view_camera;
-import 'package:sealdesk/desktop/widgets/remote_toolbar.dart';
+import 'package:taildesk/desktop/widgets/remote_toolbar.dart';
 import 'models/model.dart';
 import 'models/platform_model.dart';
 
-import 'package:sealdesk/native/win32.dart'
-    if (dart.library.html) 'package:sealdesk/web/win32.dart';
-import 'package:sealdesk/native/common.dart'
-    if (dart.library.html) 'package:sealdesk/web/common.dart';
+import 'package:taildesk/native/win32.dart'
+    if (dart.library.html) 'package:taildesk/web/win32.dart';
+import 'package:taildesk/native/common.dart'
+    if (dart.library.html) 'package:taildesk/web/common.dart';
 
 final globalKey = GlobalKey<NavigatorState>();
 final navigationBarKey = GlobalKey();
@@ -480,6 +481,7 @@ class MyTheme {
     extensions: <ThemeExtension<dynamic>>[
       ColorThemeExtension.light,
       TabbarTheme.light,
+      TdPalette.light,
     ],
   );
   static ThemeData darkTheme = ThemeData(
@@ -587,6 +589,7 @@ class MyTheme {
     extensions: <ThemeExtension<dynamic>>[
       ColorThemeExtension.dark,
       TabbarTheme.dark,
+      TdPalette.dark,
     ],
   );
 
@@ -1187,7 +1190,7 @@ void msgBox(SessionID sessionId, String type, String title, String text,
             onPressed: continueSession,
             isOutline: true,
           ),
-          dialogButton(sealDeskInsecureDismissLabel(type),
+          dialogButton(tailDeskInsecureDismissLabel(type),
               onPressed: closeSession),
         ],
         onSubmit: closeSession,
@@ -1589,7 +1592,7 @@ String translate(String name) {
 bool option2bool(String option, String value) {
   bool res;
   // Keep in sync with the Rust special case: missing means off.
-  if (option == kOptionSealDeskRustDeskCompat) {
+  if (option == kOptionTailDeskRustDeskCompat) {
     return value == 'Y';
   }
   if (option.startsWith("enable-")) {
@@ -1902,11 +1905,13 @@ Future<Size> _adjustRestoreMainWindowSize(double? width, double? height) async {
   const double maxWidth = 6480;
   const double maxHeight = 6480;
 
+  // TailDesk 主界面是「侧栏 + 设备列表 + 连接面板」三栏，
+  // 1280 宽会把设备 ID 挤成多行，这里放宽到 1440。
   final defaultWidth =
-      ((isDesktop || isWebDesktop) ? 1280 : kMobileDefaultDisplayWidth)
+      ((isDesktop || isWebDesktop) ? 1440 : kMobileDefaultDisplayWidth)
           .toDouble();
   final defaultHeight =
-      ((isDesktop || isWebDesktop) ? 720 : kMobileDefaultDisplayHeight)
+      ((isDesktop || isWebDesktop) ? 900 : kMobileDefaultDisplayHeight)
           .toDouble();
   double restoreWidth = width ?? defaultWidth;
   double restoreHeight = height ?? defaultHeight;
@@ -2271,7 +2276,7 @@ bool handleUriLink({List<String>? cmdArgs, Uri? uri, String? uriString}) {
   }
 
   if (args.isEmpty) {
-    // Bare sealdesk:// shows this window. Returning true would hide it.
+    // Bare taildesk:// shows this window. Returning true would hide it.
     windowOnTop(null);
     return false;
   }
@@ -2400,7 +2405,7 @@ List<String>? urlLinkToCmdArgs(Uri uri, {String? rawAuthority}) {
           bind.mainGetBuildinOption(key: kOptionAllowDeepLinkPassword) == 'Y';
       if (!allowDeepLinkPassword) {
         debugPrint(
-            "Ignore sealdesk://password because $kOptionAllowDeepLinkPassword is not enabled.");
+            "Ignore taildesk://password because $kOptionAllowDeepLinkPassword is not enabled.");
         // Keep the user-facing error generic; detailed rejection reason is in debug logs.
         // Delay toast to avoid missing overlay during cold-start deeplink handling.
         Timer(Duration(seconds: 1), () {
@@ -2425,9 +2430,9 @@ List<String>? urlLinkToCmdArgs(Uri uri, {String? rawAuthority}) {
   } else if (uri.authority.length > 2 &&
       (uri.path.length <= 1 ||
           (uri.path == '/r' || uri.path.startsWith('/r@')))) {
-    // sealdesk://<connect-id>
-    // sealdesk://<connect-id>/r
-    // sealdesk://<connect-id>/r@<server>
+    // taildesk://<connect-id>
+    // taildesk://<connect-id>/r
+    // taildesk://<connect-id>/r@<server>
     command = '--connect';
     id = rawAuthority ?? uri.authority;
     if (uri.path.length > 1) {
@@ -2764,7 +2769,7 @@ Future<void> onActiveWindowChanged() async {
     // runs in this process, so destroying the window would exit both.
     // The close handler hides the window after this returns. No tray host
     // still quits below, including the macOS terminate fallback.
-    if (sealDeskTrayKeepsProcess(bind.mainGetEnv(key: sealDeskTrayHostEnv))) {
+    if (tailDeskTrayKeepsProcess(bind.mainGetEnv(key: tailDeskTrayHostEnv))) {
       return;
     }
     // close all sub windows
@@ -2780,7 +2785,7 @@ Future<void> onActiveWindowChanged() async {
     } catch (err) {
       debugPrintStack(label: "$err");
     } finally {
-      debugPrint("Start closing SealDesk...");
+      debugPrint("Start closing TailDesk...");
       await windowManager.setPreventClose(false);
       await windowManager.close();
       if (isMacOS) {
@@ -2796,9 +2801,9 @@ Future<void> onActiveWindowChanged() async {
         //
         //```
         // embedder.cc (2725): 'FlutterPlatformMessageCreateResponseHandle' returned 'kInvalidArguments'. Engine handle was invalid.
-        // 2024-11-11 11:41:11.546 SealDesk[90272:2567686] Failed to create a FlutterPlatformMessageResponseHandle (2)
+        // 2024-11-11 11:41:11.546 TailDesk[90272:2567686] Failed to create a FlutterPlatformMessageResponseHandle (2)
         // embedder.cc (2672): 'FlutterEngineSendPlatformMessage' returned 'kInvalidArguments'. Invalid engine handle.
-        // 2024-11-11 11:41:11.565 SealDesk[90272:2567686] Failed to send message to Flutter engine on channel 'flutter/lifecycle' (2).
+        // 2024-11-11 11:41:11.565 TailDesk[90272:2567686] Failed to send message to Flutter engine on channel 'flutter/lifecycle' (2).
         // ```
         periodic_immediate(
             Duration(milliseconds: 30), RdPlatformChannel.instance.terminate);
@@ -2943,7 +2948,7 @@ Future<void> updateSystemWindowTheme() async {
 ///
 /// Note: not found a general solution for rust based AVFoundation bingding.
 /// [AVFoundation] crate has compile error.
-const kMacOSPermChannel = MethodChannel("com.runseal.sealdesk/host");
+const kMacOSPermChannel = MethodChannel("com.runseal.taildesk/host");
 
 enum PermissionAuthorizeType {
   undetermined,
@@ -3965,8 +3970,8 @@ String get appName {
 }
 
 String getConnectionText(bool secure, bool direct, String streamType) {
-  final sealDeskText = sealDeskConnectionDescription(streamType);
-  if (sealDeskText != null) return translate(sealDeskText);
+  final tailDeskText = tailDeskConnectionDescription(streamType);
+  if (tailDeskText != null) return translate(tailDeskText);
   String connectionText;
   if (secure && direct) {
     connectionText = translate("Direct and encrypted connection");

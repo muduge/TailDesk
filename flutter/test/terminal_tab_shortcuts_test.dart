@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/models/terminal_tab_shortcuts.dart';
+import 'package:taildesk/models/terminal_tab_shortcuts.dart';
 
 void main() {
   TerminalTabShortcutMatch? match(

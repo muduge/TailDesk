@@ -159,7 +159,7 @@ pub fn is_can_screen_recording(prompt: bool) -> bool {
 static PERMISSION_GUIDE_HANDLER: AtomicPtr<()> = AtomicPtr::new(std::ptr::null_mut());
 
 #[no_mangle]
-pub extern "C" fn sealdesk_set_permission_guide_handler(handler: extern "C" fn(i32)) {
+pub extern "C" fn taildesk_set_permission_guide_handler(handler: extern "C" fn(i32)) {
     PERMISSION_GUIDE_HANDLER.store(
         unsafe { std::mem::transmute::<extern "C" fn(i32), *mut ()>(handler) },
         Ordering::Release,
@@ -167,7 +167,7 @@ pub extern "C" fn sealdesk_set_permission_guide_handler(handler: extern "C" fn(i
 }
 
 #[no_mangle]
-pub extern "C" fn sealdesk_open_listen_event_settings() {
+pub extern "C" fn taildesk_open_listen_event_settings() {
     open_privacy_settings(crate::permission_privacy::PrivacyKind::Input);
 }
 
@@ -231,7 +231,7 @@ pub fn relaunch_app() -> bool {
 
 // macOS >= 10.15
 // https://stackoverflow.com/questions/56597221/detecting-screen-recording-settings-on-macos-catalina/
-// remove just one app from all the permissions: tccutil reset All com.runseal.sealdesk
+// remove just one app from all the permissions: tccutil reset All com.runseal.taildesk
 fn unsafe_is_can_screen_recording(prompt: bool) -> bool {
     // we got some report that we show no permission even after set it, so we try to use new api for screen recording check
     // the new api is only available on macOS >= 10.15, but on stackoverflow, some people said it works on >= 10.16 (crash on 10.15),
@@ -450,10 +450,10 @@ fn update_daemon_agent(agent_plist_file: String, update_source: UpdateSource) ->
 fn correct_app_name(s: &str) -> String {
     let mut s = s.to_owned();
     if let Some(bundleid) = get_bundle_id() {
-        s = s.replace("com.runseal.sealdesk", &bundleid);
+        s = s.replace("com.runseal.taildesk", &bundleid);
     }
     s = s.replace("rustdesk", &crate::get_app_name().to_lowercase());
-    s = s.replace("SealDesk", &crate::get_app_name());
+    s = s.replace("TailDesk", &crate::get_app_name());
     s
 }
 
@@ -950,8 +950,8 @@ pub fn start_os_service() {
     /* // mouse/keyboard works in prelogin now with launchctl asuser.
        // below can avoid multi-users logged in problem, but having its own below problem.
        // Not find a good way to start --cm without root privilege (affect file transfer).
-       // one way is to start with `launchctl asuser <uid> open -n -a /Applications/SealDesk.app/ --args --cm`,
-       // this way --cm is started with the user privilege, but we will have problem to start another SealDesk.app
+       // one way is to start with `launchctl asuser <uid> open -n -a /Applications/TailDesk.app/ --args --cm`,
+       // this way --cm is started with the user privilege, but we will have problem to start another TailDesk.app
        // with open in explorer.
         use std::sync::{
             atomic::{AtomicBool, Ordering},
@@ -1146,7 +1146,7 @@ fn current_user_home() -> ResultType<PathBuf> {
 
 pub fn update_me() -> ResultType<()> {
     let cmd = std::env::current_exe()?;
-    // SealDesk.app/Contents/MacOS/SealDesk
+    // TailDesk.app/Contents/MacOS/TailDesk
     let app_dir = cmd
         .parent()
         .and_then(|p| p.parent())
@@ -1494,7 +1494,7 @@ pub fn update_from_dmg_as_root(dmg_path: &str, expected_version: &str) -> Result
         .join(" ");
 
     // Write a shell script that runs detached after this function returns.
-    // We cannot directly replace /Applications/SealDesk.app while it is running,
+    // We cannot directly replace /Applications/TailDesk.app while it is running,
     // so we spawn a script that waits, kills processes, copies, and restarts.
     let daemon_label = format!("com.runseal.{}_service", app_name);
     let agent_label = format!("com.runseal.{}_server", app_name);
@@ -1875,7 +1875,7 @@ fi
 # Agents have already been verified absent. Stop and verify any remaining GUI
 # processes as well so no process keeps the old bundle mapped across the swap.
 if ! stop_user_bundle_processes; then
-    echo "[root-update] SealDesk GUI process did not stop before bundle swap" >> {tmp_dir}/rustdesk_root_update.log
+    echo "[root-update] TailDesk GUI process did not stop before bundle swap" >> {tmp_dir}/rustdesk_root_update.log
     exit 1
 fi
 staged_bundle="{tmp_dir}/staged.app"
@@ -2319,7 +2319,7 @@ mod update_tests {
             std::process::id(),
             hbb_common::rand::random::<u64>()
         ));
-        let app_dir = test_dir.join("SealDesk.app");
+        let app_dir = test_dir.join("TailDesk.app");
         let frameworks_dir = app_dir.join("Contents/Frameworks");
         let external_framework = test_dir.join("External.framework");
         std::fs::create_dir_all(&frameworks_dir).unwrap();
@@ -2343,12 +2343,12 @@ mod update_tests {
             std::process::id(),
             hbb_common::rand::random::<u64>()
         ));
-        let framework_dir = test_dir.join("SealDesk.app/Contents/Frameworks/Test.framework");
+        let framework_dir = test_dir.join("TailDesk.app/Contents/Frameworks/Test.framework");
         let versions_dir = framework_dir.join("Versions");
         std::fs::create_dir_all(versions_dir.join("A")).unwrap();
         std::os::unix::fs::symlink("A", versions_dir.join("Current")).unwrap();
 
-        let result = validate_update_tree(&test_dir.join("SealDesk.app"), None);
+        let result = validate_update_tree(&test_dir.join("TailDesk.app"), None);
 
         std::fs::remove_dir_all(test_dir).unwrap();
         assert!(result.is_ok());
@@ -2371,11 +2371,11 @@ mod update_tests {
         }
         std::fs::write(
             installed.join("Contents/Info.plist"),
-            info("com.runseal.sealdesk"),
+            info("com.runseal.taildesk"),
         )
         .unwrap();
 
-        for (bundle_id, accepted) in [("com.runseal.sealdesk", true), ("example.other", false)] {
+        for (bundle_id, accepted) in [("com.runseal.taildesk", true), ("example.other", false)] {
             std::fs::write(candidate.join("Contents/Info.plist"), info(bundle_id)).unwrap();
             assert_eq!(
                 verify_update_app_identity(&installed, &candidate).is_ok(),

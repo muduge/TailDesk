@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:sealdesk/mobile/pages/server_page.dart';
-import 'package:sealdesk/mobile/pages/settings_page.dart';
-import 'package:sealdesk/web/settings_page.dart';
+import 'package:taildesk/mobile/pages/server_page.dart';
+import 'package:taildesk/mobile/pages/settings_page.dart';
+import 'package:taildesk/web/settings_page.dart';
 import '../../common.dart';
 import '../../common/widgets/chat_page.dart';
 import '../../models/platform_model.dart';
@@ -141,7 +141,7 @@ class WebHomePage extends StatelessWidget {
           return;
         }
         list.removeAt(0);
-        fakelink = "sealdesk://${list.join(s)}";
+        fakelink = "taildesk://${list.join(s)}";
         break;
       }
     }

@@ -34,12 +34,12 @@ fn copy_and_verify_update_artifact_hashes_open_file_handle() {
 #[test]
 fn mismatched_sha256_removes_the_update_file() {
     let test_dir = std::env::temp_dir().join(format!(
-        "sealdesk-updater-mismatch-test-{}",
+        "taildesk-updater-mismatch-test-{}",
         std::process::id()
     ));
     let _ = std::fs::remove_dir_all(&test_dir);
     std::fs::create_dir_all(&test_dir).unwrap();
-    let final_path = test_dir.join("sealdesk-1.4.6-aarch64.apk");
+    let final_path = test_dir.join("taildesk-1.4.6-aarch64.apk");
     let bytes = b"not-an-apk";
     let mut data: &[u8] = bytes;
 

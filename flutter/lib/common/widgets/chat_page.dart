@@ -1,8 +1,8 @@
 import 'package:dash_chat_2/dash_chat_2.dart';
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/common/widgets/id_text.dart';
-import 'package:sealdesk/models/chat_model.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/common/widgets/id_text.dart';
+import 'package:taildesk/models/chat_model.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 

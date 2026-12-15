@@ -127,11 +127,11 @@ func TestConfiguredDERPHostAndClient(t *testing.T) {
 			}
 			defer conn.Close()
 			conn.SetDeadline(time.Now().Add(2 * time.Second))
-			if _, err := conn.Write([]byte("sealdesk")); err != nil {
+			if _, err := conn.Write([]byte("taildesk")); err != nil {
 				t.Fatal(err)
 			}
 			var reply [8]byte
-			if _, err := io.ReadFull(conn, reply[:]); err != nil || string(reply[:]) != "sealdesk" {
+			if _, err := io.ReadFull(conn, reply[:]); err != nil || string(reply[:]) != "taildesk" {
 				t.Fatal("configured relay did not carry application data", err)
 			}
 		}

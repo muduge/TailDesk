@@ -150,7 +150,7 @@ pub extern "C" fn rustdesk_core_main() -> bool {
 // desktop CLI launch parser (`tailcat::launch`).
 #[cfg(not(any(windows, target_os = "android", target_os = "ios")))]
 #[no_mangle]
-pub extern "C" fn sealdesk_apply_ui_argv(argc: *mut c_int, argv: *mut *mut c_char) {
+pub extern "C" fn taildesk_apply_ui_argv(argc: *mut c_int, argv: *mut *mut c_char) {
     if !crate::tailcat::launch::take_ui_argv_replacement() {
         return;
     }
@@ -168,7 +168,7 @@ pub extern "C" fn handle_applicationShouldOpenUntitledFile() {
 /// The red close button does not call this; it still hides the window.
 #[cfg(target_os = "macos")]
 #[no_mangle]
-pub extern "C" fn sealdesk_quit_from_app_menu() {
+pub extern "C" fn taildesk_quit_from_app_menu() {
     crate::tray::quit_app();
 }
 

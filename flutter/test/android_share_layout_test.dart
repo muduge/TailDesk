@@ -2,15 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/common/sealdesk_share_settings.dart';
-import 'package:sealdesk/desktop/pages/sealdesk_home_page.dart';
-import 'package:sealdesk/generated_bridge.dart';
-import 'package:sealdesk/models/platform_model.dart';
-import 'package:sealdesk/models/server_model.dart';
+import 'package:taildesk/common/taildesk_share_settings.dart';
+import 'package:taildesk/desktop/pages/taildesk_home_page.dart';
+import 'package:taildesk/generated_bridge.dart';
+import 'package:taildesk/models/platform_model.dart';
+import 'package:taildesk/models/server_model.dart';
 
 const address = 'tcABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef_-';
 
-class _I18n extends Fake implements SealdeskImpl {
+class _I18n extends Fake implements TaildeskImpl {
   @override
   String translate(
       {required String name, required String locale, dynamic hint}) {
@@ -26,7 +26,7 @@ void main() {
     WidgetTester tester, {
     required Size size,
     double textScale = 1,
-    SealDeskHostState host = const SealDeskHostState(
+    TailDeskHostState host = const TailDeskHostState(
       address: address,
       password: 'secret',
       name: 'pixel',
@@ -46,7 +46,7 @@ void main() {
         );
       },
       home: Scaffold(
-        body: SealDeskHomePage(
+        body: TailDeskHomePage(
           hostOnly: true,
           shareColumn: true,
           initialMode: 'host',
@@ -67,7 +67,7 @@ void main() {
               Text('Transfer file'),
             ],
           ),
-          shareSettings: SealDeskShareSettingsView(
+          shareSettings: TailDeskShareSettingsView(
             approveMode: 'password-click',
             verificationMethod: kUseBothPasswords,
             otpLength: '8',
@@ -94,10 +94,10 @@ void main() {
 
   void expectOrdered(WidgetTester tester) {
     const keys = [
-      'sealdesk-share-qr-card',
-      'sealdesk-share-service',
-      'sealdesk-share-permissions',
-      'sealdesk-share-security',
+      'taildesk-share-qr-card',
+      'taildesk-share-service',
+      'taildesk-share-permissions',
+      'taildesk-share-security',
     ];
     final rects = [for (final key in keys) group(tester, key)];
     for (var i = 0; i < rects.length; i++) {
@@ -116,7 +116,7 @@ void main() {
 
   Future<void> expectScrollsToEnd(WidgetTester tester, Size size) async {
     final scrollable = find.descendant(
-      of: find.byKey(const ValueKey('sealdesk-share-scroll')),
+      of: find.byKey(const ValueKey('taildesk-share-scroll')),
       matching: find.byType(Scrollable),
     );
     final states = tester.stateList<ScrollableState>(scrollable).toList();
@@ -128,8 +128,8 @@ void main() {
     position.jumpTo(position.maxScrollExtent);
     await tester.pump();
     final viewport =
-        tester.getRect(find.byKey(const ValueKey('sealdesk-share-scroll')));
-    final security = group(tester, 'sealdesk-share-security');
+        tester.getRect(find.byKey(const ValueKey('taildesk-share-scroll')));
+    final security = group(tester, 'taildesk-share-security');
     expect(security.bottom, lessThanOrEqualTo(viewport.bottom + 1));
     expect(security.bottom, greaterThan(viewport.top));
     expect(security.top, lessThan(viewport.bottom));
@@ -148,9 +148,9 @@ void main() {
     ];
     for (final item in cases) {
       await show(tester, size: item.$1, textScale: item.$2);
-      expect(find.byKey(const ValueKey('sealdesk-qr')), findsOneWidget);
+      expect(find.byKey(const ValueKey('taildesk-qr')), findsOneWidget);
       expect(find.text(address), findsOneWidget);
-      expect(find.byKey(const ValueKey('sealdesk-service-switch')),
+      expect(find.byKey(const ValueKey('taildesk-service-switch')),
           findsOneWidget);
       expect(find.text('Permissions'), findsOneWidget);
       expect(find.text('Access method'), findsOneWidget);
@@ -159,20 +159,20 @@ void main() {
       expect(find.text('secret'), findsOneWidget);
       expect(
           find.descendant(
-            of: find.byKey(const ValueKey('sealdesk-share-qr-card')),
+            of: find.byKey(const ValueKey('taildesk-share-qr-card')),
             matching: find.text('Password value'),
           ),
           findsNothing);
       expect(
           find.descendant(
-            of: find.byKey(const ValueKey('sealdesk-share-security')),
-            matching: find.byKey(const ValueKey('sealdesk-approve')),
+            of: find.byKey(const ValueKey('taildesk-share-security')),
+            matching: find.byKey(const ValueKey('taildesk-approve')),
           ),
           findsOneWidget);
       expect(
           find.descendant(
-            of: find.byKey(const ValueKey('sealdesk-share-security')),
-            matching: find.byKey(const ValueKey('sealdesk-verify')),
+            of: find.byKey(const ValueKey('taildesk-share-security')),
+            matching: find.byKey(const ValueKey('taildesk-verify')),
           ),
           findsOneWidget);
       expect(find.byType(Positioned), findsNothing);
@@ -187,7 +187,7 @@ void main() {
       (tester) async {
     var started = 0;
     var stopped = 0;
-    const failed = SealDeskHostState(
+    const failed = TailDeskHostState(
       address: address,
       password: 'secret',
       name: 'pixel',
@@ -207,11 +207,11 @@ void main() {
       },
     );
     SwitchListTile tile() => tester.widget<SwitchListTile>(
-        find.byKey(const ValueKey('sealdesk-service-switch')));
+        find.byKey(const ValueKey('taildesk-service-switch')));
     expect(tile().value, isTrue);
     expect(find.text('Service is running'), findsOneWidget);
     await tester.tap(find.descendant(
-      of: find.byKey(const ValueKey('sealdesk-service-switch')),
+      of: find.byKey(const ValueKey('taildesk-service-switch')),
       matching: find.byType(Switch),
     ));
     await tester.pump();
@@ -233,7 +233,7 @@ void main() {
     expect(tile().value, isFalse);
     expect(find.text('Service is not running'), findsOneWidget);
     await tester.tap(find.descendant(
-      of: find.byKey(const ValueKey('sealdesk-service-switch')),
+      of: find.byKey(const ValueKey('taildesk-service-switch')),
       matching: find.byType(Switch),
     ));
     await tester.pump();
@@ -245,7 +245,7 @@ void main() {
     await show(
       tester,
       size: const Size(320, 568),
-      host: const SealDeskHostState(
+      host: const TailDeskHostState(
         address: '',
         password: '',
         name: 'pixel',
@@ -254,7 +254,7 @@ void main() {
       serviceStarted: true,
     );
     expect(find.text('map failed'), findsOneWidget);
-    expect(find.byKey(const ValueKey('sealdesk-retry-host')), findsOneWidget);
+    expect(find.byKey(const ValueKey('taildesk-retry-host')), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
     expect(find.text('Generating pairing code...'), findsNothing);
   });
@@ -262,7 +262,7 @@ void main() {
   test('password refresh reloads the model only after generation', () async {
     final order = <String>[];
     final gate = Completer<void>();
-    final pending = refreshSealDeskDisplayedPassword(
+    final pending = refreshTailDeskDisplayedPassword(
       updateTemporary: () async {
         order.add('temp');
         await gate.future;
@@ -283,7 +283,7 @@ void main() {
       (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: SealDeskShareSettingsView(
+        body: TailDeskShareSettingsView(
           approveMode: 'password',
           verificationMethod: kUsePermanentPassword,
           otpLength: '8',
@@ -300,8 +300,8 @@ void main() {
       ),
     ));
     expect(find.text('Password value'), findsNothing);
-    expect(find.byKey(const ValueKey('sealdesk-password-value')), findsNothing);
+    expect(find.byKey(const ValueKey('taildesk-password-value')), findsNothing);
     expect(
-        find.byKey(const ValueKey('sealdesk-set-permanent')), findsOneWidget);
+        find.byKey(const ValueKey('taildesk-set-permanent')), findsOneWidget);
   });
 }

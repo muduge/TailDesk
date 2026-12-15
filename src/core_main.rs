@@ -121,7 +121,7 @@ fn ensure_background_service() {
 /// If it returns [`Some`], the action determines whether to start the UI or report failure.
 #[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub fn core_main() -> Option<CoreMainAction> {
-    // Own name, so config, logs and IPC sockets never collide with a stock SealDesk: the two
+    // Own name, so config, logs and IPC sockets never collide with a stock TailDesk: the two
     // cannot talk to each other anyway (no rendezvous server here).
     *hbb_common::config::APP_NAME.write().unwrap() = crate::tailcat::APP_NAME.to_owned();
     if !crate::common::global_init() {
@@ -175,18 +175,18 @@ pub fn core_main() -> Option<CoreMainAction> {
     }
     let control_env = crate::tailcat::launch::take_control_code_env();
     let mut stdin = std::io::stdin().lock();
-    let sealdesk_launch =
+    let taildesk_launch =
         match crate::tailcat::launch::Launch::parse_from(&args, no_server, control_env, &mut stdin)
         {
             Ok(launch) => launch,
             Err(error) => return Some(CoreMainAction::ExitFailure(error)),
         };
     drop(stdin);
-    if sealdesk_launch.is_some() {
+    if taildesk_launch.is_some() {
         args.clear();
         _is_flutter_invoke_new_connection = false;
         #[cfg(feature = "flutter")]
-        if let Some(launch) = sealdesk_launch.as_ref() {
+        if let Some(launch) = taildesk_launch.as_ref() {
             if let Some(input) = launch.input.as_ref() {
                 let source = launch
                     .control_source
@@ -203,13 +203,13 @@ pub fn core_main() -> Option<CoreMainAction> {
         Some("--service" | "--install-service" | "--uninstall-service")
     ) {
         return Some(CoreMainAction::ExitFailure(hbb_common::anyhow::anyhow!(
-            "SealDesk runs as a desktop app; open Share this device or use --host"
+            "TailDesk runs as a desktop app; open Share this device or use --host"
         )));
     }
-    // Desktop does not read `sealdesk-mode`. The controlled service starts
+    // Desktop does not read `taildesk-mode`. The controlled service starts
     // unless this launch is --control / --no-server / outgoing-only, or the
     // user has persisted stop-service.
-    let explicit_control = sealdesk_launch
+    let explicit_control = taildesk_launch
         .as_ref()
         .is_some_and(|launch| launch.mode == crate::tailcat::launch::Mode::Control);
     let stop_service = config::option2bool(
@@ -256,7 +256,7 @@ pub fn core_main() -> Option<CoreMainAction> {
         return core_main_invoke_new_connection(std::env::args()).map(CoreMainAction::StartUi);
     }
     let click_setup = cfg!(windows)
-        && sealdesk_launch.is_none()
+        && taildesk_launch.is_none()
         && args.is_empty()
         && crate::common::is_setup(&arg_exe);
     if click_setup && !config::is_disable_installation() {
@@ -317,7 +317,7 @@ pub fn core_main() -> Option<CoreMainAction> {
     // do this on Linux (`G_APPLICATION_NON_UNIQUE`) or macOS. Reuse the tray
     // "Open main window" handoff so a window hidden to the tray is shown too.
     // `--server` / `--tray` / `--cm` / `--install`, connection args, and
-    // `sealdesk://` URLs are not plain launches and keep their own paths.
+    // `taildesk://` URLs are not plain launches and keep their own paths.
     #[cfg(all(any(target_os = "linux", target_os = "macos"), feature = "flutter"))]
     if is_plain_main_window_launch() && show_existing_main_window() {
         return None;
@@ -647,7 +647,7 @@ pub fn core_main() -> Option<CoreMainAction> {
         } else if args[0] == "--tc-addr" {
             let addr = crate::ui_interface::get_option(crate::tailcat::OPTION_ADDR.to_owned());
             if addr.is_empty() {
-                println!("No tailcat address yet; is the SealDesk server running?");
+                println!("No tailcat address yet; is the TailDesk server running?");
             } else {
                 if let Ok(qr) = crate::tailcat::qr_text(&addr) {
                     println!("{qr}");
@@ -668,7 +668,7 @@ pub fn core_main() -> Option<CoreMainAction> {
             }
             let keys = args.get(1).cloned().unwrap_or_default();
             crate::ui_interface::set_option(crate::tailcat::OPTION_ALLOW.to_owned(), keys);
-            println!("Done! Restart the SealDesk server to apply.");
+            println!("Done! Restart the TailDesk server to apply.");
             return None;
         } else if args[0] == "--get-id" {
             println!("{}", crate::ipc::get_id());
@@ -745,12 +745,12 @@ pub fn core_main() -> Option<CoreMainAction> {
         }
     }
     //_async_logger_holder.map(|x| x.flush());
-    // No Flutter UI in this build. Nothing reads SEALDESK_CONTROL_CODE, and on
+    // No Flutter UI in this build. Nothing reads TAILDESK_CONTROL_CODE, and on
     // Linux and macOS the returned StartUi arguments are not applied, so a
     // password-bearing code would be dropped. Fail instead of connecting
     // without it. The password is not copied into this argument list.
     #[cfg(not(feature = "flutter"))]
-    if let Some(input) = sealdesk_launch.and_then(|launch| launch.input) {
+    if let Some(input) = taildesk_launch.and_then(|launch| launch.input) {
         let connect = match crate::tailcat::launch::non_flutter_connect(&input) {
             Ok(connect) => connect,
             Err(error) => return Some(CoreMainAction::ExitFailure(error)),
@@ -762,7 +762,7 @@ pub fn core_main() -> Option<CoreMainAction> {
     }
     #[cfg(feature = "flutter")]
     {
-        if let Some(launch) = sealdesk_launch.as_ref() {
+        if let Some(launch) = taildesk_launch.as_ref() {
             if let Some(input) = launch.input.as_deref() {
                 let source = launch
                     .control_source
@@ -867,7 +867,7 @@ fn is_plain_main_window_launch() -> bool {
 
 /// Tell the running main window to show itself.
 ///
-/// Linux sends `sealdesk://` on the session bus, the same call as the tray
+/// Linux sends `taildesk://` on the session bus, the same call as the tray
 /// menu. macOS sends an empty url on the `_url` IPC socket, the same payload
 /// as `handle_url_scheme("")`. Flutter `onUrlSchemeReceived` calls `windowOnTop`.
 /// Returns false when no main window is listening, so this process starts one.

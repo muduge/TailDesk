@@ -17,7 +17,7 @@ dest_dir=$4
 mkdir -p "$dest_dir"
 
 for arch in aarch64 x86_64; do
-  name="sealdesk-${version}-${arch}.dmg"
+  name="taildesk-${version}-${arch}.dmg"
   dest="${dest_dir%/}/${name}"
   signed="${signed_dir%/}/${name}"
   unsigned="${unsigned_dir%/}/${name}"

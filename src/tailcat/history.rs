@@ -1,6 +1,6 @@
 /// Peer-option flag read by the recent-peer list. Must match
-/// `kSealDeskHideRecent` in the Flutter client.
-pub(crate) const HIDE_RECENT_OPTION: &str = "sealdesk-hide-recent";
+/// `kTailDeskHideRecent` in the Flutter client.
+pub(crate) const HIDE_RECENT_OPTION: &str = "taildesk-hide-recent";
 
 /// Every recent peer id, including ones the Windows UI has not loaded yet.
 /// The first paint only receives `PeerConfig::BATCH_LOADING_COUNT` peers.

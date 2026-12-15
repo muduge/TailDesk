@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common.dart';
+import 'package:taildesk/common.dart';
 import 'package:provider/provider.dart';
 
-import 'package:sealdesk/desktop/pages/terminal_tab_page.dart';
+import 'package:taildesk/desktop/pages/terminal_tab_page.dart';
 
 class DesktopTerminalScreen extends StatelessWidget {
   final Map<String, dynamic> params;

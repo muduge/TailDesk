@@ -1,6 +1,6 @@
 #!/bin/sh
 
-cd "$HOME"/sealdesk || exit 1
+cd "$HOME"/taildesk || exit 1
 # shellcheck source=/dev/null
 . "$HOME"/.cargo/env
 

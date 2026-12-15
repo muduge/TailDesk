@@ -2,13 +2,13 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/models/peer_model.dart';
-import 'package:sealdesk/models/platform_model.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/models/peer_model.dart';
+import 'package:taildesk/models/platform_model.dart';
 import 'package:get/get.dart';
 
 import '../common.dart';
-import '../common/sealdesk_connect_target.dart';
+import '../common/taildesk_connect_target.dart';
 import 'model.dart';
 
 enum PeerTabIndex {
@@ -25,7 +25,7 @@ class PeerTabModel with ChangeNotifier {
   static const List<String> tabNames = [
     'Recent sessions',
     'Favorites',
-    kSealDeskLanTab,
+    kTailDeskLanTab,
   ];
   static const List<IconData> icons = [
     Icons.access_time_filled,
@@ -36,7 +36,7 @@ class PeerTabModel with ChangeNotifier {
     true,
     true,
     !isWeb &&
-        (isSealDeskApp() ||
+        (isTailDeskApp() ||
             bind.mainGetLocalOption(key: "disable-discovery-panel") != "Y"),
   ]);
   final List<bool> _isVisible = List.filled(maxTabCount, true, growable: false);

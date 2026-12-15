@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/common/system_ui_style.dart';
+import 'package:taildesk/common/system_ui_style.dart';
 
 const Color _darkSurface = Color(0xFF18191E);
 
@@ -168,7 +168,7 @@ Future<void> _pumpPhone(WidgetTester tester, ThemeData theme) async {
               alignment: Alignment.topCenter,
               child: Padding(
                 padding: EdgeInsets.only(top: 8),
-                child: Text('SealDesk', key: Key('content')),
+                child: Text('TailDesk', key: Key('content')),
               ),
             ),
           ),

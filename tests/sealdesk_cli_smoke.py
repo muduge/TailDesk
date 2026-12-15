@@ -6,16 +6,16 @@ import tempfile
 
 def main():
     repository = Path(__file__).resolve().parents[1]
-    binary = repository / "target/debug/sealdesk"
+    binary = repository / "target/debug/taildesk"
     secret = "cli-secret-must-not-be-logged"
     address = "tcABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef_-"
-    expired = f"SEALDESK:V:1;A:{address};P:{secret};E:1;;"
+    expired = f"TAILDESK:V:1;A:{address};P:{secret};E:1;;"
     candidates = [
-        path for path in (repository / "target/debug/deps").glob("libsealdesk-*")
+        path for path in (repository / "target/debug/deps").glob("libtaildesk-*")
         if path.is_file() and os.access(path, os.X_OK)
     ]
     test_binary = max(candidates, key=lambda path: path.stat().st_mtime)
-    with tempfile.TemporaryDirectory(prefix="sealdesk-cli-") as directory:
+    with tempfile.TemporaryDirectory(prefix="taildesk-cli-") as directory:
         temporary = Path(directory)
         environment = dict(os.environ, XDG_CONFIG_HOME=str(temporary))
         image = temporary / "配对 图.png"
@@ -40,13 +40,13 @@ def main():
             assert secret not in result.stdout + result.stderr, "凭证泄漏到命令行输出"
         for path in temporary.rglob("*.toml"):
             contents = path.read_text()
-            assert "sealdesk-mode" not in contents, "非法参数修改了已记住的模式"
+            assert "taildesk-mode" not in contents, "非法参数修改了已记住的模式"
             assert secret not in contents, "非法参数保存了配对密码"
         print(f"PASS {len(cases)} native CLI rejection cases; no mode or secret persisted", flush=True)
         probe = subprocess.run(
             [str(test_binary), "tailcat::live_tests::live_controller_does_not_start_host",
              "--ignored", "--exact", "--nocapture", "--test-threads=1"],
-            cwd=repository, env=dict(environment, SEALDESK_CONTROLLER_PROBE="1"),
+            cwd=repository, env=dict(environment, TAILDESK_CONTROLLER_PROBE="1"),
             capture_output=True, text=True, timeout=15,
         )
         assert probe.returncode == 0 and "LIVE_CONTROLLER_ONLY_OK" in probe.stdout, "控制模式意外启动了被控服务"
@@ -54,7 +54,7 @@ def main():
         role_probe = subprocess.run(
             [str(test_binary), "tailcat::live_tests::live_host_role_switch",
              "--ignored", "--exact", "--nocapture", "--test-threads=1"],
-            cwd=repository, env=dict(environment, SEALDESK_CONTROLLER_PROBE="1"),
+            cwd=repository, env=dict(environment, TAILDESK_CONTROLLER_PROBE="1"),
             capture_output=True, text=True, timeout=90,
         )
         assert role_probe.returncode == 0 and "LIVE_ROLE_LIFECYCLE_OK" in role_probe.stdout, (

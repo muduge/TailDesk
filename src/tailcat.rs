@@ -236,7 +236,7 @@ extern "C" {
     fn TcSetProbeIncoming(incoming: c_int);
 }
 
-pub const APP_NAME: &str = "SealDesk";
+pub const APP_NAME: &str = "TailDesk";
 
 /// Comma-separated `nodekey:...` list of controllers allowed in. Empty allows anyone holding
 /// the address.
@@ -589,10 +589,10 @@ pub fn current_pairing_code(lifetime_secs: u64) -> ResultType<String> {
     let options = crate::ipc::get_options();
     let address = options.get(OPTION_ADDR).filter(|address| is_addr(address));
     let Some(address) = address else {
-        bail!("No tailcat address yet; start the SealDesk server and try again");
+        bail!("No tailcat address yet; start the TailDesk server and try again");
     };
     let server_password = crate::ipc::get_config("temporary-password")?
-        .ok_or_else(|| hbb_common::anyhow::anyhow!("SealDesk server did not return a password"))?;
+        .ok_or_else(|| hbb_common::anyhow::anyhow!("TailDesk server did not return a password"))?;
     let password = if options
         .get(base::config::keys::OPTION_APPROVE_MODE)
         .map(String::as_str)

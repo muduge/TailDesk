@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 _SPEC = importlib.util.spec_from_file_location(
-    "sealdesk_build", Path(__file__).resolve().parents[1] / "build.py")
+    "taildesk_build", Path(__file__).resolve().parents[1] / "build.py")
 build = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(build)
 windows_virtual_display_dll = build.windows_virtual_display_dll

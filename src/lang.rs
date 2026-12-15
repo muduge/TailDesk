@@ -176,20 +176,20 @@ mod test {
         let hint = "This device uses RustDesk compatibility mode and is unencrypted on the LAN.";
         assert_eq!(super::apply_branding(compat, compat), compat);
         assert_eq!(super::apply_branding("compat-lan-hint", hint), hint);
-        assert!(!super::apply_branding("compat-lan-hint", hint).contains("SealDesk"));
+        assert!(!super::apply_branding("compat-lan-hint", hint).contains("TailDesk"));
         let warning = "RustDesk compatible LAN connections are not encrypted. Anyone on the local network can read this session. Enable only for old RustDesk clients.";
         assert_eq!(
             super::apply_branding("compat-lan-enable-warning", warning),
             warning
         );
         let branded = super::apply_branding("install_tip", "Grant RustDesk access");
-        assert_eq!(branded, "Grant SealDesk access");
+        assert_eq!(branded, "Grant TailDesk access");
     }
 
     #[test]
     fn pr2_i18n_keys_exist_for_every_language() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lang");
-        for key in crate::sealdesk_records::PR2_I18N_KEYS {
+        for key in crate::taildesk_records::PR2_I18N_KEYS {
             let needle = format!("(\"{key}\",");
             for entry in std::fs::read_dir(&dir).unwrap() {
                 let path = entry.unwrap().path();
@@ -240,10 +240,10 @@ mod test {
             Some("\u{8fb9}\u{7f18}\u{6eda}\u{52a8}")
         );
         assert_eq!(
-            super::cn::T.get("About SealDesk").copied(),
-            Some("\u{5173}\u{4e8e} SealDesk")
+            super::cn::T.get("About TailDesk").copied(),
+            Some("\u{5173}\u{4e8e} TailDesk")
         );
-        assert!(super::en::T.get("About SealDesk").is_none());
+        assert!(super::en::T.get("About TailDesk").is_none());
         assert_eq!(
             super::cn::T.get("2FA").copied(),
             Some("\u{53cc}\u{91cd}\u{8ba4}\u{8bc1}")

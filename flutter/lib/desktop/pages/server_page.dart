@@ -4,12 +4,12 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common/widgets/audio_input.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/desktop/widgets/tabbar_widget.dart';
-import 'package:sealdesk/models/chat_model.dart';
-import 'package:sealdesk/models/cm_file_model.dart';
-import 'package:sealdesk/utils/platform_channel.dart';
+import 'package:taildesk/common/widgets/audio_input.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/desktop/widgets/tabbar_widget.dart';
+import 'package:taildesk/models/chat_model.dart';
+import 'package:taildesk/models/cm_file_model.dart';
+import 'package:taildesk/utils/platform_channel.dart';
 import 'package:get/get.dart';
 import 'package:percent_indicator/linear_percent_indicator.dart';
 import 'package:provider/provider.dart';

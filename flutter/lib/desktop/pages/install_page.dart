@@ -2,10 +2,10 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/desktop/widgets/tabbar_widget.dart';
-import 'package:sealdesk/models/platform_model.dart';
-import 'package:sealdesk/models/state_model.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/desktop/widgets/tabbar_widget.dart';
+import 'package:taildesk/models/platform_model.dart';
+import 'package:taildesk/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:path/path.dart';
 import 'package:window_manager/window_manager.dart';

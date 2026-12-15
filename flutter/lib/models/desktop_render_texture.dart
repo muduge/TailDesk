@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_gpu_texture_renderer/flutter_gpu_texture_renderer.dart';
-import 'package:sealdesk/common/shared_state.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/models/model.dart';
+import 'package:taildesk/common/shared_state.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/models/model.dart';
 import 'package:get/get.dart';
 
 import '../../common.dart';
 import './platform_model.dart';
 
 import 'package:texture_rgba_renderer/texture_rgba_renderer.dart'
-    if (dart.library.html) 'package:sealdesk/web/texture_rgba_renderer.dart';
+    if (dart.library.html) 'package:taildesk/web/texture_rgba_renderer.dart';
 
 class _PixelbufferTexture {
   int _textureKey = -1;

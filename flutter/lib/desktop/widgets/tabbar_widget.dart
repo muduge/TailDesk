@@ -6,15 +6,15 @@ import 'package:bot_toast/bot_toast.dart';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide TabBarTheme;
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/common/sealdesk_startup.dart';
-import 'package:sealdesk/common/widgets/id_text.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/desktop/pages/remote_page.dart';
-import 'package:sealdesk/desktop/pages/view_camera_page.dart';
-import 'package:sealdesk/main.dart';
-import 'package:sealdesk/models/platform_model.dart';
-import 'package:sealdesk/models/state_model.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/common/taildesk_startup.dart';
+import 'package:taildesk/common/widgets/id_text.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/desktop/pages/remote_page.dart';
+import 'package:taildesk/desktop/pages/view_camera_page.dart';
+import 'package:taildesk/main.dart';
+import 'package:taildesk/models/platform_model.dart';
+import 'package:taildesk/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:get/get_rx/src/rx_workers/utils/debouncer.dart';
 import 'package:scroll_pos/scroll_pos.dart';
@@ -478,10 +478,10 @@ class _DesktopTabState extends State<DesktopTab>
 
     await _saveFrame(flush: true);
     // Hide only when this launch actually started a tray. Otherwise × quits.
-    // `SEALDESK_TRAY_HOST` stays the Linux status-notifier / hide-tray check.
+    // `TAILDESK_TRAY_HOST` stays the Linux status-notifier / hide-tray check.
     if (tabType == DesktopTabType.main &&
-        bind.mainGetAppNameSync() == "SealDesk" &&
-        bind.mainGetEnv(key: sealDeskTrayHostEnv) != '1') {
+        bind.mainGetAppNameSync() == "TailDesk" &&
+        bind.mainGetEnv(key: tailDeskTrayHostEnv) != '1') {
       if (!await windowManager.isPreventClose()) return;
       await bind.mainOnMainWindowClose();
       await rustDeskWinManager.closeAllSubWindows();
@@ -665,7 +665,7 @@ class _DesktopTabState extends State<DesktopTab>
                         Offstage(
                             offstage: !showTitle,
                             child: const Text(
-                              "SealDesk",
+                              "TailDesk",
                               style: TextStyle(fontSize: 13),
                             ).marginOnly(left: 2))
                       ]).marginOnly(
@@ -1458,7 +1458,8 @@ class _TabDropDownButtonState extends State<_TabDropDownButton> {
 }
 
 bool _showTabBarBottomDivider(DesktopTabType tabType) {
-  return tabType == DesktopTabType.main || tabType == DesktopTabType.install;
+  // 画布 + 贴边纸卡：主界面顶部是画布带，不再在窗口栏下画分隔线（纸卡自己从 40px 处开始）。
+  return tabType == DesktopTabType.install;
 }
 
 class TabbarTheme extends ThemeExtension<TabbarTheme> {

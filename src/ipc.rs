@@ -901,11 +901,11 @@ async fn handle(data: Data, stream: &mut Connection) {
                     value = Some(Config::get_option(&name));
                 } else if name == base::config::keys::OPTION_TAILCAT_START_ERROR {
                     value = Some(crate::tailcat::host::start_error());
-                } else if name == base::config::keys::OPTION_SEALDESK_HOST_MODE {
+                } else if name == base::config::keys::OPTION_TAILDESK_HOST_MODE {
                     value = Some(crate::tailcat::host::mode().to_owned());
                 } else if name == base::config::keys::OPTION_STOP_SERVICE {
                     value = Some(Config::get_option(&name));
-                } else if name == "sealdesk-connected-count" {
+                } else if name == "taildesk-connected-count" {
                     value = Some(
                         crate::server::AUTHED_CONNS
                             .lock()
@@ -940,11 +940,11 @@ async fn handle(data: Data, stream: &mut Connection) {
                     value = crate::audio_service::get_voice_call_input_device();
                 } else if name == "unlock-pin" {
                     value = Some(Config::get_unlock_pin());
-                } else if name == "sealdesk-lan-trusted" {
+                } else if name == "taildesk-lan-trusted" {
                     value = Some(crate::lan::trusted_json());
-                } else if name == "sealdesk-lan-compat" {
+                } else if name == "taildesk-lan-compat" {
                     value = Some(crate::lan::compat_addresses_json());
-                } else if name == "sealdesk-lan-ready" {
+                } else if name == "taildesk-lan-ready" {
                     value = Some(if crate::lan::ready() { "Y" } else { "N" }.into());
                 } else if name == "trusted-devices" {
                     value = Some(Config::get_trusted_devices_json());
@@ -964,14 +964,14 @@ async fn handle(data: Data, stream: &mut Connection) {
                         Config::set_key_confirmed(false);
                         Config::set_id(&value);
                     }
-                } else if name == "sealdesk-lan-forget" {
+                } else if name == "taildesk-lan-forget" {
                     let result = crate::lan::forget(&value);
                     let error = result.err().map(|e|e.to_string()).unwrap_or_default();
                     allow_err!(stream.send(&Data::Config((name,Some(error)))).await);
                     return;
                 } else if name == "temporary-password" {
                     password::update_temporary_password();
-                } else if name == base::config::keys::OPTION_SEALDESK_RESET_ADDRESS {
+                } else if name == base::config::keys::OPTION_TAILDESK_RESET_ADDRESS {
                     let result = if value == "Y" {
                         crate::tailcat::host::reset_key()
                     } else {
@@ -995,7 +995,7 @@ async fn handle(data: Data, stream: &mut Connection) {
                     // reading back any secret.
                     let ack = if updated { "Y" } else { "N" }.to_owned();
                     allow_err!(stream.send(&Data::Config((name.clone(), Some(ack)))).await);
-                } else if name == base::config::keys::OPTION_SEALDESK_HOST_MODE {
+                } else if name == base::config::keys::OPTION_TAILDESK_HOST_MODE {
                     if matches!(value.as_str(), "host" | "control") {
                         crate::tailcat::host::set_mode(value);
                     } else {
@@ -1652,7 +1652,7 @@ pub async fn set_config_async(name: &str, value: String) -> ResultType<()> {
         }
         bail!("tailcat probe demand was not applied");
     }
-    if name == base::config::keys::OPTION_SEALDESK_RESET_ADDRESS || name == "sealdesk-lan-forget" {
+    if name == base::config::keys::OPTION_TAILDESK_RESET_ADDRESS || name == "taildesk-lan-forget" {
         if let Some(Data::Config((response_name, Some(error)))) = c.next_timeout(1_000).await? {
             if response_name == name {
                 if error.is_empty() {

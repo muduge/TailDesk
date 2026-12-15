@@ -23,14 +23,14 @@ pub(crate) use offline::verify_offline_update_metadata;
 pub(crate) use offline::OfflineUpdateMetadataRequirements;
 
 const UPDATE_METADATA_SIGNATURE_CONTEXT: &[u8] = b"RustDesk update metadata v1\n";
-const UPDATE_APP: &str = "sealdesk";
-pub(crate) const PUBLIC_UPDATE_PACKAGE_ID: &str = "sealdesk";
+const UPDATE_APP: &str = "taildesk";
+pub(crate) const PUBLIC_UPDATE_PACKAGE_ID: &str = "taildesk";
 const METADATA_SCHEMA_VERSION: u32 = 1;
 const SIGNATURE_SCHEMA_VERSION: u32 = 1;
 const SIGNATURE_ALGORITHM: &str = "ed25519";
 
 const TRUSTED_UPDATE_KEYS: &[TrustedUpdateKey] = &[TrustedUpdateKey {
-    key_id: "sealdesk-2026-ed25519",
+    key_id: "taildesk-2026-ed25519",
     algorithm: SIGNATURE_ALGORITHM,
     public_key: [
         20, 46, 187, 113, 2, 68, 198, 243, 127, 242, 248, 133, 28, 213, 100, 245, 207, 57, 153,

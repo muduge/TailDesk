@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 /// Set in the UI process before Flutter starts. `1` means × hides to the tray.
-pub const TRAY_HOST_ENV: &str = "SEALDESK_TRAY_HOST";
+pub const TRAY_HOST_ENV: &str = "TAILDESK_TRAY_HOST";
 
 /// Missing and every value other than `Y` stay off.
 pub fn enabled(value: &str) -> bool {
@@ -13,7 +13,7 @@ pub fn is_tray_hidden(builtin: &str, user_option: &str) -> bool {
     builtin == "Y" || user_option == "Y"
 }
 
-/// Flutter treats `SEALDESK_TRAY_HOST=1` as "× hides". That is only true when a tray
+/// Flutter treats `TAILDESK_TRAY_HOST=1` as "× hides". That is only true when a tray
 /// icon can actually appear. `hide-tray=Y` makes `start_tray` return without one.
 /// Callers fold built-in settings and the user option with `is_tray_hidden` first.
 pub fn advertise_tray_host(platform_present: bool, hide_tray: &str) -> bool {
@@ -200,51 +200,51 @@ mod tests {
     #[test]
     fn macos_login_bootout_uses_the_gui_domain() {
         assert_eq!(
-            macos_gui_bootout_target(501, "com.runseal.sealdesk.login"),
-            "gui/501/com.runseal.sealdesk.login"
+            macos_gui_bootout_target(501, "com.runseal.taildesk.login"),
+            "gui/501/com.runseal.taildesk.login"
         );
     }
 
     #[test]
     fn linux_autostart_file_starts_the_server_in_the_user_config_dir() {
-        let path = linux_autostart_path(Path::new("/home/user"), "SealDesk");
+        let path = linux_autostart_path(Path::new("/home/user"), "TailDesk");
         assert_eq!(
             path,
-            PathBuf::from("/home/user/.config/autostart/sealdesk.desktop")
+            PathBuf::from("/home/user/.config/autostart/taildesk.desktop")
         );
-        let desktop = linux_autostart_desktop("SealDesk", "/usr/bin/sealdesk");
-        assert!(desktop.contains("Exec=/usr/bin/sealdesk --server\n"));
+        let desktop = linux_autostart_desktop("TailDesk", "/usr/bin/taildesk");
+        assert!(desktop.contains("Exec=/usr/bin/taildesk --server\n"));
         assert!(!desktop.contains("--tray"));
-        let quoted = linux_autostart_desktop("SealDesk", "/opt/Seal Desk/sealdesk");
-        assert!(quoted.contains("Exec=\"/opt/Seal Desk/sealdesk\" --server\n"));
+        let quoted = linux_autostart_desktop("TailDesk", "/opt/Seal Desk/taildesk");
+        assert!(quoted.contains("Exec=\"/opt/Seal Desk/taildesk\" --server\n"));
     }
 
     #[test]
     fn appimage_login_uses_the_appimage_path_not_the_mount() {
         assert_eq!(
             linux_login_program(
-                Some("/home/user/SealDesk.AppImage"),
-                "/tmp/.mount_sealdesk/usr/bin/sealdesk"
+                Some("/home/user/TailDesk.AppImage"),
+                "/tmp/.mount_taildesk/usr/bin/taildesk"
             ),
-            "/home/user/SealDesk.AppImage"
+            "/home/user/TailDesk.AppImage"
         );
         assert_eq!(
-            linux_login_program(None, "/usr/bin/sealdesk"),
-            "/usr/bin/sealdesk"
+            linux_login_program(None, "/usr/bin/taildesk"),
+            "/usr/bin/taildesk"
         );
         assert_eq!(
-            linux_login_program(Some(""), "/usr/bin/sealdesk"),
-            "/usr/bin/sealdesk"
+            linux_login_program(Some(""), "/usr/bin/taildesk"),
+            "/usr/bin/taildesk"
         );
     }
 
     #[test]
     fn macos_login_agent_uses_server_and_does_not_keep_alive() {
-        let label = macos_login_label("SealDesk");
-        assert_eq!(label, "com.runseal.sealdesk.login");
-        let plist = macos_login_plist(&label, "/Applications/SealDesk.app/Contents/MacOS/SealDesk");
+        let label = macos_login_label("TailDesk");
+        assert_eq!(label, "com.runseal.taildesk.login");
+        let plist = macos_login_plist(&label, "/Applications/TailDesk.app/Contents/MacOS/TailDesk");
         assert!(plist.contains("<string>--server</string>"));
-        assert!(plist.contains("<string>/Applications/SealDesk.app/Contents/MacOS</string>"));
+        assert!(plist.contains("<string>/Applications/TailDesk.app/Contents/MacOS</string>"));
         assert!(!plist.contains("KeepAlive"));
         assert!(macos_login_plist("a&b", "/tmp/a<b").contains("&amp;"));
         assert!(macos_login_plist("a&b", "/tmp/a<b").contains("&lt;"));

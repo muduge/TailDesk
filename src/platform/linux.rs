@@ -2904,7 +2904,7 @@ fn readlink_text_is_unlinked_image(proc_exe: &std::path::Path, image: Option<Exe
 }
 
 /// Previous tray of this executable only: same install path (including an
-/// unlinked exe reported as `…/sealdesk (deleted)`) and an argv element that
+/// unlinked exe reported as `…/taildesk (deleted)`) and an argv element that
 /// is exactly `--tray` (not a substring such as `--tray-debug`).
 pub(crate) fn is_own_tray_process(
     own_exe: &std::path::Path,
@@ -3060,27 +3060,27 @@ mod tray_reap_tests {
 
     #[test]
     fn own_tray_is_this_exe_with_exact_tray_arg() {
-        let own = Path::new("/usr/bin/sealdesk");
-        let own_s = "/usr/bin/sealdesk";
-        let deleted = "/usr/bin/sealdesk (deleted)";
+        let own = Path::new("/usr/bin/taildesk");
+        let own_s = "/usr/bin/taildesk";
+        let deleted = "/usr/bin/taildesk (deleted)";
         let cases: &[(&str, &[&str], bool)] = &[
-            (own_s, &["/usr/bin/sealdesk", "--tray"], true),
-            (own_s, &["sealdesk", "--tray"], true),
-            ("/opt/other/sealdesk", &["/opt/other/sealdesk", "--tray"], false),
-            ("/usr/bin/rg", &["rg", "sealdesk", "--tray"], false),
-            ("/bin/bash", &["bash", "-c", "exec /usr/bin/sealdesk --tray"], false),
-            (own_s, &["/usr/bin/sealdesk", "--tray-debug"], false),
-            ("/usr/bin/foosealdesk", &["/usr/bin/foosealdesk", "--tray"], false),
-            (own_s, &["/usr/bin/sealdesk", "--server"], false),
-            (own_s, &["/usr/bin/sealdesk"], false),
-            (deleted, &["/usr/bin/sealdesk", "--tray"], true),
-            ("/opt/other/sealdesk (deleted)", &["/opt/other/sealdesk", "--tray"], false),
-            ("/usr/bin/foosealdesk (deleted)", &["/usr/bin/foosealdesk", "--tray"], false),
-            (deleted, &["/usr/bin/sealdesk", "--tray-debug"], false),
-            (deleted, &["/usr/bin/sealdesk", "--server"], false),
-            (deleted, &["/usr/bin/sealdesk"], false),
-            ("/bin/bash (deleted)", &["bash", "-c", "exec /usr/bin/sealdesk --tray"], false),
-            ("/usr/bin/rg (deleted)", &["rg", "sealdesk", "--tray"], false),
+            (own_s, &["/usr/bin/taildesk", "--tray"], true),
+            (own_s, &["taildesk", "--tray"], true),
+            ("/opt/other/taildesk", &["/opt/other/taildesk", "--tray"], false),
+            ("/usr/bin/rg", &["rg", "taildesk", "--tray"], false),
+            ("/bin/bash", &["bash", "-c", "exec /usr/bin/taildesk --tray"], false),
+            (own_s, &["/usr/bin/taildesk", "--tray-debug"], false),
+            ("/usr/bin/footaildesk", &["/usr/bin/footaildesk", "--tray"], false),
+            (own_s, &["/usr/bin/taildesk", "--server"], false),
+            (own_s, &["/usr/bin/taildesk"], false),
+            (deleted, &["/usr/bin/taildesk", "--tray"], true),
+            ("/opt/other/taildesk (deleted)", &["/opt/other/taildesk", "--tray"], false),
+            ("/usr/bin/footaildesk (deleted)", &["/usr/bin/footaildesk", "--tray"], false),
+            (deleted, &["/usr/bin/taildesk", "--tray-debug"], false),
+            (deleted, &["/usr/bin/taildesk", "--server"], false),
+            (deleted, &["/usr/bin/taildesk"], false),
+            ("/bin/bash (deleted)", &["bash", "-c", "exec /usr/bin/taildesk --tray"], false),
+            ("/usr/bin/rg (deleted)", &["rg", "taildesk", "--tray"], false),
         ];
         for (exe, argv, expect) in cases {
             assert_own(own, exe, argv, *expect);
@@ -3090,15 +3090,15 @@ mod tray_reap_tests {
     #[test]
     fn real_filename_deleted_suffix_is_not_own_unlinked_image() {
         use std::os::unix::fs::{MetadataExt, PermissionsExt};
-        let dir = std::env::temp_dir().join(format!("sealdesk-tray-real-suffix-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("taildesk-tray-real-suffix-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let own = dir.join("sealdesk");
-        let literal = dir.join("sealdesk (deleted)");
+        let own = dir.join("taildesk");
+        let literal = dir.join("taildesk (deleted)");
         std::fs::copy("/bin/true", &own).unwrap();
         std::fs::copy("/bin/true", &literal).unwrap();
         std::fs::set_permissions(&literal, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let argv = args(&["sealdesk (deleted)", "--tray"]);
+        let argv = args(&["taildesk (deleted)", "--tray"]);
         assert!(!is_own_tray_process(&own, &literal, &argv), "live filename with kernel suffix");
         let meta = std::fs::metadata(&literal).unwrap();
         assert!(
@@ -3177,7 +3177,7 @@ mod tray_reap_tests {
 
     fn spawn_hold(bin: &Path, extra: Option<&str>) -> Child {
         let mut cmd = Command::new(bin);
-        cmd.env_remove("SEALDESK_TRAY_REAP_NS").env("SEALDESK_TRAY_FIXTURE", "1");
+        cmd.env_remove("TAILDESK_TRAY_REAP_NS").env("TAILDESK_TRAY_FIXTURE", "1");
         cmd.args(["platform::linux::tray_reap_tests::tray_fixture_hold", "--exact", "--test-threads=1"]);
         if let Some(flag) = extra {
             cmd.args(["--", flag]);
@@ -3190,21 +3190,21 @@ mod tray_reap_tests {
     }
 
     /// Signals only inside `unshare --user --pid --fork --mount-proc` as PID 1
-    /// with `SEALDESK_TRAY_REAP_NS=1`. Default `cargo test` skips it.
+    /// with `TAILDESK_TRAY_REAP_NS=1`. Default `cargo test` skips it.
     #[test]
     #[ignore]
     fn namespace_reap_terms_only_own_exact_tray() {
-        if std::env::var_os("SEALDESK_TRAY_REAP_NS").is_none() {
+        if std::env::var_os("TAILDESK_TRAY_REAP_NS").is_none() {
             return;
         }
         assert_private_ns("enter");
         let exe = std::env::current_exe().expect("current_exe");
-        let root = std::env::temp_dir().join("sealdesk-tray-reap-ns");
+        let root = std::env::temp_dir().join("taildesk-tray-reap-ns");
         let _ = std::fs::remove_dir_all(&root);
-        let installed = root.join("installed/sealdesk");
-        let literal = root.join("installed/sealdesk (deleted)");
-        let other = root.join("other/sealdesk");
-        let foo = root.join("foo/foosealdesk");
+        let installed = root.join("installed/taildesk");
+        let literal = root.join("installed/taildesk (deleted)");
+        let other = root.join("other/taildesk");
+        let foo = root.join("foo/footaildesk");
         for path in [&installed, &literal, &other, &foo] {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::copy(&exe, path).unwrap();
@@ -3217,12 +3217,12 @@ mod tray_reap_tests {
             ("tray-debug", exe.as_path(), Some("--tray-debug")),
             ("plain", exe.as_path(), None),
             ("other-path", other.as_path(), Some("--tray")),
-            ("foosealdesk", foo.as_path(), Some("--tray")),
+            ("footaildesk", foo.as_path(), Some("--tray")),
         ] {
             kids.push((name, spawn_hold(bin, flag)));
         }
-        kids.push(("bash", Command::new("bash").args(["-c", "sleep 60 # sealdesk --tray"]).spawn().expect("bash")));
-        kids.push(("rg", Command::new("/bin/bash").args(["-c", "sleep 60", "rg", "sealdesk", "--tray"]).spawn().expect("rg")));
+        kids.push(("bash", Command::new("bash").args(["-c", "sleep 60 # taildesk --tray"]).spawn().expect("bash")));
+        kids.push(("rg", Command::new("/bin/bash").args(["-c", "sleep 60", "rg", "taildesk", "--tray"]).spawn().expect("rg")));
         kids.push(("real-suffix", spawn_hold(&literal, Some("--tray"))));
         let mut pids = vec![intended.id(), replaced.id()];
         pids.extend(kids.iter().map(|(_, child)| child.id()));
@@ -3236,8 +3236,8 @@ mod tray_reap_tests {
         assert!(replaced_exe.to_string_lossy().ends_with(" (deleted)"), "expected kernel deleted suffix, got {replaced_exe:?}");
         let report_path = root.join("deleted-report");
         let mut reporter = Command::new(&installed)
-            .env_remove("SEALDESK_TRAY_REAP_NS")
-            .env("SEALDESK_TRAY_DELETED_REPORT", &report_path)
+            .env_remove("TAILDESK_TRAY_REAP_NS")
+            .env("TAILDESK_TRAY_DELETED_REPORT", &report_path)
             .args(["platform::linux::tray_reap_tests::tray_deleted_exe_report", "--exact", "--test-threads=1"])
             .spawn()
             .expect("spawn reporter");
@@ -3259,20 +3259,20 @@ mod tray_reap_tests {
         println!("NS_REAP intended_pid={} intended_gone={intended_gone} replaced_pid={} replaced_gone={replaced_gone} signaled={signal:?} survivors={survivors:?}", intended.id(), replaced.id());
         assert!(intended_gone, "same-exe --tray should have exited");
         assert!(replaced_gone, "unlinked same-path --tray should have exited");
-        assert_eq!(survivors, ["server", "tray-debug", "plain", "other-path", "foosealdesk", "bash", "rg", "real-suffix"], "a bystander exited: {survivors:?}");
+        assert_eq!(survivors, ["server", "tray-debug", "plain", "other-path", "footaildesk", "bash", "rg", "real-suffix"], "a bystander exited: {survivors:?}");
     }
 
     /// Writes this process's own-tray pid list. No signals.
     #[test]
     fn tray_deleted_exe_report() {
-        let Ok(path) = std::env::var("SEALDESK_TRAY_DELETED_REPORT") else { return };
+        let Ok(path) = std::env::var("TAILDESK_TRAY_DELETED_REPORT") else { return };
         let text = super::linux_own_tray_pids().iter().map(|pid| pid.to_string()).collect::<Vec<_>>().join(" ");
         std::fs::write(path, text).expect("write report");
     }
 
     #[test]
     fn tray_fixture_hold() {
-        if std::env::var_os("SEALDESK_TRAY_FIXTURE").is_some() {
+        if std::env::var_os("TAILDESK_TRAY_FIXTURE").is_some() {
             std::thread::sleep(Duration::from_secs(90));
         }
     }
@@ -3286,8 +3286,8 @@ mod appindicator_probe_tests {
     #[test]
     fn missing_sonames_are_not_loadable() {
         let missing = [
-            CString::new("libsealdesk-no-such-appindicator.so.1").unwrap(),
-            CString::new("libsealdesk-no-such-appindicator.so").unwrap(),
+            CString::new("libtaildesk-no-such-appindicator.so.1").unwrap(),
+            CString::new("libtaildesk-no-such-appindicator.so").unwrap(),
         ];
         let names: Vec<&CStr> = missing.iter().map(|name| name.as_c_str()).collect();
         assert!(!any_library_loadable(&names));
@@ -3399,7 +3399,7 @@ pub fn is_selinux_enforcing() -> bool {
 fn get_shortcuts_inhibitor_app_id() -> String {
     if is_flatpak() {
         // In Flatpak, FLATPAK_ID is set automatically by the runtime to the app ID
-        // (e.g., "com.runseal.SealDesk"). This is the most reliable source.
+        // (e.g., "com.runseal.TailDesk"). This is the most reliable source.
         // Fall back to constructing from app name if not available.
         match std::env::var("FLATPAK_ID") {
             Ok(id) if !id.is_empty() => format!("{}.desktop", id),

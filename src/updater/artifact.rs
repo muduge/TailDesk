@@ -150,8 +150,8 @@ pub(super) fn verified_update_artifact_from_release_page_url(
     let release_id = release_id_from_update_url(update_url)?;
     let display_version = display_version_from_release_id(&release_id)?;
     let expected_artifact_url_prefix =
-        format!("https://github.com/runseal-labs/sealdesk/releases/download/{release_id}/");
-    let metadata_url = format!("{expected_artifact_url_prefix}sealdesk-update.json");
+        format!("https://github.com/runseal-labs/taildesk/releases/download/{release_id}/");
+    let metadata_url = format!("{expected_artifact_url_prefix}taildesk-update.json");
     let signature_url = format!("{metadata_url}.sig");
     let metadata_bytes = fetch_update_sidecar_bytes(&metadata_url)?;
     let signature_bytes = fetch_update_sidecar_bytes(&signature_url)?;
@@ -221,7 +221,7 @@ pub fn get_update_download_file_from_url(url: &str) -> Option<PathBuf> {
     let filename = segments.next()?;
 
     if owner != "runseal-labs"
-        || repo != "sealdesk"
+        || repo != "taildesk"
         || releases != "releases"
         || download != "download"
         || tag.is_empty()
@@ -257,7 +257,7 @@ mod tests {
     #[test]
     fn update_download_file_accepts_expected_github_asset_urls() {
         let file = get_update_download_file_from_url(
-            "https://github.com/runseal-labs/sealdesk/releases/download/1.4.0/rustdesk-1.4.0-x86_64.dmg",
+            "https://github.com/runseal-labs/taildesk/releases/download/1.4.0/rustdesk-1.4.0-x86_64.dmg",
         )
         .expect("valid GitHub release asset URL");
 
@@ -271,16 +271,16 @@ mod tests {
     fn update_download_file_rejects_untrusted_or_malformed_urls() {
         for url in [
             "https://github.com/rustdesk/rustdesk/releases/download/1/rustdesk.exe",
-            "http://github.com/runseal-labs/sealdesk/releases/download/1/rustdesk.exe",
+            "http://github.com/runseal-labs/taildesk/releases/download/1/rustdesk.exe",
             "https://example.com/rustdesk.exe",
             "https://github.com/other/project/releases/download/1/rustdesk.exe",
-            "https://github.com/runseal-labs/sealdesk/releases/download/1/",
-            "https://github.com/runseal-labs/sealdesk/releases/download/1/nested/rustdesk.exe",
-            "https://github.com/runseal-labs/sealdesk/releases/download/1/C:rustdesk.exe",
-            "https://user@github.com/runseal-labs/sealdesk/releases/download/1/rustdesk.exe",
-            "https://github.com:443/runseal-labs/sealdesk/releases/download/1/rustdesk.exe",
-            "https://github.com/runseal-labs/sealdesk/releases/download/1/rustdesk.exe?download=1",
-            "https://github.com/runseal-labs/sealdesk/releases/download/1/rustdesk.exe#download",
+            "https://github.com/runseal-labs/taildesk/releases/download/1/",
+            "https://github.com/runseal-labs/taildesk/releases/download/1/nested/rustdesk.exe",
+            "https://github.com/runseal-labs/taildesk/releases/download/1/C:rustdesk.exe",
+            "https://user@github.com/runseal-labs/taildesk/releases/download/1/rustdesk.exe",
+            "https://github.com:443/runseal-labs/taildesk/releases/download/1/rustdesk.exe",
+            "https://github.com/runseal-labs/taildesk/releases/download/1/rustdesk.exe?download=1",
+            "https://github.com/runseal-labs/taildesk/releases/download/1/rustdesk.exe#download",
             "not a url",
         ] {
             assert!(get_update_download_file_from_url(url).is_none(), "{url}");
@@ -304,28 +304,28 @@ mod tests {
     #[test]
     fn android_update_apk_path_stays_inside_the_cache_updates_dir() {
         let cache_dir = std::env::temp_dir().join(format!(
-            "sealdesk-android-update-path-{}",
+            "taildesk-android-update-path-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&cache_dir);
         std::fs::create_dir_all(&cache_dir).unwrap();
         let path = android_update_apk_path(
             &cache_dir,
-            "https://github.com/runseal-labs/sealdesk/releases/download/v1.4.6/sealdesk-1.4.6-aarch64.apk",
+            "https://github.com/runseal-labs/taildesk/releases/download/v1.4.6/taildesk-1.4.6-aarch64.apk",
         )
         .expect("apk path");
         assert_eq!(
             path,
-            cache_dir.join("updates").join("sealdesk-1.4.6-aarch64.apk")
+            cache_dir.join("updates").join("taildesk-1.4.6-aarch64.apk")
         );
         assert!(android_update_apk_path(
             &cache_dir,
-            "https://github.com/runseal-labs/sealdesk/releases/download/v1.4.6/sealdesk-1.4.6-x86_64.exe",
+            "https://github.com/runseal-labs/taildesk/releases/download/v1.4.6/taildesk-1.4.6-x86_64.exe",
         )
         .is_err());
         assert!(android_update_apk_path(
             Path::new("relative"),
-            "https://github.com/runseal-labs/sealdesk/releases/download/v1.4.6/sealdesk-1.4.6-aarch64.apk",
+            "https://github.com/runseal-labs/taildesk/releases/download/v1.4.6/taildesk-1.4.6-aarch64.apk",
         )
         .is_err());
         std::fs::remove_dir_all(&cache_dir).unwrap();

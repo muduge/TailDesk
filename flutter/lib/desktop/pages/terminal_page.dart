@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/desktop/widgets/tabbar_widget.dart';
-import 'package:sealdesk/models/model.dart';
-import 'package:sealdesk/models/terminal_model.dart';
-import 'package:sealdesk/models/terminal_mouse_handler.dart';
-import 'package:sealdesk/models/terminal_physical_key.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/desktop/widgets/tabbar_widget.dart';
+import 'package:taildesk/models/model.dart';
+import 'package:taildesk/models/terminal_model.dart';
+import 'package:taildesk/models/terminal_mouse_handler.dart';
+import 'package:taildesk/models/terminal_physical_key.dart';
 import 'terminal_connection_manager.dart';
 
 class TerminalPage extends StatefulWidget {

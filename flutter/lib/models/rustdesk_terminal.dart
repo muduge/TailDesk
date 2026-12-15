@@ -6,7 +6,7 @@ import 'package:xterm/xterm.dart';
 
 enum TerminalClipboardWritePermission { denied, unconfigured, allowed }
 
-TerminalTargetPlatform sealDeskTerminalPlatform([TargetPlatform? platform]) {
+TerminalTargetPlatform tailDeskTerminalPlatform([TargetPlatform? platform]) {
   switch (platform ?? defaultTargetPlatform) {
     case TargetPlatform.android:
       return TerminalTargetPlatform.android;
@@ -23,8 +23,8 @@ TerminalTargetPlatform sealDeskTerminalPlatform([TargetPlatform? platform]) {
   }
 }
 
-class SealDeskTerminal extends Terminal {
-  SealDeskTerminal({
+class TailDeskTerminal extends Terminal {
+  TailDeskTerminal({
     int maxLines = 1000,
     TerminalTargetPlatform? platform,
     required TerminalClipboardWritePermission Function()
@@ -38,7 +38,7 @@ class SealDeskTerminal extends Terminal {
         _onClipboardWriteSucceeded = onClipboardWriteSucceeded,
         super(
           maxLines: maxLines,
-          platform: platform ?? sealDeskTerminalPlatform(),
+          platform: platform ?? tailDeskTerminalPlatform(),
         ) {
     onPrivateOSC = _handlePrivateOsc;
   }
@@ -61,31 +61,31 @@ class SealDeskTerminal extends Terminal {
   void _handlePrivateOsc(String code, List<String> args) {
     if (code != _clipboardOscCode) return;
     if (args.length != 2 || !_osc52Selection.hasMatch(args.first)) {
-      debugPrint('[SealDeskTerminal] Rejected malformed OSC 52 command');
+      debugPrint('[TailDeskTerminal] Rejected malformed OSC 52 command');
       return;
     }
     if (args.last == '?') {
-      debugPrint('[SealDeskTerminal] Rejected OSC 52 clipboard query');
+      debugPrint('[TailDeskTerminal] Rejected OSC 52 clipboard query');
       return;
     }
     final permission = _clipboardWritePermission();
     if (permission == TerminalClipboardWritePermission.denied) {
-      debugPrint('[SealDeskTerminal] Rejected unauthorized OSC 52 write');
+      debugPrint('[TailDeskTerminal] Rejected unauthorized OSC 52 write');
       return;
     }
     final selection = args.first;
     if (selection.isNotEmpty &&
         !selection.contains(_systemClipboardSelection)) {
-      debugPrint('[SealDeskTerminal] Ignored unsupported OSC 52 selection');
+      debugPrint('[TailDeskTerminal] Ignored unsupported OSC 52 selection');
       return;
     }
     if (selection.replaceAll(_systemClipboardSelection, '').isNotEmpty) {
-      debugPrint('[SealDeskTerminal] Ignored unsupported OSC 52 selections');
+      debugPrint('[TailDeskTerminal] Ignored unsupported OSC 52 selections');
     }
     final text = _decodeClipboardPayload(args.last);
     if (text == null) return;
     if (permission == TerminalClipboardWritePermission.unconfigured) {
-      debugPrint('[SealDeskTerminal] Blocked OSC 52 write pending consent');
+      debugPrint('[TailDeskTerminal] Blocked OSC 52 write pending consent');
       _onClipboardWriteBlocked?.call(text);
       return;
     }
@@ -99,24 +99,24 @@ class SealDeskTerminal extends Terminal {
       return;
     }
     debugPrint(
-        '[SealDeskTerminal] OSC 52 clipboard write requires interaction');
+        '[TailDeskTerminal] OSC 52 clipboard write requires interaction');
     _onClipboardWriteBlocked?.call(text);
   }
 
   String? _decodeClipboardPayload(String payload) {
     if (payload.length > _maxBase64EncodedLength(_maxClipboardWriteBytes)) {
-      debugPrint('[SealDeskTerminal] Rejected oversized OSC 52 payload');
+      debugPrint('[TailDeskTerminal] Rejected oversized OSC 52 payload');
       return null;
     }
     try {
       final bytes = base64.decode(payload);
       if (bytes.length > _maxClipboardWriteBytes) {
-        debugPrint('[SealDeskTerminal] Rejected oversized OSC 52 payload');
+        debugPrint('[TailDeskTerminal] Rejected oversized OSC 52 payload');
         return null;
       }
       return utf8.decode(bytes);
     } on FormatException {
-      debugPrint('[SealDeskTerminal] Rejected malformed OSC 52 payload');
+      debugPrint('[TailDeskTerminal] Rejected malformed OSC 52 payload');
       return null;
     }
   }

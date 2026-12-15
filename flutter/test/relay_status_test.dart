@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/models/relay_status.dart';
+import 'package:taildesk/models/relay_status.dart';
 
 void main() {
   test('fromJson rejects empty and invalid payloads', () {

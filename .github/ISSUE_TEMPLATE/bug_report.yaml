@@ -1,5 +1,5 @@
 name: 🐞 Bug report
-description: Report a SealDesk bug in English or Chinese; redact credentials and QR codes.
+description: Report a TailDesk bug in English or Chinese; redact credentials and QR codes.
 labels: ["bug"]
 body:
   - type: textarea
@@ -35,10 +35,10 @@ body:
   - type: input
     id: version
     attributes:
-      label: SealDesk / RustDesk Version(s) on local (controlling) side and remote (controlled) side
-      description: What SealDesk / RustDesk version(s) do you see this bug on? local (controlling) side -> remote (controlled) side.
+      label: TailDesk / RustDesk Version(s) on local (controlling) side and remote (controlled) side
+      description: What TailDesk / RustDesk version(s) do you see this bug on? local (controlling) side -> remote (controlled) side.
       placeholder: |
-        SealDesk 0.1.0-alpha.1 -> RustDesk 1.4.9
+        TailDesk 0.1.0-alpha.1 -> RustDesk 1.4.9
     validations:
       required: true
   - type: textarea

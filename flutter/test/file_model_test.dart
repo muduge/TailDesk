@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:sealdesk/models/file_model.dart';
-import 'package:sealdesk/models/model.dart';
+import 'package:taildesk/models/file_model.dart';
+import 'package:taildesk/models/model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 

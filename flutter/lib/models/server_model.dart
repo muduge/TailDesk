@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/main.dart';
-import 'package:sealdesk/mobile/pages/settings_page.dart';
-import 'package:sealdesk/models/chat_model.dart';
-import 'package:sealdesk/models/platform_model.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/main.dart';
+import 'package:taildesk/mobile/pages/settings_page.dart';
+import 'package:taildesk/models/chat_model.dart';
+import 'package:taildesk/models/platform_model.dart';
 import 'package:get/get.dart';
 import 'package:window_manager/window_manager.dart';
 

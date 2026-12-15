@@ -9,7 +9,7 @@ VERSION = "0.5.10"
 
 
 def write_dmg(directory, arch, payload):
-    path = directory / f"sealdesk-{VERSION}-{arch}.dmg"
+    path = directory / f"taildesk-{VERSION}-{arch}.dmg"
     path.write_bytes(payload)
     return path
 
@@ -39,7 +39,7 @@ class StageMacosUpdateDmgsTests(unittest.TestCase):
 
             self.assertEqual(result.returncode, 0, result.stderr)
             for arch, payload in payloads.items():
-                staged = dest / f"sealdesk-{VERSION}-{arch}.dmg"
+                staged = dest / f"taildesk-{VERSION}-{arch}.dmg"
                 self.assertEqual(staged.read_bytes(), payload)
 
     def test_signed_dmg_wins_when_both_packages_exist(self):
@@ -58,7 +58,7 @@ class StageMacosUpdateDmgsTests(unittest.TestCase):
 
             self.assertEqual(result.returncode, 0, result.stderr)
             for arch in ("aarch64", "x86_64"):
-                staged = dest / f"sealdesk-{VERSION}-{arch}.dmg"
+                staged = dest / f"taildesk-{VERSION}-{arch}.dmg"
                 self.assertEqual(staged.read_bytes(), f"signed-{arch}".encode())
 
     def test_missing_architecture_fails(self):
@@ -75,6 +75,6 @@ class StageMacosUpdateDmgsTests(unittest.TestCase):
 
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(
-                f"Missing update artifact {dest / f'sealdesk-{VERSION}-x86_64.dmg'}",
+                f"Missing update artifact {dest / f'taildesk-{VERSION}-x86_64.dmg'}",
                 result.stderr,
             )

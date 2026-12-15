@@ -9,7 +9,7 @@ extension _TerminalWebClipboardGesture on _TerminalMouseInteractionState {
     if (!kIsWeb) return;
     _cancelTerminalClipboardWrite();
     final terminal = widget.terminal;
-    if (terminal is! SealDeskTerminal || !terminal.isClipboardWriteAllowed) {
+    if (terminal is! TailDeskTerminal || !terminal.isClipboardWriteAllowed) {
       return;
     }
     try {

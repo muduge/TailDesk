@@ -3,7 +3,7 @@
     windows_subsystem = "windows"
 )]
 
-use sealdesk::*;
+use taildesk::*;
 
 fn main() {
     if !common::global_init() {

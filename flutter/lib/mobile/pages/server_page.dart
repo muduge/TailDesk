@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sealdesk/desktop/pages/desktop_home_page.dart';
-import 'package:sealdesk/desktop/pages/sealdesk_native_home_page.dart';
-import 'package:sealdesk/models/chat_model.dart';
+import 'package:taildesk/desktop/pages/desktop_home_page.dart';
+import 'package:taildesk/desktop/pages/taildesk_native_home_page.dart';
+import 'package:taildesk/models/chat_model.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../../common.dart';
-import '../../common/sealdesk_share_settings.dart';
+import '../../common/taildesk_share_settings.dart';
 import '../../common/widgets/id_text.dart';
 import '../../consts.dart';
 import '../../models/platform_model.dart';
@@ -53,11 +53,11 @@ class _ServerPageState extends State<ServerPage> {
   @override
   Widget build(BuildContext context) {
     checkService();
-    if (bind.mainGetAppNameSync() == 'SealDesk') {
+    if (bind.mainGetAppNameSync() == 'TailDesk') {
       return ChangeNotifierProvider.value(
         value: gFFI.serverModel,
         child: Consumer<ServerModel>(
-          builder: (context, serverModel, child) => SealDeskNativeHomePage(
+          builder: (context, serverModel, child) => TailDeskNativeHomePage(
             hostOnly: true,
             shareColumn: true,
             serviceStarted: serverModel.isStart,
@@ -72,8 +72,8 @@ class _ServerPageState extends State<ServerPage> {
               await serverModel.toggleService();
             },
             permissionBanner: const PermissionChecker(showStop: false),
-            shareSettings: sealDeskShareSettingsAllowed()
-                ? SealDeskShareSettings(
+            shareSettings: tailDeskShareSettingsAllowed()
+                ? TailDeskShareSettings(
                     openSetPassword: setPasswordDialog,
                     includePasswordRefresh: true,
                   )

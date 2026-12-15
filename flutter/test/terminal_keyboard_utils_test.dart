@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/mobile/terminal_keyboard_utils.dart';
-import 'package:sealdesk/mobile/widgets/terminal_quick_key_bar.dart';
+import 'package:taildesk/mobile/terminal_keyboard_utils.dart';
+import 'package:taildesk/mobile/widgets/terminal_quick_key_bar.dart';
 
 void main() {
   group('hapi quick key layout', () {

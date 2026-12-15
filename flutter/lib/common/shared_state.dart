@@ -1,4 +1,4 @@
-import 'package:sealdesk/common.dart';
+import 'package:taildesk/common.dart';
 import 'package:get/get.dart';
 
 import '../consts.dart';

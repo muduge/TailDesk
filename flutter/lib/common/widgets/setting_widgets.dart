@@ -1,8 +1,8 @@
 import 'package:debounce_throttle/debounce_throttle.dart';
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/models/platform_model.dart';
+import 'package:taildesk/common.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/models/platform_model.dart';
 import 'package:get/get.dart';
 
 customImageQualityWidget(

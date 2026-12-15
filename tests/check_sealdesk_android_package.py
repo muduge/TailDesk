@@ -31,7 +31,7 @@ def validate_package(package, abis, readelf="readelf"):
                 f"ABI 不匹配：需要 {sorted(set(abis))}，入包 {sorted(packaged_abis)}"
             )
         for abi in sorted(packaged_abis):
-            for library in ("libsealdesk.so", "libtailcat.so"):
+            for library in ("libtaildesk.so", "libtailcat.so"):
                 member = f"lib/{abi}/{library}"
                 if names.count(member) != 1:
                     raise ValueError(f"必须且只能入包一份 {member}")
@@ -41,7 +41,7 @@ def validate_package(package, abis, readelf="readelf"):
                 elf_type, machine = struct.unpack_from("<HH", data, 16)
                 if (data[4], machine) != ANDROID_ABIS[abi] or elf_type != 3:
                     raise ValueError(f"ELF 架构或动态库类型不匹配：{member}")
-                if library == "libsealdesk.so":
+                if library == "libtaildesk.so":
                     extracted = Path(directory) / library
                     extracted.write_bytes(data)
                     result = subprocess.run(
@@ -59,7 +59,7 @@ def validate_package(package, abis, readelf="readelf"):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="检查 SealDesk APK 中的原生隧道库")
+    parser = argparse.ArgumentParser(description="检查 TailDesk APK 中的原生隧道库")
     parser.add_argument("package", type=Path)
     parser.add_argument("--abi", action="append", required=True, choices=ANDROID_ABIS)
     parser.add_argument("--readelf", default="readelf")

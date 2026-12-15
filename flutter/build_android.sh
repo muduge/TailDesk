@@ -7,7 +7,7 @@ MODE=${MODE:=release}
 find android/app/src/main/jniLibs -name librustdesk.so -delete
 for abi_dir in android/app/src/main/jniLibs/*; do
     [ -d "${abi_dir}" ] || continue
-    for library in libsealdesk.so libtailcat.so libc++_shared.so; do
+    for library in libtaildesk.so libtailcat.so libc++_shared.so; do
         [ -f "${abi_dir}/${library}" ] || {
             echo "ERROR: missing ${abi_dir}/${library}; run the matching flutter/ndk_*.sh first" >&2
             exit 1
@@ -16,10 +16,10 @@ for abi_dir in android/app/src/main/jniLibs/*; do
 done
 
 if [ -z "${ANDROID_SIGNING_KEY:-}" ]; then
-    export SEALDESK_ANDROID_ALLOW_UNSIGNED=1
+    export TAILDESK_ANDROID_ALLOW_UNSIGNED=1
     echo "ANDROID_SIGNING_KEY is empty; allowing an unsigned release APK"
 else
-    export SEALDESK_ANDROID_ALLOW_UNSIGNED=0
+    export TAILDESK_ANDROID_ALLOW_UNSIGNED=0
 fi
 
 flutter build apk --target-platform android-arm64,android-arm --${MODE} --obfuscate --split-debug-info ./split-debug-info

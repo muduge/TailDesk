@@ -2,23 +2,23 @@ import 'dart:async';
 
 import 'package:auto_size_text_field/auto_size_text_field.dart';
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common/formatter/id_formatter.dart';
-import 'package:sealdesk/common/widgets/connection_page_title.dart';
-import 'package:sealdesk/models/state_model.dart';
+import 'package:taildesk/common/formatter/id_formatter.dart';
+import 'package:taildesk/common/widgets/connection_page_title.dart';
+import 'package:taildesk/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
-import 'package:sealdesk/models/peer_model.dart';
+import 'package:taildesk/models/peer_model.dart';
 
 import '../../common.dart';
-import '../../common/sealdesk_connect_target.dart';
+import '../../common/taildesk_connect_target.dart';
 import '../../common/widgets/peer_tab_page.dart';
-import '../../common/widgets/sealdesk_connect_field.dart';
+import '../../common/widgets/taildesk_connect_field.dart';
 import '../../common/widgets/autocomplete.dart';
 import '../../consts.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import 'home_page.dart';
-import '../sealdesk_scan.dart';
+import '../taildesk_scan.dart';
 
 /// Connection page for connecting to a remote peer.
 class ConnectionPage extends StatefulWidget implements PageShape {
@@ -66,7 +66,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
     super.initState();
     _allPeersLoader.init(setState);
     _idFocusNode.addListener(onFocusChanged);
-    if (!isSealDeskApp() && _idController.text.isEmpty) {
+    if (!isTailDeskApp() && _idController.text.isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         final lastRemoteId = await bind.mainGetLastRemoteId();
         if (lastRemoteId != _idController.id) {
@@ -85,12 +85,12 @@ class _ConnectionPageState extends State<ConnectionPage> {
   @override
   Widget build(BuildContext context) {
     Provider.of<FfiModel>(context);
-    if (isSealDeskApp()) {
+    if (isTailDeskApp()) {
       return Column(
         children: [
-          SealDeskConnectField(
+          TailDeskConnectField(
             controller: _idEditingController,
-            onScan: () => scanAndConnectSealDesk(context),
+            onScan: () => scanAndConnectTailDesk(context),
           ),
           const Expanded(child: PeerTabPage()),
         ],
@@ -222,7 +222,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
                         ),
                         decoration: InputDecoration(
                           labelText: translate(
-                              bind.mainGetAppNameSync() == 'SealDesk'
+                              bind.mainGetAppNameSync() == 'TailDesk'
                                   ? 'Connect to a device'
                                   : 'Remote ID'),
                           // hintText: 'Enter your remote ID',

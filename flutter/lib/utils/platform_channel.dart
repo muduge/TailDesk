@@ -1,11 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:sealdesk/main.dart';
-import 'package:sealdesk/common.dart';
+import 'package:taildesk/main.dart';
+import 'package:taildesk/common.dart';
 
 enum SystemWindowTheme { light, dark }
 
-/// The platform channel for SealDesk.
+/// The platform channel for TailDesk.
 class RdPlatformChannel {
   RdPlatformChannel._();
 
@@ -14,7 +14,7 @@ class RdPlatformChannel {
   static RdPlatformChannel get instance => _windowUtil;
 
   final MethodChannel _hostMethodChannel =
-      MethodChannel("com.runseal.sealdesk/host");
+      MethodChannel("com.runseal.taildesk/host");
 
   /// Bump the position of the mouse cursor, if applicable
   Future<bool> bumpMouse({required int dx, required int dy}) async {

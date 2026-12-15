@@ -4,19 +4,19 @@ import 'dart:ui' as ui;
 
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common.dart';
-import 'package:sealdesk/common/shared_state.dart';
-import 'package:sealdesk/common/widgets/dialog.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/models/input_model.dart';
-import 'package:sealdesk/models/state_model.dart';
-import 'package:sealdesk/desktop/pages/view_camera_page.dart';
-import 'package:sealdesk/desktop/widgets/remote_toolbar.dart';
-import 'package:sealdesk/desktop/widgets/tabbar_widget.dart';
-import 'package:sealdesk/desktop/widgets/material_mod_popup_menu.dart'
+import 'package:taildesk/common.dart';
+import 'package:taildesk/common/shared_state.dart';
+import 'package:taildesk/common/widgets/dialog.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/models/input_model.dart';
+import 'package:taildesk/models/state_model.dart';
+import 'package:taildesk/desktop/pages/view_camera_page.dart';
+import 'package:taildesk/desktop/widgets/remote_toolbar.dart';
+import 'package:taildesk/desktop/widgets/tabbar_widget.dart';
+import 'package:taildesk/desktop/widgets/material_mod_popup_menu.dart'
     as mod_menu;
-import 'package:sealdesk/desktop/widgets/popup_menu.dart';
-import 'package:sealdesk/utils/multi_window_manager.dart';
+import 'package:taildesk/desktop/widgets/popup_menu.dart';
+import 'package:taildesk/utils/multi_window_manager.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:bot_toast/bot_toast.dart';
@@ -156,7 +156,7 @@ class _ViewCameraTabPageState extends State<ViewCameraTabPage> {
             bool direct =
                 connectionType.direct.value == ConnectionType.strDirect;
             String msgConn = getConnectionText(secure, direct, streamType);
-            final pathLabel = sealDeskConnectionLabel(streamType);
+            final pathLabel = tailDeskConnectionLabel(streamType);
 
             final tab = Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -167,9 +167,9 @@ class _ViewCameraTabPageState extends State<ViewCameraTabPage> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (sealDeskConnectionShowsSecureGlyph(streamType))
+                      if (tailDeskConnectionShowsSecureGlyph(streamType))
                         SvgPicture.asset(
-                          sealDeskConnectionAsset(
+                          tailDeskConnectionAsset(
                             connectionType.secure.value,
                             streamType,
                             connectionType.direct.value,

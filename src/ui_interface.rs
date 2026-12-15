@@ -152,21 +152,21 @@ pub fn refresh_options() {
 #[inline]
 pub fn get_option<T: AsRef<str>>(key: T) -> String {
     #[cfg(not(target_os = "ios"))]
-    if key.as_ref() == "sealdesk-lan-peers" {
+    if key.as_ref() == "taildesk-lan-peers" {
         return crate::lan::discover_json();
     }
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         if matches!(
             key.as_ref(),
-            "sealdesk-lan-trusted" | "sealdesk-lan-ready" | "sealdesk-lan-compat"
+            "taildesk-lan-trusted" | "taildesk-lan-ready" | "taildesk-lan-compat"
         ) {
             return crate::ipc::get_config(key.as_ref())
                 .ok()
                 .flatten()
                 .unwrap_or_default();
         }
-        if key.as_ref() == "sealdesk-connected-count" {
+        if key.as_ref() == "taildesk-connected-count" {
             return crate::ipc::get_config(key.as_ref())
                 .ok()
                 .flatten()
@@ -190,11 +190,11 @@ pub fn get_option<T: AsRef<str>>(key: T) -> String {
                 .flatten()
                 .unwrap_or_default();
         }
-        if key.as_ref() == keys::OPTION_SEALDESK_HOST_MODE {
+        if key.as_ref() == keys::OPTION_TAILDESK_HOST_MODE {
             return match crate::tailcat::host::query_mode() {
                 Ok(mode) => mode,
                 Err(error) => {
-                    log::trace!("SealDesk mode query failed: {error}");
+                    log::trace!("TailDesk mode query failed: {error}");
                     String::new()
                 }
             };
@@ -211,16 +211,16 @@ pub fn get_option<T: AsRef<str>>(key: T) -> String {
         // The mobile UI and the host run in one process, so these values are
         // read directly instead of through the desktop IPC server.
         match key.as_ref() {
-            "sealdesk-lan-trusted" => return crate::lan::trusted_json(),
-            "sealdesk-lan-compat" => return crate::lan::compat_addresses_json(),
-            "sealdesk-lan-ready" => {
+            "taildesk-lan-trusted" => return crate::lan::trusted_json(),
+            "taildesk-lan-compat" => return crate::lan::compat_addresses_json(),
+            "taildesk-lan-ready" => {
                 return if crate::lan::ready() {
                     "Y".to_owned()
                 } else {
                     "N".to_owned()
                 };
             }
-            "sealdesk-connected-count" => {
+            "taildesk-connected-count" => {
                 return crate::server::AUTHED_CONNS
                     .lock()
                     .unwrap()
@@ -480,19 +480,19 @@ pub fn set_option(key: String, value: String) {
         crate::tailcat::publish_probe_ui(&value);
         return;
     }
-    // Desktop service role. Not the old `sealdesk-mode` page preference.
+    // Desktop service role. Not the old `taildesk-mode` page preference.
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    if key == keys::OPTION_SEALDESK_HOST_MODE {
+    if key == keys::OPTION_TAILDESK_HOST_MODE {
         let mode = value;
         match std::thread::spawn(move || crate::tailcat::host::request_mode(&mode)).join() {
             Ok(Ok(())) => {}
-            Ok(Err(error)) => log::warn!("SealDesk mode change failed: {error}"),
-            Err(_) => log::error!("SealDesk mode change worker failed"),
+            Ok(Err(error)) => log::warn!("TailDesk mode change failed: {error}"),
+            Err(_) => log::error!("TailDesk mode change worker failed"),
         }
         return;
     }
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    if key == "sealdesk-lan-forget" {
+    if key == "taildesk-lan-forget" {
         if let Err(error) = ipc::set_config(&key, value) {
             log::error!("LAN authorization removal failed: {error}");
         }
@@ -537,7 +537,7 @@ pub fn set_option(key: String, value: String) {
     }
     #[cfg(any(target_os = "android", target_os = "ios"))]
     {
-        if key == "sealdesk-lan-forget" {
+        if key == "taildesk-lan-forget" {
             if let Err(error) = crate::lan::forget(&value) {
                 log::error!("LAN authorization removal failed: {error}");
             }
@@ -556,7 +556,7 @@ pub fn set_option(key: String, value: String) {
     if key == keys::OPTION_STOP_SERVICE && value != "Y" && !config::is_outgoing_only() {
         std::thread::spawn(|| {
             if let Err(error) = crate::tailcat::host::request_mode("host") {
-                log::warn!("SealDesk service start failed: {error}");
+                log::warn!("TailDesk service start failed: {error}");
             }
         });
     }

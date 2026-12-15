@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:sealdesk/models/terminal_mouse_handler.dart';
+import 'package:taildesk/models/terminal_mouse_handler.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xterm/xterm.dart';
 

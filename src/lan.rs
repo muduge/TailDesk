@@ -1,4 +1,4 @@
-//! SealDesk LAN discovery uses RustDesk's PeerDiscovery query/reply protocol.
+//! TailDesk LAN discovery uses RustDesk's PeerDiscovery query/reply protocol.
 //! Native sessions use signed ephemeral key exchange and the existing split-key stream cipher.
 use hbb_common::{
     anyhow::{anyhow, Context},
@@ -31,11 +31,11 @@ use std::{
 mod udp;
 pub(crate) const TCP_PORT: u16 = 21118;
 const DISCOVERY_PORT: u16 = 21119;
-const DOMAIN: &[u8] = b"sealdesk-lan-v1";
+const DOMAIN: &[u8] = b"taildesk-lan-v1";
 const FRAME_LIMIT: usize = 4096;
-/// How long a LAN accept waits for the SealDesk preface before treating the peer as RustDesk.
+/// How long a LAN accept waits for the TailDesk preface before treating the peer as RustDesk.
 pub const PREFACE_WAIT: Duration = Duration::from_millis(1500);
-pub(crate) const OPTION_RUSTDESK_COMPAT: &str = "sealdesk-rustdesk-compat";
+pub(crate) const OPTION_RUSTDESK_COMPAT: &str = "taildesk-rustdesk-compat";
 static PREFACE_WAIT_OVERRIDE: Mutex<Option<Duration>> = Mutex::new(None);
 
 fn preface_wait() -> Duration {
@@ -100,7 +100,7 @@ pub(crate) fn note_rustdesk_compat(was_enabled: bool) {
     }
 }
 
-fn sealdesk_discovery(query: &PeerDiscovery) -> bool {
+fn taildesk_discovery(query: &PeerDiscovery) -> bool {
     query.misc == String::from_utf8_lossy(DOMAIN)
         || hex::decode(&query.id)
             .map(|bytes| bytes.len() == 32)
@@ -108,7 +108,7 @@ fn sealdesk_discovery(query: &PeerDiscovery) -> bool {
 }
 
 fn answer_discovery_ping(query: &PeerDiscovery) -> bool {
-    query.cmd == "ping" && (sealdesk_discovery(query) || rustdesk_compat_enabled())
+    query.cmd == "ping" && (taildesk_discovery(query) || rustdesk_compat_enabled())
 }
 static READY: AtomicBool = AtomicBool::new(false);
 static TRUST_LOCK: Mutex<()> = Mutex::new(());
@@ -158,9 +158,9 @@ struct Hint {
 }
 
 const HINT_VERSION: u32 = 2;
-const PROTO_SEALDESK: &str = "sealdesk";
+const PROTO_TAILDESK: &str = "taildesk";
 const PROTO_COMPAT: &str = "compat";
-const POSSESSION_LABEL: &[u8] = b"sealdesk-lan-possession-v1";
+const POSSESSION_LABEL: &[u8] = b"taildesk-lan-possession-v1";
 
 fn advertised_tcp_port(direct: bool) -> u16 {
     if direct {
@@ -319,7 +319,7 @@ fn possession_key(
 }
 
 /// Plaintext and AAD. Both cover the ephemeral public key, nonce, LAN public
-/// key, port, and protocol id (`sealdesk` or `compat`).
+/// key, port, and protocol id (`taildesk` or `compat`).
 fn possession_binding(
     eph_public: &[u8; 32],
     nonce: &[u8; 32],
@@ -327,7 +327,7 @@ fn possession_binding(
     port: u16,
     protocol: &str,
 ) -> Option<Vec<u8>> {
-    if port == 0 || (protocol != PROTO_SEALDESK && protocol != PROTO_COMPAT) {
+    if port == 0 || (protocol != PROTO_TAILDESK && protocol != PROTO_COMPAT) {
         return None;
     }
     let mut body = Vec::with_capacity(POSSESSION_LABEL.len() + 98 + protocol.len());
@@ -406,7 +406,7 @@ fn open_possession(
     clear.len() == body.len() && hbb_common::sodiumoxide::utils::memcmp(&clear, &body)
 }
 
-fn sealdesk_hint(
+fn taildesk_hint(
     lan_key_hex: &str,
     direct: bool,
     request: Option<&([u8; 32], [u8; 32])>,
@@ -415,7 +415,7 @@ fn sealdesk_hint(
     let port = advertised_tcp_port(direct);
     let (nonce, proof, node) = match (request, node_secret, decode32(lan_key_hex)) {
         (Some((eph, nonce)), Some(secret), Some(lan_public)) if port != 0 => {
-            let proof = seal_possession(secret, eph, nonce, &lan_public, port, PROTO_SEALDESK)
+            let proof = seal_possession(secret, eph, nonce, &lan_public, port, PROTO_TAILDESK)
                 .unwrap_or_default();
             let node = x25519_public(secret).map(hex::encode).unwrap_or_default();
             if proof.is_empty() || node.is_empty() {
@@ -596,7 +596,7 @@ async fn receive(stream: &mut Stream) -> ResultType<Vec<u8>> {
         .context("LAN handshake closed")??
         .to_vec())
 }
-const LOGIN_BIND_DOMAIN: &[u8] = b"sealdesk-login-bind-v1";
+const LOGIN_BIND_DOMAIN: &[u8] = b"taildesk-login-bind-v1";
 
 fn login_binder_for(
     shared: &[u8; 32],
@@ -682,8 +682,8 @@ fn encrypt(
 }
 pub async fn accept_shared(stream: &mut Stream) -> ResultType<Option<String>> {
     stream.set_max_packet_length(FRAME_LIMIT);
-    // Original RustDesk waits for Hash; SealDesk declares encryption before any login.
-    // A delayed/malformed SealDesk preface can fail the connection, never downgrade its client.
+    // Original RustDesk waits for Hash; TailDesk declares encryption before any login.
+    // A delayed/malformed TailDesk preface can fail the connection, never downgrade its client.
     match tokio::time::timeout(preface_wait(), stream.next()).await {
         Err(_) => {
             if rustdesk_compat_enabled() {
@@ -765,9 +765,9 @@ pub(crate) async fn connect_pinned_or_typed(
         let addr = parse_direct_socket(peer)?;
         let (stream, presented) = match connect_socket(addr, None).await {
             Ok(connected) => connected,
-            Err(err) if is_not_sealdesk_hello(&err) => {
+            Err(err) if is_not_taildesk_hello(&err) => {
                 log::warn!(
-                    "typed address {peer} did not send a SealDesk hello ({err}); opening a legacy direct TCP connection"
+                    "typed address {peer} did not send a TailDesk hello ({err}); opening a legacy direct TCP connection"
                 );
                 let stream = connect_legacy_direct_tcp(peer).await?;
                 return Ok((stream, "TCP", None));
@@ -789,7 +789,7 @@ pub(crate) async fn connect_pinned_or_typed(
 }
 
 /// Typed `ip`, `ip:port`, or IPv6. The host key is learned from the handshake
-/// (there is no `lan:` pin). The preface is still SealDesk's, not legacy TCP.
+/// (there is no `lan:` pin). The preface is still TailDesk's, not legacy TCP.
 pub async fn connect_direct(value: &str) -> ResultType<Stream> {
     Ok(connect_socket(parse_direct_socket(value)?, None).await?.0)
 }
@@ -827,15 +827,15 @@ fn is_shared_v4(ip: Ipv4Addr) -> bool {
     first == 100 && (64..128).contains(&second)
 }
 
-/// Why the peer's first frame was not accepted as a SealDesk [`Hello`].
+/// Why the peer's first frame was not accepted as a TailDesk [`Hello`].
 /// Upstream RustDesk's direct-IP listener sends a protobuf `Message` instead
-/// (the hash field tag is `0x4A`). Only [`Self::NotSealDeskHello`] may fall
+/// (the hash field tag is `0x4A`). Only [`Self::NotTailDeskHello`] may fall
 /// back to legacy TCP. Signature, identity, and later handshake failures never
 /// use this type.
 #[derive(Debug)]
 enum LanHandshakeError {
-    /// Not a JSON document, so this is not a SealDesk hello.
-    NotSealDeskHello(serde_json::Error),
+    /// Not a JSON document, so this is not a TailDesk hello.
+    NotTailDeskHello(serde_json::Error),
     /// Empty, truncated, or JSON that is not a hello. Fail closed.
     RejectedHello(serde_json::Error),
 }
@@ -843,7 +843,7 @@ enum LanHandshakeError {
 impl std::fmt::Display for LanHandshakeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NotSealDeskHello(err) | Self::RejectedHello(err) => write!(f, "{err}"),
+            Self::NotTailDeskHello(err) | Self::RejectedHello(err) => write!(f, "{err}"),
         }
     }
 }
@@ -851,7 +851,7 @@ impl std::fmt::Display for LanHandshakeError {
 impl std::error::Error for LanHandshakeError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::NotSealDeskHello(err) | Self::RejectedHello(err) => Some(err),
+            Self::NotTailDeskHello(err) | Self::RejectedHello(err) => Some(err),
         }
     }
 }
@@ -880,20 +880,20 @@ fn classify_first_frame(frame: &[u8]) -> Result<Hello, LanHandshakeError> {
                 && frame.iter().any(|byte| !byte.is_ascii_whitespace())
                 && !looks_like_json(frame) =>
         {
-            Err(LanHandshakeError::NotSealDeskHello(err))
+            Err(LanHandshakeError::NotTailDeskHello(err))
         }
         Err(err) => Err(LanHandshakeError::RejectedHello(err)),
     }
 }
 
-fn is_not_sealdesk_hello(err: &hbb_common::anyhow::Error) -> bool {
+fn is_not_taildesk_hello(err: &hbb_common::anyhow::Error) -> bool {
     matches!(
         err.downcast_ref::<LanHandshakeError>(),
-        Some(LanHandshakeError::NotSealDeskHello(_))
+        Some(LanHandshakeError::NotTailDeskHello(_))
     )
 }
 
-/// v0.5.2 typed-IP dial: no SealDesk preface, default direct-IP port.
+/// v0.5.2 typed-IP dial: no TailDesk preface, default direct-IP port.
 async fn connect_legacy_direct_tcp(peer: &str) -> ResultType<Stream> {
     hbb_common::socket_client::connect_tcp_local(
         hbb_common::socket_client::check_port(peer, i32::from(TCP_PORT)),
@@ -1409,10 +1409,10 @@ async fn serve_round(server: crate::server::ServerPtr) -> ResultType<()> {
                 let key = hex::encode(key.0);
                 if query.id == key { continue; }
                 let mut reply = RendezvousMessage::new();
-                let sealdesk_ping = sealdesk_discovery(&query);
-                let (id, misc) = if sealdesk_ping {
+                let taildesk_ping = taildesk_discovery(&query);
+                let (id, misc) = if taildesk_ping {
                     let request = parse_ping_challenge(&query);
-                    let hint = sealdesk_hint(
+                    let hint = taildesk_hint(
                         &key,
                         direct,
                         request.as_ref(),
@@ -1850,7 +1850,7 @@ fn discovered_peer(
             String::new(),
         )
     } else {
-        // A malformed SealDesk identity must never fall back to plaintext RustDesk.
+        // A malformed TailDesk identity must never fall back to plaintext RustDesk.
         // A tailcat address inside misc is ignored: the address is a credential,
         // not a possession proof. Version-1 replies, other nonces, and proofs that
         // do not open are discarded.
@@ -1877,7 +1877,7 @@ fn discovered_peer(
             &challenge.nonce,
             &lan_public,
             hint.port,
-            PROTO_SEALDESK,
+            PROTO_TAILDESK,
             &hint.proof,
         ) {
             return None;
@@ -1886,7 +1886,7 @@ fn discovered_peer(
         (
             hint.key.clone(),
             format!("lan:{endpoint}/{}", hint.key),
-            PROTO_SEALDESK,
+            PROTO_TAILDESK,
             hint.proof,
             hint.nonce,
         )
@@ -2004,7 +2004,7 @@ pub(crate) fn plan_lan_upgrade(
         return None;
     }
     let found = peers.iter().find(|candidate| {
-        candidate.protocol == PROTO_SEALDESK
+        candidate.protocol == PROTO_TAILDESK
             && is_encrypted_lan_channel(&candidate.address)
             && candidate
                 .ip
@@ -2029,7 +2029,7 @@ fn lan_upgrade_authenticated(
     candidate: &Peer,
     challenge: &PossessionChallenge,
 ) -> bool {
-    if candidate.protocol != PROTO_SEALDESK {
+    if candidate.protocol != PROTO_TAILDESK {
         return false;
     }
     let Ok((addr, key)) = parse_addr(&candidate.address) else {
@@ -2048,7 +2048,7 @@ fn lan_upgrade_authenticated(
         &challenge.nonce,
         &key.0,
         addr.port(),
-        PROTO_SEALDESK,
+        PROTO_TAILDESK,
         &candidate.proof,
     )
 }
@@ -2395,12 +2395,12 @@ mod tests {
         assert!(discovered_peer(&reply, "8.8.8.8:1234".parse().unwrap(), "own", &challenge).is_none());
     }
     #[test]
-    fn sealdesk_discovery_preserves_identity_and_never_downgrades() {
+    fn taildesk_discovery_preserves_identity_and_never_downgrades() {
         let key = hex::encode([7u8; 32]);
         let (_public, secret) = node_keypair();
         let challenge = fresh_challenge();
         let request = (challenge.eph_public, challenge.nonce);
-        let hint = sealdesk_hint(&key, true, Some(&request), Some(&secret));
+        let hint = taildesk_hint(&key, true, Some(&request), Some(&secret));
         let mut reply = PeerDiscovery {
             cmd: "pong".into(),
             id: key.clone(),
@@ -2410,7 +2410,7 @@ mod tests {
         let source = "192.168.1.8:1234".parse().unwrap();
         let (_, peer) = discovered_peer(&reply, source, "own", &challenge).unwrap();
         assert_eq!(peer.address, format!("lan:192.168.1.8:{TCP_PORT}/{key}"));
-        assert_eq!(peer.protocol, "sealdesk");
+        assert_eq!(peer.protocol, "taildesk");
         assert!(discovered_peer(&reply, source, &key, &challenge).is_none());
         assert!(discovered_peer(&reply, source, "own", &fresh_challenge()).is_none());
         for misc in [
@@ -2446,7 +2446,7 @@ mod tests {
         let source = "192.168.1.8:1234".parse().unwrap();
         assert!(discovered_peer(&legacy_version_1_reply(&key), source, "own", &challenge).is_none());
         let request = (challenge.eph_public, challenge.nonce);
-        let mut hint = sealdesk_hint(&key, true, Some(&request), Some(&secret));
+        let mut hint = taildesk_hint(&key, true, Some(&request), Some(&secret));
         assert_eq!(hint.version, HINT_VERSION);
         assert_eq!(hint.node, hex::encode(public));
         let proved = PeerDiscovery {
@@ -2456,7 +2456,7 @@ mod tests {
             ..Default::default()
         };
         let (_, peer) = discovered_peer(&proved, source, "own", &challenge).unwrap();
-        assert_eq!(peer.protocol, PROTO_SEALDESK);
+        assert_eq!(peer.protocol, PROTO_TAILDESK);
         assert!(!peer.proof.is_empty());
         assert!(plan_lan_upgrade(
             tc_addr(),
@@ -2474,7 +2474,7 @@ mod tests {
             ..Default::default()
         };
         assert!(discovered_peer(&unproved, source, "own", &challenge).is_none());
-        hint.proof = proved_peer(&secret, &challenge, 7, "192.168.1.8", TCP_PORT, PROTO_SEALDESK).proof;
+        hint.proof = proved_peer(&secret, &challenge, 7, "192.168.1.8", TCP_PORT, PROTO_TAILDESK).proof;
         hint.node = hex::encode([9u8; 32]);
         let wrong_node = PeerDiscovery {
             cmd: "pong".into(),
@@ -2664,12 +2664,12 @@ mod tests {
     fn classify_first_frame_falls_back_only_for_non_json() {
         let hash = [0x4A, 0x02, 0x0A, 0x00];
         match classify_first_frame(&hash) {
-            Err(err @ LanHandshakeError::NotSealDeskHello(_)) => {
+            Err(err @ LanHandshakeError::NotTailDeskHello(_)) => {
                 let err = hbb_common::anyhow::Error::from(err);
-                assert!(is_not_sealdesk_hello(&err), "{err}");
+                assert!(is_not_taildesk_hello(&err), "{err}");
             }
             Err(err) => panic!("hash frame was not classified as legacy: {err}"),
-            Ok(_) => panic!("hash frame decoded as a SealDesk hello"),
+            Ok(_) => panic!("hash frame decoded as a TailDesk hello"),
         }
 
         let hello = Hello {
@@ -2695,11 +2695,11 @@ mod tests {
                 Err(err) => {
                     let err = hbb_common::anyhow::Error::from(err);
                     assert!(
-                        !is_not_sealdesk_hello(&err),
+                        !is_not_taildesk_hello(&err),
                         "frame {frame:?} was treated as a legacy peer: {err}"
                     );
                 }
-                Ok(_) => panic!("frame {frame:?} decoded as a SealDesk hello"),
+                Ok(_) => panic!("frame {frame:?} decoded as a TailDesk hello"),
             }
         }
     }
@@ -2710,9 +2710,9 @@ mod tests {
         // Message { hash } is field 9, wire type 2, so the payload starts at 0x4A.
         let payload = vec![0x4A, 0x02, 0x0A, 0x00];
         match classify_first_frame(&payload) {
-            Err(LanHandshakeError::NotSealDeskHello(_)) => {}
-            Err(err) => panic!("expected NotSealDeskHello, got {err}"),
-            Ok(_) => panic!("expected NotSealDeskHello, got a SealDesk hello"),
+            Err(LanHandshakeError::NotTailDeskHello(_)) => {}
+            Err(err) => panic!("expected NotTailDeskHello, got {err}"),
+            Ok(_) => panic!("expected NotTailDeskHello, got a TailDesk hello"),
         }
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let target = listener.local_addr().unwrap().to_string();
@@ -2751,7 +2751,7 @@ mod tests {
         let frame = serde_json::to_vec(&remote).unwrap();
         assert!(
             classify_first_frame(&frame).is_ok(),
-            "a signed hello shape must not be classified as NotSealDeskHello"
+            "a signed hello shape must not be classified as NotTailDeskHello"
         );
         let server = tokio::spawn(async move {
             let (socket, _) = listener.accept().await.unwrap();
@@ -2770,8 +2770,8 @@ mod tests {
             Ok(_) => panic!("invalid signature connected"),
         };
         assert!(
-            !is_not_sealdesk_hello(&err),
-            "signature failure was treated as a non-SealDesk peer: {err}"
+            !is_not_taildesk_hello(&err),
+            "signature failure was treated as a non-TailDesk peer: {err}"
         );
         assert!(
             err.to_string()
@@ -3089,7 +3089,7 @@ mod tests {
     #[test]
     fn rustdesk_pings_are_not_answered_when_compat_is_off() {
         let (_lock, _reset) = lan_test_env();
-        let sealdesk = PeerDiscovery {
+        let taildesk = PeerDiscovery {
             cmd: "ping".into(),
             id: hex::encode([9u8; 32]),
             misc: String::from_utf8_lossy(DOMAIN).into_owned(),
@@ -3100,17 +3100,17 @@ mod tests {
             id: "123456789".into(),
             ..Default::default()
         };
-        assert!(answer_discovery_ping(&sealdesk));
+        assert!(answer_discovery_ping(&taildesk));
         assert!(!answer_discovery_ping(&rustdesk));
         Config::set_option(OPTION_RUSTDESK_COMPAT.to_owned(), "Y".into());
-        assert!(answer_discovery_ping(&sealdesk));
+        assert!(answer_discovery_ping(&taildesk));
         assert!(answer_discovery_ping(&rustdesk));
         Config::set_option(OPTION_RUSTDESK_COMPAT.to_owned(), "N".into());
-        assert!(answer_discovery_ping(&sealdesk));
+        assert!(answer_discovery_ping(&taildesk));
         assert!(!answer_discovery_ping(&rustdesk));
         assert!(!answer_discovery_ping(&PeerDiscovery {
             cmd: "pong".into(),
-            ..sealdesk
+            ..taildesk
         }));
     }
 
@@ -3169,7 +3169,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn delayed_sealdesk_preface_handshakes_and_timeout_follows_the_switch() {
+    async fn delayed_taildesk_preface_handshakes_and_timeout_follows_the_switch() {
         let (_lock, _reset) = lan_test_env();
         set_preface_wait_for_test(Some(Duration::from_millis(80)));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -3474,7 +3474,7 @@ mod tests {
         let tc = tc_addr();
         let (public, secret) = node_keypair();
         let challenge = fresh_challenge();
-        let peer = proved_peer(&secret, &challenge, 9, "192.168.1.9", TCP_PORT, PROTO_SEALDESK);
+        let peer = proved_peer(&secret, &challenge, 9, "192.168.1.9", TCP_PORT, PROTO_TAILDESK);
         let address = peer.address.clone();
         let peers = vec![peer];
         let upgrade =
@@ -3505,7 +3505,7 @@ mod tests {
         assert!(!is_encrypted_lan_channel("tcp:192.168.1.9:21118"));
         let peers = vec![
             sample_peer("rustdesk", plain, "192.168.1.9", tc),
-            sample_peer("sealdesk", plain, "192.168.1.9", tc),
+            sample_peer("taildesk", plain, "192.168.1.9", tc),
         ];
         assert!(plan_lan_upgrade(tc, &public, &peers, &lan_locals(), "00", &challenge).is_none());
         assert!(plan_lan_upgrade(plain, &public, &peers, &lan_locals(), "00", &challenge).is_none());
@@ -3523,10 +3523,10 @@ mod tests {
             3,
             "192.168.1.9",
             TCP_PORT,
-            PROTO_SEALDESK,
+            PROTO_TAILDESK,
         );
         assert!(plan_lan_upgrade(tc, &public, &[forged], &lan_locals(), "00", &challenge).is_none());
-        let real = proved_peer(&secret, &challenge, 9, "192.168.1.8", TCP_PORT, PROTO_SEALDESK);
+        let real = proved_peer(&secret, &challenge, 9, "192.168.1.8", TCP_PORT, PROTO_TAILDESK);
         assert!(
             plan_lan_upgrade(tc, &public, std::slice::from_ref(&real), &lan_locals(), "00", &challenge)
                 .is_some()
@@ -3558,7 +3558,7 @@ mod tests {
         let (public, secret) = node_keypair();
         let first = fresh_challenge();
         let second = fresh_challenge();
-        let peer = proved_peer(&secret, &first, 9, "192.168.1.9", TCP_PORT, PROTO_SEALDESK);
+        let peer = proved_peer(&secret, &first, 9, "192.168.1.9", TCP_PORT, PROTO_TAILDESK);
         assert!(plan_lan_upgrade(tc, &public, std::slice::from_ref(&peer), &lan_locals(), "00", &second).is_none());
         let mut rewritten = peer.clone();
         rewritten.nonce = hex::encode(second.nonce);
@@ -3581,7 +3581,7 @@ mod tests {
         let tc = tc_addr();
         let (public, secret) = node_keypair();
         let challenge = fresh_challenge();
-        let peer = proved_peer(&secret, &challenge, 9, "192.168.1.9", TCP_PORT, PROTO_SEALDESK);
+        let peer = proved_peer(&secret, &challenge, 9, "192.168.1.9", TCP_PORT, PROTO_TAILDESK);
         let mut tampered = peer.clone();
         tampered.address = format!("lan:192.168.1.9:21117/{}", hex::encode([9u8; 32]));
         assert!(
@@ -3603,7 +3603,7 @@ mod tests {
             &challenge.nonce,
             &lan,
             21117,
-            PROTO_SEALDESK,
+            PROTO_TAILDESK,
             &peer.proof,
         ));
         assert!(open_possession(
@@ -3613,7 +3613,7 @@ mod tests {
             &challenge.nonce,
             &lan,
             TCP_PORT,
-            PROTO_SEALDESK,
+            PROTO_TAILDESK,
             &peer.proof,
         ));
     }
@@ -3630,7 +3630,7 @@ mod tests {
             &challenge.nonce,
             &lan,
             TCP_PORT,
-            PROTO_SEALDESK,
+            PROTO_TAILDESK,
         )
         .expect("seal");
         assert!(open_possession(
@@ -3640,7 +3640,7 @@ mod tests {
             &challenge.nonce,
             &lan,
             TCP_PORT,
-            PROTO_SEALDESK,
+            PROTO_TAILDESK,
             &proof,
         ));
         assert!(!open_possession(
@@ -3669,10 +3669,10 @@ mod tests {
             &challenge.nonce,
             &lan,
             TCP_PORT,
-            PROTO_SEALDESK,
+            PROTO_TAILDESK,
             &compat,
         ));
-        let mut peer = proved_peer(&secret, &challenge, 6, "192.168.1.9", TCP_PORT, PROTO_SEALDESK);
+        let mut peer = proved_peer(&secret, &challenge, 6, "192.168.1.9", TCP_PORT, PROTO_TAILDESK);
         peer.protocol = PROTO_COMPAT.into();
         assert!(plan_lan_upgrade(tc, &public, &[peer], &lan_locals(), "00", &challenge).is_none());
     }
@@ -3695,7 +3695,7 @@ mod tests {
         let challenge = fresh_challenge();
         let key = hex::encode([7u8; 32]);
         let request = (challenge.eph_public, challenge.nonce);
-        let hint = sealdesk_hint(&key, true, Some(&request), Some(&secret));
+        let hint = taildesk_hint(&key, true, Some(&request), Some(&secret));
         let misc = serde_json::to_string(&hint).unwrap();
         assert!(!misc.contains(tc));
         assert!(!misc.contains("tailcat"));
@@ -3742,7 +3742,7 @@ mod tests {
         let challenge = fresh_challenge();
         let key = hex::encode([8u8; 32]);
         let request = (challenge.eph_public, challenge.nonce);
-        let hint = sealdesk_hint(&key, false, Some(&request), Some(&secret));
+        let hint = taildesk_hint(&key, false, Some(&request), Some(&secret));
         assert_eq!(hint.port, advertised_tcp_port(false));
         assert!(hint.proof.is_empty());
         let misc = serde_json::to_string(&hint).unwrap();
@@ -4565,7 +4565,7 @@ mod tests {
             .map(|elapsed| elapsed.as_nanos())
             .unwrap_or(0);
         let dir = std::env::temp_dir().join(format!(
-            "sealdesk-lan-key-{}-{}",
+            "taildesk-lan-key-{}-{}",
             std::process::id(),
             nanos
         ));
@@ -4596,7 +4596,7 @@ mod tests {
         let key = hex::encode([7u8; 32]);
         let challenge = fresh_challenge();
         let request = (challenge.eph_public, challenge.nonce);
-        let hint = sealdesk_hint(&key, true, Some(&request), Some(&*loaded));
+        let hint = taildesk_hint(&key, true, Some(&request), Some(&*loaded));
         assert!(!hint.proof.is_empty());
         assert_eq!(hint.node, hex::encode(x25519_public(&*loaded).unwrap()));
         let reply = PeerDiscovery {
@@ -4613,14 +4613,14 @@ mod tests {
             &challenge,
         )
         .expect("controller accepts the proof");
-        assert_eq!(peer.protocol, PROTO_SEALDESK);
+        assert_eq!(peer.protocol, PROTO_TAILDESK);
         assert!(!peer.proof.is_empty());
 
         std::fs::write(&path, b"{}").unwrap();
         cache.seen = false;
         cache.refresh_if_changed();
         assert!(cache.key.is_none());
-        let empty = sealdesk_hint(&key, true, Some(&request), None);
+        let empty = taildesk_hint(&key, true, Some(&request), None);
         assert!(empty.proof.is_empty());
         let skipped = PeerDiscovery {
             cmd: "pong".into(),

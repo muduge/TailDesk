@@ -10,21 +10,21 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:sealdesk/common/widgets/peers_view.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/models/chat_model.dart';
-import 'package:sealdesk/models/cm_file_model.dart';
-import 'package:sealdesk/models/file_model.dart';
-import 'package:sealdesk/models/peer_model.dart';
-import 'package:sealdesk/models/peer_tab_model.dart';
-import 'package:sealdesk/models/printer_model.dart';
-import 'package:sealdesk/models/server_model.dart';
-import 'package:sealdesk/models/shortcut_model.dart';
-import 'package:sealdesk/models/state_model.dart';
-import 'package:sealdesk/models/desktop_render_texture.dart';
-import 'package:sealdesk/models/terminal_model.dart';
-import 'package:sealdesk/common/shared_state.dart';
-import 'package:sealdesk/utils/multi_window_manager.dart';
+import 'package:taildesk/common/widgets/peers_view.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/models/chat_model.dart';
+import 'package:taildesk/models/cm_file_model.dart';
+import 'package:taildesk/models/file_model.dart';
+import 'package:taildesk/models/peer_model.dart';
+import 'package:taildesk/models/peer_tab_model.dart';
+import 'package:taildesk/models/printer_model.dart';
+import 'package:taildesk/models/server_model.dart';
+import 'package:taildesk/models/shortcut_model.dart';
+import 'package:taildesk/models/state_model.dart';
+import 'package:taildesk/models/desktop_render_texture.dart';
+import 'package:taildesk/models/terminal_model.dart';
+import 'package:taildesk/common/shared_state.dart';
+import 'package:taildesk/utils/multi_window_manager.dart';
 import 'package:tuple/tuple.dart';
 import 'package:image/image.dart' as img2;
 import 'package:flutter_svg/flutter_svg.dart';
@@ -39,12 +39,12 @@ import '../utils/image.dart' as img;
 import '../common/widgets/dialog.dart';
 import 'input_model.dart';
 import 'platform_model.dart';
-import 'package:sealdesk/utils/scale.dart';
+import 'package:taildesk/utils/scale.dart';
 
-import 'package:sealdesk/generated_bridge.dart'
-    if (dart.library.html) 'package:sealdesk/web/bridge.dart';
-import 'package:sealdesk/native/custom_cursor.dart'
-    if (dart.library.html) 'package:sealdesk/web/custom_cursor.dart';
+import 'package:taildesk/generated_bridge.dart'
+    if (dart.library.html) 'package:taildesk/web/bridge.dart';
+import 'package:taildesk/native/custom_cursor.dart'
+    if (dart.library.html) 'package:taildesk/web/custom_cursor.dart';
 
 typedef HandleMsgBox = Function(Map<String, dynamic> evt, String id);
 typedef ReconnectHandle = Function(OverlayDialogManager, SessionID, bool);
@@ -283,7 +283,7 @@ class FfiModel with ChangeNotifier {
       return null;
     }
     final streamType = cachedPeerData.streamType;
-    if (direct == null && sealDeskConnectionLabel(streamType) == null) {
+    if (direct == null && tailDeskConnectionLabel(streamType) == null) {
       return null;
     } else {
       final secureToken = secure == true ? 'secure' : 'insecure';
@@ -292,13 +292,13 @@ class FfiModel with ChangeNotifier {
           : (direct == true
               ? ConnectionType.strDirect
               : ConnectionType.strIndirect);
-      final showGlyph = sealDeskConnectionShowsSecureGlyph(streamType);
+      final showGlyph = tailDeskConnectionShowsSecureGlyph(streamType);
       final iconWidget = SvgPicture.asset(
-        sealDeskConnectionAsset(secureToken, streamType, directToken),
+        tailDeskConnectionAsset(secureToken, streamType, directToken),
         width: 48,
         height: 48,
       );
-      final sealLabel = sealDeskConnectionLabel(streamType);
+      final sealLabel = tailDeskConnectionLabel(streamType);
       String connectionText = sealLabel != null
           ? translate(sealLabel)
           : getConnectionText(secure!, direct == true, streamType);
@@ -1607,7 +1607,7 @@ class FfiModel with ChangeNotifier {
     }
 
     if (updateData.isEmpty) {
-      _pi.platformAdditions.remove(kPlatformAdditionsSealDeskVirtualDisplays);
+      _pi.platformAdditions.remove(kPlatformAdditionsTailDeskVirtualDisplays);
       _pi.platformAdditions.remove(kPlatformAdditionsAmyuniVirtualDisplays);
     } else {
       try {
@@ -1616,9 +1616,9 @@ class FfiModel with ChangeNotifier {
           _pi.platformAdditions[key] = updateJson[key];
         }
         if (!updateJson
-            .containsKey(kPlatformAdditionsSealDeskVirtualDisplays)) {
+            .containsKey(kPlatformAdditionsTailDeskVirtualDisplays)) {
           _pi.platformAdditions
-              .remove(kPlatformAdditionsSealDeskVirtualDisplays);
+              .remove(kPlatformAdditionsTailDeskVirtualDisplays);
         }
         if (!updateJson.containsKey(kPlatformAdditionsAmyuniVirtualDisplays)) {
           _pi.platformAdditions.remove(kPlatformAdditionsAmyuniVirtualDisplays);
@@ -4398,8 +4398,8 @@ class PeerInfo with ChangeNotifier {
   bool get isInstalled =>
       platform != kPeerPlatformWindows ||
       platformAdditions[kPlatformAdditionsIsInstalled] == true;
-  List<int> get SealDeskVirtualDisplays => List<int>.from(
-      platformAdditions[kPlatformAdditionsSealDeskVirtualDisplays] ?? []);
+  List<int> get TailDeskVirtualDisplays => List<int>.from(
+      platformAdditions[kPlatformAdditionsTailDeskVirtualDisplays] ?? []);
   int get amyuniVirtualDisplayCount =>
       platformAdditions[kPlatformAdditionsAmyuniVirtualDisplays] ?? 0;
 
@@ -4409,7 +4409,7 @@ class PeerInfo with ChangeNotifier {
 
   bool get cursorEmbedded => tryGetDisplay()?.cursorEmbedded ?? false;
 
-  bool get isSealDeskIdd =>
+  bool get isTailDeskIdd =>
       platformAdditions[kPlatformAdditionsIddImpl] == 'rustdesk_idd';
   bool get isAmyuniIdd =>
       platformAdditions[kPlatformAdditionsIddImpl] == 'amyuni_idd';

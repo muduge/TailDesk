@@ -262,9 +262,9 @@ mod tests {
     #[test]
     fn install_values_enforce_command_safety() {
         assert!(validate_install_value(r"C:\safe ! path").is_ok());
-        assert!(validate_install_value(r"C:\Program Files (x86)\SealDesk").is_ok());
-        assert!(validate_install_value(r"C:\Users\R&D\SealDesk.exe").is_ok());
-        assert!(validate_install_value(r"C:\A&^ B\SealDesk.exe").is_ok());
+        assert!(validate_install_value(r"C:\Program Files (x86)\TailDesk").is_ok());
+        assert!(validate_install_value(r"C:\Users\R&D\TailDesk.exe").is_ok());
+        assert!(validate_install_value(r"C:\A&^ B\TailDesk.exe").is_ok());
         for character in ['\0', '"', '%', '\r', '\n', '|', '<', '>'] {
             let value = format!(r"C:\unsafe{character}path");
             assert!(
@@ -277,8 +277,8 @@ mod tests {
     #[test]
     fn nested_commands_escape_while_protected_environment_preserves_carets() {
         assert_eq!(
-            escape_nested_cmd_ampersands(r"C:\A&^ B\SealDesk.exe"),
-            r"C:\A^&^^ B\SealDesk.exe"
+            escape_nested_cmd_ampersands(r"C:\A&^ B\TailDesk.exe"),
+            r"C:\A^&^^ B\TailDesk.exe"
         );
         let path = Path::new(r"C:\Win^Root\System32");
         let environment = trusted_install_environment_from_paths(path, path, path).unwrap();

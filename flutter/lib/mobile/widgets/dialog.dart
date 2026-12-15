@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:sealdesk/common/widgets/toolbar.dart';
+import 'package:taildesk/common/widgets/toolbar.dart';
 import 'package:get/get.dart';
 
 import '../../common.dart';

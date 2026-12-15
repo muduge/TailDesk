@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import zipfile
 
-from check_sealdesk_android_package import ANDROID_ABIS, validate_package
+from check_taildesk_android_package import ANDROID_ABIS, validate_package
 
 
 class AndroidPackageTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class AndroidPackageTests(unittest.TestCase):
 
     def write_package(self, rust_library, go_library):
         with zipfile.ZipFile(self.package, "w") as archive:
-            archive.writestr(f"lib/{arguments.abi}/libsealdesk.so", rust_library)
+            archive.writestr(f"lib/{arguments.abi}/libtaildesk.so", rust_library)
             if go_library is not None:
                 archive.writestr(f"lib/{arguments.abi}/libtailcat.so", go_library)
 

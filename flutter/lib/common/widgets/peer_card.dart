@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:sealdesk/common/widgets/dialog.dart';
-import 'package:sealdesk/consts.dart';
-import 'package:sealdesk/models/peer_tab_model.dart';
-import 'package:sealdesk/models/state_model.dart';
+import 'package:taildesk/common/widgets/dialog.dart';
+import 'package:taildesk/consts.dart';
+import 'package:taildesk/models/peer_tab_model.dart';
+import 'package:taildesk/models/state_model.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
 
 import '../../common.dart';
 import '../../common/formatter/id_formatter.dart';
 import 'id_text.dart';
-import '../sealdesk_connect.dart';
-import '../sealdesk_connect_target.dart';
-import '../sealdesk_connection_record.dart';
-import 'sealdesk_connect_field.dart';
+import '../taildesk_connect.dart';
+import '../taildesk_connect_target.dart';
+import '../taildesk_connection_record.dart';
+import 'taildesk_connect_field.dart';
 import '../../models/peer_model.dart';
 import '../../models/platform_model.dart';
 import '../../desktop/widgets/material_mod_popup_menu.dart' as mod_menu;
@@ -29,7 +29,7 @@ final peerCardUiType = PeerUiType.grid.obs;
 bool? hideUsernameOnCard;
 
 String peerShownId(Peer peer) {
-  if (isSealDeskApp()) return sealDeskPeerLine(peer);
+  if (isTailDeskApp()) return tailDeskPeerLine(peer);
   if (peer.alias.isNotEmpty) return peer.alias;
   if (isAndroid && isLegacyNumericId(peer.id)) {
     if (peer.hostname.isNotEmpty) return peer.hostname;
@@ -38,23 +38,23 @@ String peerShownId(Peer peer) {
   return formatID(peer.id);
 }
 
-String sealDeskPeerLine(Peer peer) {
-  final shown = sealDeskDisplayAddress(peer.id);
+String tailDeskPeerLine(Peer peer) {
+  final shown = tailDeskDisplayAddress(peer.id);
   final name = peer.alias.isNotEmpty ? peer.alias : peer.hostname;
   if (name.isEmpty || name == shown) return shown;
   return '$name  $shown';
 }
 
-Widget sealDeskPeerTitle(Peer peer, TextStyle? style) {
+Widget tailDeskPeerTitle(Peer peer, TextStyle? style) {
   return Row(
     children: [
       Flexible(
         child: IdText(
-          sealDeskPeerLine(peer),
+          tailDeskPeerLine(peer),
           style: style,
         ),
       ),
-      if (sealDeskRecordBadge(peer.id) != null) const SealDeskLanMark(),
+      if (tailDeskRecordBadge(peer.id) != null) const TailDeskLanMark(),
     ],
   );
 }
@@ -208,8 +208,8 @@ class _PeerCardState extends State<_PeerCard>
                         getOnline(isPortrait ? 4 : 8, peer.online,
                             peerId: peer.id),
                         Expanded(
-                            child: isSealDeskApp()
-                                ? sealDeskPeerTitle(peer,
+                            child: isTailDeskApp()
+                                ? tailDeskPeerTitle(peer,
                                     Theme.of(context).textTheme.titleSmall)
                                 : IdText(
                                     peerShownId(peer),
@@ -335,8 +335,8 @@ class _PeerCardState extends State<_PeerCard>
                           child: Row(children: [
                         getOnline(8, peer.online, peerId: peer.id),
                         Expanded(
-                            child: isSealDeskApp()
-                                ? sealDeskPeerTitle(peer,
+                            child: isTailDeskApp()
+                                ? tailDeskPeerTitle(peer,
                                     Theme.of(context).textTheme.titleSmall)
                                 : IdText(
                                     peerShownId(peer),
@@ -981,8 +981,8 @@ void _rdpDialog(String id) async {
 }
 
 Widget getOnline(double rightPadding, bool online, {String? peerId}) {
-  if (isSealDeskApp()) {
-    return _SealDeskPresenceDot(
+  if (isTailDeskApp()) {
+    return _TailDeskPresenceDot(
         peerId: peerId ?? '', rightPadding: rightPadding);
   }
   return Tooltip(
@@ -995,30 +995,30 @@ Widget getOnline(double rightPadding, bool online, {String? peerId}) {
               backgroundColor: online ? Colors.green : kColorWarn)));
 }
 
-class _SealDeskPresenceDot extends StatelessWidget {
+class _TailDeskPresenceDot extends StatelessWidget {
   final String peerId;
   final double rightPadding;
-  const _SealDeskPresenceDot(
+  const _TailDeskPresenceDot(
       {required this.peerId, required this.rightPadding});
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: SealDeskLanDirectory.instance,
+      animation: TailDeskLanDirectory.instance,
       builder: (context, _) {
-        final device = SealDeskLanDirectory.instance.match(peerId);
+        final device = TailDeskLanDirectory.instance.match(peerId);
         if (device == null) return const SizedBox.shrink();
         final color = device.encrypted
             ? const Color(0xFF1B8A3A)
             : const Color(0xFF6B7280);
         return Tooltip(
           message: translate(device.encrypted
-              ? kSealDeskEncryptedChip
-              : kSealDeskCompatChip),
+              ? kTailDeskEncryptedChip
+              : kTailDeskCompatChip),
           child: Padding(
             padding: EdgeInsets.fromLTRB(0, 4, rightPadding, 4),
             child: CircleAvatar(
-              key: const ValueKey('sealdesk-presence'),
+              key: const ValueKey('taildesk-presence'),
               radius: 3,
               backgroundColor: color,
             ),

@@ -6,8 +6,8 @@ use std::{io::Read, path::Path};
 
 #[cfg(target_os = "macos")]
 const UPDATE_SIDECAR_MAX_BYTES: u64 = 1024 * 1024;
-const PUBLIC_MACOS_BUNDLE_ID: &str = "com.runseal.sealdesk";
-const MACOS_UPDATE_USAGE: &str = "Usage: --update OR --update <file.dmg> --metadata <sealdesk-update.json> --signature <sealdesk-update.json.sig>";
+const PUBLIC_MACOS_BUNDLE_ID: &str = "com.runseal.taildesk";
+const MACOS_UPDATE_USAGE: &str = "Usage: --update OR --update <file.dmg> --metadata <taildesk-update.json> --signature <taildesk-update.json.sig>";
 const DMG_REQUIRES_SIGNATURE: &str = "macOS DMG updates require --metadata and --signature; refusing to install without signed metadata";
 
 #[derive(Debug, Eq, PartialEq)]
@@ -164,16 +164,16 @@ mod tests {
         assert_eq!(
             MacosUpdateArguments::VerifiedDmg {
                 dmg_path: "update.dmg",
-                metadata_path: "sealdesk-update.json",
-                signature_path: "sealdesk-update.json.sig",
+                metadata_path: "taildesk-update.json",
+                signature_path: "taildesk-update.json.sig",
             },
             parse_macos_update_args(&args(&[
                 "--update",
                 "update.dmg",
                 "--metadata",
-                "sealdesk-update.json",
+                "taildesk-update.json",
                 "--signature",
-                "sealdesk-update.json.sig",
+                "taildesk-update.json.sig",
             ]))
             .unwrap()
         );
@@ -182,8 +182,8 @@ mod tests {
     #[test]
     fn resolves_public_and_custom_update_package_identity() {
         assert_eq!(
-            "sealdesk",
-            expected_update_package_id(false, Some("com.runseal.sealdesk".to_owned())).unwrap()
+            "taildesk",
+            expected_update_package_id(false, Some("com.runseal.taildesk".to_owned())).unwrap()
         );
         assert_eq!(
             "com.example.rustdesk-custom",
@@ -196,8 +196,8 @@ mod tests {
                 .unwrap()
         );
         assert_eq!(
-            "com.runseal.sealdesk",
-            expected_update_package_id(true, Some("com.runseal.sealdesk".to_owned())).unwrap()
+            "com.runseal.taildesk",
+            expected_update_package_id(true, Some("com.runseal.taildesk".to_owned())).unwrap()
         );
         assert!(expected_update_package_id(false, None).is_err());
         assert!(expected_update_package_id(true, None).is_err());

@@ -25,7 +25,7 @@ toolchain="${ndk_directory}/toolchains/llvm/prebuilt/${host_tag}"
 source_directory="${repository}/target/${rust_target}/release"
 jni_directory="${repository}/flutter/android/app/src/main/jniLibs/${abi}"
 
-for library in libsealdesk.so libtailcat.so; do
+for library in libtaildesk.so libtailcat.so; do
   if [[ ! -f "${source_directory}/${library}" ]]; then
     echo "ERROR: missing native library ${source_directory}/${library}" >&2
     exit 1
@@ -40,10 +40,10 @@ fi
 
 mkdir -p "${jni_directory}"
 rm -f "${jni_directory}/librustdesk.so"
-cp "${source_directory}/libsealdesk.so" "${jni_directory}/libsealdesk.so"
+cp "${source_directory}/libtaildesk.so" "${jni_directory}/libtaildesk.so"
 cp "${source_directory}/libtailcat.so" "${jni_directory}/libtailcat.so"
 cp "${libcxx}" "${jni_directory}/libc++_shared.so"
 
-"${toolchain}/bin/llvm-strip" "${jni_directory}/libsealdesk.so" "${jni_directory}/libtailcat.so"
+"${toolchain}/bin/llvm-strip" "${jni_directory}/libtaildesk.so" "${jni_directory}/libtailcat.so"
 
 printf 'Prepared Android JNI libraries for %s in %s\n' "${abi}" "${jni_directory}"

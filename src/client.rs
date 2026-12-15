@@ -207,7 +207,7 @@ impl Client {
             bail!("Incoming only mode");
         }
         if crate::lan::is_pinned_or_typed(peer) {
-            // A typed address tries the SealDesk preface first. Only a first
+            // A typed address tries the TailDesk preface first. Only a first
             // frame that is not JSON falls back to legacy TCP (`"TCP"`, no host
             // key), which is what v0.5.2 returned. A pinned dial that fails does
             // not fall through.
@@ -3304,7 +3304,7 @@ pub async fn confirm_insecure_connection(
         interface.msgbox(prompt.msg_type, prompt.title, &prompt.text, "");
     } else {
         // No host key: v0.5.2's unencrypted direct-IP dialog, including the
-        // legacy TCP fallback. A SealDesk typed dial still has a key and uses
+        // legacy TCP fallback. A TailDesk typed dial still has a key and uses
         // the prompt above.
         interface.msgbox(
             "insecure-connection-nocancel-hasclose",

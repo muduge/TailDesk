@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:sealdesk/common.dart';
+import 'package:taildesk/common.dart';
 
 double _contrast(Color foreground, Color background) {
   final lighter = foreground.computeLuminance();

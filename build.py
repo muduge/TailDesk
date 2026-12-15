@@ -23,7 +23,7 @@ REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
 windows = platform.platform().startswith('Windows')
 osx = platform.platform().startswith(
     'Darwin') or platform.platform().startswith("macOS")
-hbb_name = 'sealdesk' + ('.exe' if windows else '')
+hbb_name = 'taildesk' + ('.exe' if windows else '')
 exe_path = 'target/release/' + hbb_name
 if windows:
     win_arch = 'arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'x64'
@@ -211,7 +211,7 @@ def generate_build_script_for_docker():
             vcpkg/bootstrap-vcpkg.sh
             popd
             $VCPKG_ROOT/vcpkg install --x-install-root="$VCPKG_ROOT/installed"
-            # build sealdesk
+            # build taildesk
             ./build.py --flutter --hwcodec
         ''')
     system2("chmod +x /tmp/build.sh")
@@ -337,7 +337,7 @@ def get_features(args):
         # And only on the deb branch. The other three Linux paths (pacman/yum/zypper) package
         # straight from `target/release` without bundling libdrmtap, without the rename, without
         # Conflicts/Provides and without assert_staged_binary_is_drm() -- so they would emit a
-        # package NAMED `sealdesk` carrying the consent-bypass backend and the root-side uinput
+        # package NAMED `taildesk` carrying the consent-bypass backend and the root-side uinput
         # injection. The separate package name is the informed consent this feature rests on, so
         # refuse rather than ship a stock-named build of it.
         branch = linux_packaging_branch()
@@ -367,7 +367,7 @@ def generate_control_file(version):
     # pre-release separator in control metadata.
     deb_version = version.replace('-', '~', 1)
 
-    content = """Package: sealdesk
+    content = """Package: taildesk
 Section: net
 Priority: optional
 Version: %s
@@ -391,9 +391,9 @@ def ffi_bindgen_function_refactor():
 
 
 # libdrmtap is fetched at build time from the rustdesk-org fork at a pinned
-# commit — the same way sealdesk sources its other native build deps (vcpkg,
+# commit — the same way taildesk sources its other native build deps (vcpkg,
 # flutter_rust_bridge, ...), rather than carrying a git submodule. It is the ONLY
-# pin for the drm backend: sealdesk dlopens this .so at runtime and does not depend on
+# pin for the drm backend: taildesk dlopens this .so at runtime and does not depend on
 # the libdrmtap-sys crate (whose build.rs would statically link the C tree, a helper and
 # libdrm/seccomp/cap). DRMTAP_REPO, DRMTAP_SHA and DRMTAP_PREBUILT_DIR override it for local testing
 # or another fork, and each requires DRMTAP_ALLOW_UNPINNED=1 alongside it (see below).
@@ -539,20 +539,20 @@ def build_libdrmtap_so():
     # the build rather than shipping it, so this is a developer-build correctness fix and not a
     # security one -- but it turns a confusing failure into no failure at all.
     if not os.path.exists(os.path.join(build_dir, 'build.ninja')):
-        # -Dhelper=disabled: sealdesk never uses the privileged helper. The capture context is
+        # -Dhelper=disabled: taildesk never uses the privileged helper. The capture context is
         # opened only in the root service (every drmtap_open lives in src/ipc/drm.rs), which
         # already has CAP_SYS_ADMIN, and the unprivileged side opens a render node instead. Without
         # this the library still carries the fallback: a fork/exec that walks six hardcoded paths,
         # two of them under /usr/local, and execs the first that passes access(X_OK) with no check
         # of its owner or mode -- inside the ROOT process. The option compiles that path out
-        # entirely. Requested by the maintainer on sealdesk#16242.
+        # entirely. Requested by the maintainer on taildesk#16242.
         system2(f'meson setup "{build_dir}" "{src}" --buildtype=release -Dhelper=disabled')
     else:
         system2(f'meson configure "{build_dir}" -Dhelper=disabled')
     # Build only the shared library, not the bundled helper binary or the static archive. Since
     # libdrmtap 0.4.11 the project is `both_libraries` (a version-scripted .so + a static .a), so the
     # bare `drmtap` target is ambiguous ("drmtap:shared_library" vs "drmtap:static_library"); ask for
-    # the shared one explicitly (sealdesk dlopens the .so and never needs the archive).
+    # the shared one explicitly (taildesk dlopens the .so and never needs the archive).
     system2(f'meson compile -C "{build_dir}" drmtap:shared_library')
     sos = glob.glob(os.path.join(build_dir, 'libdrmtap.so.0.*'))
     # keep the real object (libdrmtap.so.0.4.x), not the .so/.so.0 symlinks or meson's .p dir, and
@@ -579,7 +579,7 @@ def _assert_so_has_no_helper(so_path):
     if found:
         raise Exception(
             f'{so_path} still carries the privileged-helper fallback ({", ".join(found)}). '
-            f'It must be built with -Dhelper=disabled: sealdesk captures as root and never uses '
+            f'It must be built with -Dhelper=disabled: taildesk captures as root and never uses '
             f'the helper, so this is a fork/exec path in the privileged process that nothing '
             f'reaches. Delete third_party/libdrmtap/build-pkg and rebuild.')
 
@@ -614,7 +614,7 @@ def _assert_so_has_egl(so_path):
             'libgles2-mesa-dev; Arch: mesa libglvnd).')
 
 
-DRM_PACKAGE_NAME = 'sealdesk-unattended-wayland'
+DRM_PACKAGE_NAME = 'taildesk-unattended-wayland'
 
 
 def assert_so_satisfies_the_runtime_abi_gate(so_path):
@@ -668,23 +668,23 @@ def assert_so_satisfies_the_runtime_abi_gate(so_path):
 
 def stage_libdrmtap_into_deb(so_path):
     # Put the built libdrmtap object plus its soname symlink into the staged deb. Only the soname
-    # symlink is needed: libdrmtap is resolved by ABSOLUTE path (/usr/lib/sealdesk/libdrmtap.so.0) at
-    # the in-process dlopen site (drmtap_dl.rs), so the deb does NOT drop /usr/lib/sealdesk into the
+    # symlink is needed: libdrmtap is resolved by ABSOLUTE path (/usr/lib/taildesk/libdrmtap.so.0) at
+    # the in-process dlopen site (drmtap_dl.rs), so the deb does NOT drop /usr/lib/taildesk into the
     # system-wide /etc/ld.so.conf.d search path, which would let this private library shadow a system
     # library for every binary on the host (Debian Policy 10.2 forbids that). No ld.so.conf.d drop-in
     # and no ldconfig trigger are shipped, so the stock postinst is used unchanged.
     assert_so_satisfies_the_runtime_abi_gate(so_path)
     so_basename = os.path.basename(so_path)
-    system2('mkdir -p tmpdeb/usr/lib/sealdesk')
+    system2('mkdir -p tmpdeb/usr/lib/taildesk')
     # Quoted: so_path comes from the repo root or from DRMTAP_PREBUILT_DIR, either of which can
     # contain a space, and an unquoted interpolation would split the argument and fail obscurely.
-    system2(f'cp "{so_path}" tmpdeb/usr/lib/sealdesk/')
-    system2(f'ln -sf "{so_basename}" tmpdeb/usr/lib/sealdesk/libdrmtap.so.0')
+    system2(f'cp "{so_path}" tmpdeb/usr/lib/taildesk/')
+    system2(f'ln -sf "{so_basename}" tmpdeb/usr/lib/taildesk/libdrmtap.so.0')
 
 
 def _max_glibc_minor(path):
     # Read from .dynstr rather than via objdump so packaging needs no binutils; chunked because
-    # libsealdesk.so is ~45 MB.
+    # libtaildesk.so is ~45 MB.
     best = 0
     with open(path, 'rb') as f:
         tail = b''
@@ -700,9 +700,9 @@ def _max_glibc_minor(path):
 def measured_glibc_floor():
     # libdrmtap is built on a newer base than the rest of the deb, so the floor is whichever staged
     # object is higher -- and it moves whenever either base does.
-    paths = [p for p in glob.glob('tmpdeb/usr/lib/sealdesk/libdrmtap.so.0.*')
-             + glob.glob('tmpdeb/usr/share/sealdesk/lib/libsealdesk.so')
-             + glob.glob('tmpdeb/usr/share/sealdesk/sealdesk')
+    paths = [p for p in glob.glob('tmpdeb/usr/lib/taildesk/libdrmtap.so.0.*')
+             + glob.glob('tmpdeb/usr/share/taildesk/lib/libtaildesk.so')
+             + glob.glob('tmpdeb/usr/share/taildesk/taildesk')
              if os.path.isfile(p) and not os.path.islink(p)]
     minor = max((_max_glibc_minor(p) for p in paths), default=0)
     if not minor:
@@ -726,9 +726,9 @@ def retarget_control_to_drm_variant():
         lines = f.readlines()
     out = []
     for line in lines:
-        if line.startswith('Package: sealdesk'):
+        if line.startswith('Package: taildesk'):
             out.append(f'Package: {DRM_PACKAGE_NAME}\n')
-            out.append('Conflicts: sealdesk\nReplaces: sealdesk\nProvides: sealdesk\n')
+            out.append('Conflicts: taildesk\nReplaces: taildesk\nProvides: taildesk\n')
         elif line.startswith('Depends:'):
             # 2.4.101 is where drmModeGetFB2 landed; below it libdrmtap loads and can never capture.
             out.append(line.rstrip('\n') + ', libdrm2 (>= 2.4.101), libegl1, libgles2, '
@@ -736,7 +736,7 @@ def retarget_control_to_drm_variant():
         else:
             out.append(line)
     body = ''.join(out)
-    # Fail loudly rather than silently shipping a package that says `sealdesk`: a stock control file
+    # Fail loudly rather than silently shipping a package that says `taildesk`: a stock control file
     # that stopped matching either anchor would otherwise produce a variant deb wearing the stock name.
     if f'Package: {DRM_PACKAGE_NAME}\n' not in body or 'libegl1' not in body:
         raise Exception(f'could not retarget {path} to the drm variant; upstream control layout changed')
@@ -751,27 +751,27 @@ def build_flutter_deb(version, features):
     os.chdir('flutter')
     system2('flutter build linux --release')
     system2('mkdir -p tmpdeb/usr/bin/')
-    system2('mkdir -p tmpdeb/usr/share/sealdesk')
-    system2('mkdir -p tmpdeb/usr/share/sealdesk/files/')
-    system2('mkdir -p tmpdeb/usr/share/doc/sealdesk')
-    system2('cp assets/LEGAL_NOTICES.txt tmpdeb/usr/share/doc/sealdesk/copyright')
+    system2('mkdir -p tmpdeb/usr/share/taildesk')
+    system2('mkdir -p tmpdeb/usr/share/taildesk/files/')
+    system2('mkdir -p tmpdeb/usr/share/doc/taildesk')
+    system2('cp assets/LEGAL_NOTICES.txt tmpdeb/usr/share/doc/taildesk/copyright')
     system2('mkdir -p tmpdeb/usr/share/icons/hicolor/256x256/apps/')
     system2('mkdir -p tmpdeb/usr/share/icons/hicolor/scalable/apps/')
     system2('mkdir -p tmpdeb/usr/share/applications/')
     system2('mkdir -p tmpdeb/usr/share/polkit-1/actions')
-    system2('rm tmpdeb/usr/bin/sealdesk || true')
+    system2('rm tmpdeb/usr/bin/taildesk || true')
     system2(
-        f'cp -r {flutter_build_dir}/* tmpdeb/usr/share/sealdesk/')
+        f'cp -r {flutter_build_dir}/* tmpdeb/usr/share/taildesk/')
     system2(
-        'cp ../res/128x128@2x.png tmpdeb/usr/share/icons/hicolor/256x256/apps/com.runseal.sealdesk.png')
+        'cp ../res/128x128@2x.png tmpdeb/usr/share/icons/hicolor/256x256/apps/com.runseal.taildesk.png')
     system2(
-        'cp ../res/scalable.svg tmpdeb/usr/share/icons/hicolor/scalable/apps/com.runseal.sealdesk.svg')
+        'cp ../res/scalable.svg tmpdeb/usr/share/icons/hicolor/scalable/apps/com.runseal.taildesk.svg')
     system2(
-        'cp ../res/sealdesk.desktop tmpdeb/usr/share/applications/sealdesk.desktop')
+        'cp ../res/taildesk.desktop tmpdeb/usr/share/applications/taildesk.desktop')
     system2(
-        'cp ../res/sealdesk-link.desktop tmpdeb/usr/share/applications/sealdesk-link.desktop')
+        'cp ../res/taildesk-link.desktop tmpdeb/usr/share/applications/taildesk-link.desktop')
     system2(
-        "echo \"#!/bin/sh\" >> tmpdeb/usr/share/sealdesk/files/polkit && chmod a+x tmpdeb/usr/share/sealdesk/files/polkit")
+        "echo \"#!/bin/sh\" >> tmpdeb/usr/share/taildesk/files/polkit && chmod a+x tmpdeb/usr/share/taildesk/files/polkit")
     # Bundle libdrmtap.so only when this build actually enabled the `drm` feature, so stock packages
     # stay exactly what they were. The root service dlopens it in-process by absolute path.
     # `features` is the comma-joined string, so split it: a bare substring test would also match any
@@ -790,18 +790,18 @@ def build_flutter_deb(version, features):
         retarget_control_to_drm_variant()
     system2('cp -a ../res/DEBIAN/* tmpdeb/DEBIAN/')
     md5_file_folder("tmpdeb/")
-    system2('dpkg-deb -b tmpdeb sealdesk.deb;')
+    system2('dpkg-deb -b tmpdeb taildesk.deb;')
 
     system2('/bin/rm -rf tmpdeb/')
     system2('/bin/rm -rf ../res/DEBIAN/control')
-    os.rename('sealdesk.deb', '../sealdesk-%s.deb' % version)
+    os.rename('taildesk.deb', '../taildesk-%s.deb' % version)
     if ships_so:
         # Named apart from the stock package so installing the consent-free variant is a deliberate act.
-        os.rename('../sealdesk-%s.deb' % version, f'../{DRM_PACKAGE_NAME}-{version}.deb')
+        os.rename('../taildesk-%s.deb' % version, f'../{DRM_PACKAGE_NAME}-{version}.deb')
     os.chdir("..")
 
 
-DRMTAP_DLOPEN_MARKER = b'/usr/lib/sealdesk/libdrmtap.so.0'
+DRMTAP_DLOPEN_MARKER = b'/usr/lib/taildesk/libdrmtap.so.0'
 # Present only when `drm-wake` is compiled in: the runtime option constant is itself
 # #[cfg(feature = "drm-wake")] (src/ipc/drm.rs). The dlopen marker above cannot stand in for it -
 # `--features drm` alone produces a binary that carries the dlopen path and NO wake code, and that
@@ -811,7 +811,7 @@ DRMTAP_WAKE_MARKER = b'enable-drm-display-wake'
 
 def _carries_drmtap_marker(path, marker=DRMTAP_DLOPEN_MARKER):
     # Chunked, with an overlap of len(marker)-1 so the marker cannot be missed at a chunk boundary:
-    # libsealdesk.so is ~45 MB and there is no reason to hold it all in memory, and the `with`
+    # libtaildesk.so is ~45 MB and there is no reason to hold it all in memory, and the `with`
     # closes deterministically instead of relying on refcounting.
     with open(path, 'rb') as f:
         tail = b''
@@ -834,8 +834,8 @@ def assert_staged_binary_is_drm():
     Called from BOTH packaging paths. It used to guard only one of them, and `--skip-cargo` (which
     is how CI packages) reaches the other, where nothing had rebuilt the binary at all.
     """
-    binaries = [p for p in glob.glob('tmpdeb/usr/share/sealdesk/lib/libsealdesk.so')
-                + glob.glob('tmpdeb/usr/share/sealdesk/sealdesk') if os.path.isfile(p)]
+    binaries = [p for p in glob.glob('tmpdeb/usr/share/taildesk/lib/libtaildesk.so')
+                + glob.glob('tmpdeb/usr/share/taildesk/taildesk') if os.path.isfile(p)]
     if not any(_carries_drmtap_marker(p) for p in binaries):
         raise Exception(
             f'--drm was requested but the staged bundle does not look like a drm build (no '
@@ -859,34 +859,34 @@ def assert_staged_binary_is_drm():
 def build_deb_from_folder(version, binary_folder, want_drm=False):
     os.chdir('flutter')
     system2('mkdir -p tmpdeb/usr/bin/')
-    system2('mkdir -p tmpdeb/usr/share/sealdesk')
-    system2('mkdir -p tmpdeb/usr/share/sealdesk/files/')
-    system2('mkdir -p tmpdeb/usr/share/doc/sealdesk')
-    system2('cp assets/LEGAL_NOTICES.txt tmpdeb/usr/share/doc/sealdesk/copyright')
+    system2('mkdir -p tmpdeb/usr/share/taildesk')
+    system2('mkdir -p tmpdeb/usr/share/taildesk/files/')
+    system2('mkdir -p tmpdeb/usr/share/doc/taildesk')
+    system2('cp assets/LEGAL_NOTICES.txt tmpdeb/usr/share/doc/taildesk/copyright')
     system2('mkdir -p tmpdeb/usr/share/icons/hicolor/256x256/apps/')
     system2('mkdir -p tmpdeb/usr/share/icons/hicolor/scalable/apps/')
     system2('mkdir -p tmpdeb/usr/share/applications/')
     system2('mkdir -p tmpdeb/usr/share/polkit-1/actions')
-    system2('rm tmpdeb/usr/bin/sealdesk || true')
+    system2('rm tmpdeb/usr/bin/taildesk || true')
     system2(
-        f'cp -r ../{binary_folder}/* tmpdeb/usr/share/sealdesk/')
+        f'cp -r ../{binary_folder}/* tmpdeb/usr/share/taildesk/')
     system2(
-        'cp ../res/128x128@2x.png tmpdeb/usr/share/icons/hicolor/256x256/apps/com.runseal.sealdesk.png')
+        'cp ../res/128x128@2x.png tmpdeb/usr/share/icons/hicolor/256x256/apps/com.runseal.taildesk.png')
     system2(
-        'cp ../res/scalable.svg tmpdeb/usr/share/icons/hicolor/scalable/apps/com.runseal.sealdesk.svg')
+        'cp ../res/scalable.svg tmpdeb/usr/share/icons/hicolor/scalable/apps/com.runseal.taildesk.svg')
     system2(
-        'cp ../res/sealdesk.desktop tmpdeb/usr/share/applications/sealdesk.desktop')
+        'cp ../res/taildesk.desktop tmpdeb/usr/share/applications/taildesk.desktop')
     system2(
-        'cp ../res/sealdesk-link.desktop tmpdeb/usr/share/applications/sealdesk-link.desktop')
+        'cp ../res/taildesk-link.desktop tmpdeb/usr/share/applications/taildesk-link.desktop')
     system2(
-        "echo \"#!/bin/sh\" >> tmpdeb/usr/share/sealdesk/files/polkit && chmod a+x tmpdeb/usr/share/sealdesk/files/polkit")
+        "echo \"#!/bin/sh\" >> tmpdeb/usr/share/taildesk/files/polkit && chmod a+x tmpdeb/usr/share/taildesk/files/polkit")
     # Where the capture library comes from for a `--package <folder> --drm` build. Two shapes are
     # supported, because two exist in practice: a bundle that already carries libdrmtap.so.0.*
     # (someone staged it, e.g. a CI artifact), and a plain bundle, which is what every build path
     # here actually produces -- the flutter deb builds the library straight into the staged deb, so
     # nothing ever puts it inside the bundle folder. Demanding it in the bundle made this flag
     # combination impossible to satisfy.
-    bundled_glob = glob.glob('tmpdeb/usr/share/sealdesk/libdrmtap.so.0.*')
+    bundled_glob = glob.glob('tmpdeb/usr/share/taildesk/libdrmtap.so.0.*')
     bundle_carries_so = any(os.path.isfile(p) and not os.path.islink(p) for p in bundled_glob)
     # The variant must be decided by the EXPLICIT --drm request, not merely by what happens to be
     # staged: a bundle that carries the .so must NOT be shipped as the consent-bypass variant when
@@ -917,7 +917,7 @@ def build_deb_from_folder(version, binary_folder, want_drm=False):
             _assert_so_has_no_helper(so)
             stage_libdrmtap_into_deb(so)
             system2(f'rm -f "{so}"')
-            system2('rm -f tmpdeb/usr/share/sealdesk/libdrmtap.so tmpdeb/usr/share/sealdesk/libdrmtap.so.0')
+            system2('rm -f tmpdeb/usr/share/taildesk/libdrmtap.so tmpdeb/usr/share/taildesk/libdrmtap.so.0')
         else:
             # Build it here, exactly as the flutter deb path does (build_libdrmtap_so asserts the
             # EGL backend itself). The library is independent of the staged binary.
@@ -931,13 +931,13 @@ def build_deb_from_folder(version, binary_folder, want_drm=False):
         retarget_control_to_drm_variant()
     system2('cp -a ../res/DEBIAN/* tmpdeb/DEBIAN/')
     md5_file_folder("tmpdeb/")
-    system2('dpkg-deb -b tmpdeb sealdesk.deb;')
+    system2('dpkg-deb -b tmpdeb taildesk.deb;')
 
     system2('/bin/rm -rf tmpdeb/')
     system2('/bin/rm -rf ../res/DEBIAN/control')
-    os.rename('sealdesk.deb', '../sealdesk-%s.deb' % version)
+    os.rename('taildesk.deb', '../taildesk-%s.deb' % version)
     if want_drm:
-        os.rename('../sealdesk-%s.deb' % version, f'../{DRM_PACKAGE_NAME}-{version}.deb')
+        os.rename('../taildesk-%s.deb' % version, f'../{DRM_PACKAGE_NAME}-{version}.deb')
     os.chdir("..")
 
 
@@ -953,11 +953,11 @@ def build_flutter_dmg(version, features):
     mac_arch = 'arm64' if platform.machine().lower() in ('arm64', 'aarch64') else 'x86_64'
     system2(
         f'FLUTTER_XCODE_ARCHS={mac_arch} FLUTTER_XCODE_ONLY_ACTIVE_ARCH=YES flutter build macos --release')
-    system2('cp -rf ../target/release/service ./build/macos/Build/Products/Release/SealDesk.app/Contents/MacOS/')
+    system2('cp -rf ../target/release/service ./build/macos/Build/Products/Release/TailDesk.app/Contents/MacOS/')
     '''
     system2(
-        "create-dmg --volname \"SealDesk Installer\" --window-pos 200 120 --window-size 800 400 --icon-size 100 --app-drop-link 600 185 --icon SealDesk.app 200 190 --hide-extension SealDesk.app sealdesk.dmg ./build/macos/Build/Products/Release/SealDesk.app")
-    os.rename("sealdesk.dmg", f"../sealdesk-{version}.dmg")
+        "create-dmg --volname \"TailDesk Installer\" --window-pos 200 120 --window-size 800 400 --icon-size 100 --app-drop-link 600 185 --icon TailDesk.app 200 190 --hide-extension TailDesk.app taildesk.dmg ./build/macos/Build/Products/Release/TailDesk.app")
+    os.rename("taildesk.dmg", f"../taildesk-{version}.dmg")
     '''
     os.chdir("..")
 
@@ -968,7 +968,7 @@ def build_flutter_arch_manjaro(version, features):
     ffi_bindgen_function_refactor()
     os.chdir('flutter')
     system2('flutter build linux --release')
-    system2(f'strip {flutter_build_dir}/lib/libsealdesk.so')
+    system2(f'strip {flutter_build_dir}/lib/libtaildesk.so')
     os.chdir('../res')
     system2('HBB=`pwd`/.. FLUTTER=1 makepkg -f')
 
@@ -976,12 +976,12 @@ def build_flutter_arch_manjaro(version, features):
 def build_flutter_windows(version, features, skip_portable_pack):
     if not skip_cargo:
         system2(f'cargo build --locked --features {features} --lib --release')
-        # MSVC names the cdylib after the crate (sealdesk.dll); the runner,
-        # CMake install rule and Dart loader expect libsealdesk.dll.
-        if os.path.exists("target/release/sealdesk.dll"):
-            shutil.copy2("target/release/sealdesk.dll",
-                         "target/release/libsealdesk.dll")
-        if not os.path.exists("target/release/libsealdesk.dll"):
+        # MSVC names the cdylib after the crate (taildesk.dll); the runner,
+        # CMake install rule and Dart loader expect libtaildesk.dll.
+        if os.path.exists("target/release/taildesk.dll"):
+            shutil.copy2("target/release/taildesk.dll",
+                         "target/release/libtaildesk.dll")
+        if not os.path.exists("target/release/libtaildesk.dll"):
             print("cargo build failed, please check rust source code.")
             exit(-1)
     os.chdir('flutter')
@@ -995,19 +995,19 @@ def build_flutter_windows(version, features, skip_portable_pack):
     os.chdir('libs/portable')
     system2('pip3 install -r requirements.txt')
     system2(
-        f'python3 ./generate.py -f ../../{flutter_build_dir_2} -o . -e ../../{flutter_build_dir_2}/sealdesk.exe')
+        f'python3 ./generate.py -f ../../{flutter_build_dir_2} -o . -e ../../{flutter_build_dir_2}/taildesk.exe')
     os.chdir('../..')
-    if os.path.exists('./sealdesk_portable.exe'):
-        os.replace('./target/release/sealdesk-portable-packer.exe',
-                   './sealdesk_portable.exe')
+    if os.path.exists('./taildesk_portable.exe'):
+        os.replace('./target/release/taildesk-portable-packer.exe',
+                   './taildesk_portable.exe')
     else:
-        os.rename('./target/release/sealdesk-portable-packer.exe',
-                  './sealdesk_portable.exe')
+        os.rename('./target/release/taildesk-portable-packer.exe',
+                  './taildesk_portable.exe')
     print(
-        f'output location: {os.path.abspath(os.curdir)}/sealdesk_portable.exe')
-    os.rename('./sealdesk_portable.exe', f'./sealdesk-{version}-install.exe')
+        f'output location: {os.path.abspath(os.curdir)}/taildesk_portable.exe')
+    os.rename('./taildesk_portable.exe', f'./taildesk-{version}-install.exe')
     print(
-        f'output location: {os.path.abspath(os.curdir)}/sealdesk-{version}-install.exe')
+        f'output location: {os.path.abspath(os.curdir)}/taildesk-{version}-install.exe')
 
 
 def main():
@@ -1053,51 +1053,51 @@ def main():
             build_flutter_windows(version, features, args.skip_portable_pack)
             return
         system2('cargo build --locked --release --features ' + features)
-        # system2('upx.exe target/release/sealdesk.exe')
-        system2('mv target/release/sealdesk.exe target/release/SealDesk.exe')
+        # system2('upx.exe target/release/taildesk.exe')
+        system2('mv target/release/taildesk.exe target/release/TailDesk.exe')
         pa = os.environ.get('P')
         if pa:
             # https://certera.com/kb/tutorial-guide-for-safenet-authentication-client-for-code-signing/
             system2(
                 f'signtool sign /a /v /p {pa} /debug /f .\\cert.pfx /t http://timestamp.digicert.com  '
-                'target\\release\\sealdesk.exe')
+                'target\\release\\taildesk.exe')
         else:
             print('Not signed')
         os.makedirs(res_dir, exist_ok=True)
         system2(
-            f'cp -rf target/release/SealDesk.exe {res_dir}')
+            f'cp -rf target/release/TailDesk.exe {res_dir}')
         os.chdir('libs/portable')
         system2('pip3 install -r requirements.txt')
         system2(
-            f'python3 ./generate.py -f ../../{res_dir} -o . -e ../../{res_dir}/sealdesk-{version}-win7-install.exe')
-        system2(f'mv ../../{res_dir}/sealdesk-{version}-win7-install.exe ../..')
+            f'python3 ./generate.py -f ../../{res_dir} -o . -e ../../{res_dir}/taildesk-{version}-win7-install.exe')
+        system2(f'mv ../../{res_dir}/taildesk-{version}-win7-install.exe ../..')
     elif os.path.isfile('/usr/bin/pacman'):
         # pacman -S -needed base-devel
         system2("sed -i 's/pkgver=.*/pkgver=%s/g' res/PKGBUILD" % version)
         build_flutter_arch_manjaro(version, features)
-        system2('mv sealdesk-%s-0-x86_64.pkg.tar.zst sealdesk-%s-manjaro-arch.pkg.tar.zst' % (
+        system2('mv taildesk-%s-0-x86_64.pkg.tar.zst taildesk-%s-manjaro-arch.pkg.tar.zst' % (
             version, version))
-        # pacman -U ./sealdesk.pkg.tar.zst
+        # pacman -U ./taildesk.pkg.tar.zst
     elif os.path.isfile('/usr/bin/yum'):
         system2('cargo build --locked --release --features ' + features)
-        system2('strip target/release/sealdesk')
+        system2('strip target/release/taildesk')
         system2(
             "sed -i 's/Version:    .*/Version:    %s/g' res/rpm.spec" % version)
         system2('HBB=`pwd` rpmbuild -ba res/rpm.spec')
         system2(
-            'mv $HOME/rpmbuild/RPMS/x86_64/sealdesk-%s-0.x86_64.rpm ./sealdesk-%s-fedora28-centos8.rpm' % (
+            'mv $HOME/rpmbuild/RPMS/x86_64/taildesk-%s-0.x86_64.rpm ./taildesk-%s-fedora28-centos8.rpm' % (
                 version, version))
-        # yum localinstall sealdesk.rpm
+        # yum localinstall taildesk.rpm
     elif os.path.isfile('/usr/bin/zypper'):
         system2('cargo build --locked --release --features ' + features)
-        system2('strip target/release/sealdesk')
+        system2('strip target/release/taildesk')
         system2(
             "sed -i 's/Version:    .*/Version:    %s/g' res/rpm-suse.spec" % version)
         system2('HBB=`pwd` rpmbuild -ba res/rpm-suse.spec')
         system2(
-            'mv $HOME/rpmbuild/RPMS/x86_64/sealdesk-%s-0.x86_64.rpm ./sealdesk-%s-suse.rpm' % (
+            'mv $HOME/rpmbuild/RPMS/x86_64/taildesk-%s-0.x86_64.rpm ./taildesk-%s-suse.rpm' % (
                 version, version))
-        # yum localinstall sealdesk.rpm
+        # yum localinstall taildesk.rpm
     else:
         if flutter:
             if osx:
@@ -1105,13 +1105,13 @@ def main():
                 pass
             else:
                 # system2(
-                #     'mv target/release/bundle/deb/sealdesk*.deb ./flutter/sealdesk.deb')
+                #     'mv target/release/bundle/deb/taildesk*.deb ./flutter/taildesk.deb')
                 build_flutter_deb(version, features)
         else:
             system2('cargo --locked bundle --release --features ' + features)
             if osx:
                 system2(
-                    'strip target/release/bundle/osx/SealDesk.app/Contents/MacOS/sealdesk')
+                    'strip target/release/bundle/osx/TailDesk.app/Contents/MacOS/taildesk')
                 # https://github.com/sindresorhus/create-dmg
                 system2('/bin/rm -rf *.dmg')
                 pa = os.environ.get('P')
@@ -1119,55 +1119,55 @@ def main():
                     system2('''
     # buggy: rcodesign sign ... path/*, have to sign one by one
     # install rcodesign via cargo install apple-codesign
-    #rcodesign sign --p12-file ~/.p12/sealdesk-developer-id.p12 --p12-password-file ~/.p12/.cert-pass --code-signature-flags runtime ./target/release/bundle/osx/SealDesk.app/Contents/MacOS/sealdesk
-    #rcodesign sign --p12-file ~/.p12/sealdesk-developer-id.p12 --p12-password-file ~/.p12/.cert-pass --code-signature-flags runtime ./target/release/bundle/osx/SealDesk.app
+    #rcodesign sign --p12-file ~/.p12/taildesk-developer-id.p12 --p12-password-file ~/.p12/.cert-pass --code-signature-flags runtime ./target/release/bundle/osx/TailDesk.app/Contents/MacOS/taildesk
+    #rcodesign sign --p12-file ~/.p12/taildesk-developer-id.p12 --p12-password-file ~/.p12/.cert-pass --code-signature-flags runtime ./target/release/bundle/osx/TailDesk.app
     # goto "Keychain Access" -> "My Certificates" for below id which starts with "Developer ID Application:"
-    codesign -s "Developer ID Application: {0}" --force --options runtime  ./target/release/bundle/osx/SealDesk.app/Contents/MacOS/*
-    codesign -s "Developer ID Application: {0}" --force --options runtime  ./target/release/bundle/osx/SealDesk.app
+    codesign -s "Developer ID Application: {0}" --force --options runtime  ./target/release/bundle/osx/TailDesk.app/Contents/MacOS/*
+    codesign -s "Developer ID Application: {0}" --force --options runtime  ./target/release/bundle/osx/TailDesk.app
     '''.format(pa))
                 system2(
-                    'create-dmg "SealDesk %s.dmg" "target/release/bundle/osx/SealDesk.app"' % version)
-                os.rename('SealDesk %s.dmg' %
-                          version, 'sealdesk-%s.dmg' % version)
+                    'create-dmg "TailDesk %s.dmg" "target/release/bundle/osx/TailDesk.app"' % version)
+                os.rename('TailDesk %s.dmg' %
+                          version, 'taildesk-%s.dmg' % version)
                 if pa:
                     system2('''
     # https://pyoxidizer.readthedocs.io/en/apple-codesign-0.14.0/apple_codesign.html
     # https://pyoxidizer.readthedocs.io/en/stable/tugger_code_signing.html
     # https://developer.apple.com/developer-id/
     # goto xcode and login with apple id, manager certificates (Developer ID Application and/or Developer ID Installer) online there (only download and double click (install) cer file can not export p12 because no private key)
-    #rcodesign sign --p12-file ~/.p12/sealdesk-developer-id.p12 --p12-password-file ~/.p12/.cert-pass --code-signature-flags runtime ./sealdesk-{1}.dmg
-    codesign -s "Developer ID Application: {0}" --force --options runtime ./sealdesk-{1}.dmg
+    #rcodesign sign --p12-file ~/.p12/taildesk-developer-id.p12 --p12-password-file ~/.p12/.cert-pass --code-signature-flags runtime ./taildesk-{1}.dmg
+    codesign -s "Developer ID Application: {0}" --force --options runtime ./taildesk-{1}.dmg
     # https://appstoreconnect.apple.com/access/api
     # https://gregoryszorc.com/docs/apple-codesign/stable/apple_codesign_getting_started.html#apple-codesign-app-store-connect-api-key
     # p8 file is generated when you generate api key (can download only once)
-    rcodesign notary-submit --api-key-path ../.p12/api-key.json  --staple sealdesk-{1}.dmg
-    # verify:  spctl -a -t exec -v /Applications/SealDesk.app
+    rcodesign notary-submit --api-key-path ../.p12/api-key.json  --staple taildesk-{1}.dmg
+    # verify:  spctl -a -t exec -v /Applications/TailDesk.app
     '''.format(pa, version))
                 else:
                     print('Not signed')
             else:
                 # build deb package
                 system2(
-                    'mv target/release/bundle/deb/sealdesk*.deb ./sealdesk.deb')
-                system2('dpkg-deb -R sealdesk.deb tmpdeb')
-                system2('mkdir -p tmpdeb/usr/share/sealdesk/files/')
+                    'mv target/release/bundle/deb/taildesk*.deb ./taildesk.deb')
+                system2('dpkg-deb -R taildesk.deb tmpdeb')
+                system2('mkdir -p tmpdeb/usr/share/taildesk/files/')
                 system2('mkdir -p tmpdeb/usr/share/icons/hicolor/256x256/apps/')
                 system2('mkdir -p tmpdeb/usr/share/icons/hicolor/scalable/apps/')
                 system2(
-                    'cp res/128x128@2x.png tmpdeb/usr/share/icons/hicolor/256x256/apps/com.runseal.sealdesk.png')
+                    'cp res/128x128@2x.png tmpdeb/usr/share/icons/hicolor/256x256/apps/com.runseal.taildesk.png')
                 system2(
-                    'cp res/scalable.svg tmpdeb/usr/share/icons/hicolor/scalable/apps/com.runseal.sealdesk.svg')
+                    'cp res/scalable.svg tmpdeb/usr/share/icons/hicolor/scalable/apps/com.runseal.taildesk.svg')
                 system2(
-                    'cp res/sealdesk.desktop tmpdeb/usr/share/applications/sealdesk.desktop')
+                    'cp res/taildesk.desktop tmpdeb/usr/share/applications/taildesk.desktop')
                 system2(
-                    'cp res/sealdesk-link.desktop tmpdeb/usr/share/applications/sealdesk-link.desktop')
+                    'cp res/taildesk-link.desktop tmpdeb/usr/share/applications/taildesk-link.desktop')
                 os.system('cp -a DEBIAN/* tmpdeb/DEBIAN/')
-                system2('strip tmpdeb/usr/bin/sealdesk')
-                system2('mkdir -p tmpdeb/usr/share/sealdesk')
-                system2('mv tmpdeb/usr/bin/sealdesk tmpdeb/usr/share/sealdesk/')
+                system2('strip tmpdeb/usr/bin/taildesk')
+                system2('mkdir -p tmpdeb/usr/share/taildesk')
+                system2('mv tmpdeb/usr/bin/taildesk tmpdeb/usr/share/taildesk/')
                 md5_file_folder("tmpdeb/")
-                system2('dpkg-deb -b tmpdeb sealdesk.deb; /bin/rm -rf tmpdeb/')
-                os.rename('sealdesk.deb', 'sealdesk-%s.deb' % version)
+                system2('dpkg-deb -b tmpdeb taildesk.deb; /bin/rm -rf tmpdeb/')
+                os.rename('taildesk.deb', 'taildesk-%s.deb' % version)
 
 
 def md5_file(fn):
