@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" viewBox="0 0 1024 1024">
+  <!-- TailDesk icon v3 — black tile + white back screen + gold front screen (matches the gold UI accent). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1B1D21"/>
+      <stop offset="1" stop-color="#0C0D10"/>
+    </linearGradient>
+    <clipPath id="sq"><rect width="1024" height="1024" rx="232"/></clipPath>
+  </defs>
+  <g clip-path="url(#sq)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+  </g>
+  <rect x="6" y="6" width="1012" height="1012" rx="228" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="8"/>
+  <!-- back screen (the remote device) -->
+  <rect x="146" y="160" width="560" height="430" rx="88" fill="none" stroke="#F4F4F5" stroke-width="46"/>
+  <!-- front screen: gold accent plate -->
+  <rect x="318" y="372" width="560" height="430" rx="88" fill="#EFB348"/>
+  <!-- bidirectional arrows (dark ink on gold) -->
+  <g stroke="#141210" stroke-width="58" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M748 512 L494 512"/>
+    <path d="M552 449 L484 512 L552 575"/>
+    <path d="M450 664 L704 664"/>
+    <path d="M646 601 L714 664 L646 727"/>
+  </g>
+</svg>

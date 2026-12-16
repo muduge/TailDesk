@@ -1,0 +1,12 @@
+An open-source remote desktop application, the open source TeamViewer alternative.
+Source code: https://github.com/runseal-labs/taildesk
+
+In order for a remote device to control your Android device via mouse or touch, you need to allow TailDesk to use the "Accessibility" service. TailDesk uses the AccessibilityService API to implement Android remote control.
+
+In addition to remote control, you can also transfer files between Android devices and PCs easily with TailDesk.
+
+You have full control of your data, with no concerns about security.
+
+Please download and install the desktop version from https://github.com/runseal-labs/taildesk, then you can access and control your desktop from your mobile, or control your mobile from the desktop.
+
+TailDesk is a modified version of RustDesk, licensed under AGPL-3.0.
