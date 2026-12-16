@@ -104,8 +104,7 @@ jobs:
           WS="$(cd "$GITHUB_WORKSPACE" && pwd)"
           echo "Flutter root: $FLUTTER_ROOT"
           flutter precache --windows
-          git -C "$FLUTTER_ROOT" apply "$WS/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
-
+          git -C "$FLUTTER_ROOT" apply "$WS/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff" || echo "::warning::Flutter dropdown filter patch did not apply (already applied or Flutter revision differs); continuing"
       - name: Replace Windows engine with rustdesk custom engine
         run: |
           FLUTTER_ROOT="$(cd "$(dirname "$(which flutter)")/.." && pwd)"
@@ -215,8 +214,7 @@ jobs:
       - name: Patch Flutter 3.24.5 dropdown filter fix
         run: |
           FLUTTER_ROOT="$(cd "$(dirname "$(which flutter)")/.." && pwd)"
-          git -C "$FLUTTER_ROOT" apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
-
+          git -C "$FLUTTER_ROOT" apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff" || echo "::warning::Flutter dropdown filter patch did not apply (already applied or Flutter revision differs); continuing"
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9 # stable
         with:
@@ -303,8 +301,7 @@ jobs:
       - name: Patch Flutter 3.24.5 dropdown filter fix
         run: |
           FLUTTER_ROOT="$(cd "$(dirname "$(which flutter)")/.." && pwd)"
-          git -C "$FLUTTER_ROOT" apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
-
+          git -C "$FLUTTER_ROOT" apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff" || echo "::warning::Flutter dropdown filter patch did not apply (already applied or Flutter revision differs); continuing"
       - name: Setup Android NDK r28c
         id: setup-ndk
         uses: nttld/setup-ndk@ed92fe6cadad69be94a966a7ee3271275e62f779 # v1
@@ -449,7 +446,7 @@ jobs:
       - name: Patch Flutter 3.24.5
         run: |
           FLUTTER_ROOT="$(cd "$(dirname "$(which flutter)")/.." && pwd)"
-          git -C "$FLUTTER_ROOT" apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          git -C "$FLUTTER_ROOT" apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff" || echo "::warning::Flutter dropdown filter patch did not apply (already applied or Flutter revision differs); continuing"
           BINDING="$FLUTTER_ROOT/packages/flutter/lib/src/scheduler/binding.dart"
           python3 -c "import sys,pathlib; p=pathlib.Path(sys.argv[1]); p.write_text(p.read_text().replace('_setFramesEnabledState(false);','//_setFramesEnabledState(false);'))" "$BINDING"
 
