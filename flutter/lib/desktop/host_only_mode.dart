@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:taildesk/common.dart';
+import 'package:taildesk/models/platform_model.dart' show bind;
 
 /// 「仅被控」local option 的键名。
 ///
@@ -23,7 +24,10 @@ bool get isHostOnlyMode => _cached ??= _detectHostOnlyMode();
 
 bool _detectHostOnlyMode() {
   try {
-    if (mainGetLocalBoolOptionSync(kOptionHostOnly)) return true;
+    // 注意：不能用 mainGetLocalBoolOptionSync —— 它的 option2bool 对未知 key
+    // 把空字符串当成 true（"'' is true"），会让普通安装版也误判成仅被控。
+    // 这里直接比较原始值：只有 Rust 明确注入 'Y' 才算。
+    if (bind.mainGetLocalOption(key: kOptionHostOnly) == 'Y') return true;
   } catch (_) {
     // Rust 侧尚未初始化时忽略，继续走文件名兜底。
   }
