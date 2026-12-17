@@ -308,7 +308,9 @@ class _HostPageState extends State<HostPage> {
             _status = '共享已停止';
           } else {
             _phase = _HostPhase.starting;
-            _status = '正在生成配对码…';
+            final reconnecting = relay != null &&
+                (relay.initFailure != null || relay.state == 'unreachable');
+            _status = reconnecting ? '正在重连中继节点…' : '正在生成配对码…';
           }
         });
         return;
@@ -333,7 +335,9 @@ class _HostPageState extends State<HostPage> {
       _applyIfChanged(() {
         _phase = _HostPhase.running;
         _hidden = _qrMask.obscured;
-        _status = '正在共享';
+        _status = relay != null && relay.state == 'unreachable'
+            ? '正在切换中继节点…'
+            : '正在共享';
       });
     } catch (_) {
       if (mounted) {
@@ -1023,8 +1027,8 @@ class _HostPageState extends State<HostPage> {
         tone = TdTone.online;
         break;
       case 'unreachable':
-        label = '中继不可达';
-        tone = TdTone.danger;
+        label = '中继不可达，正在切换节点';
+        tone = TdTone.busy;
         break;
       default:
         label = '中继连接中';
@@ -1252,8 +1256,12 @@ class _HostPageState extends State<HostPage> {
     if (_outgoingOnly) return ('不可被控', TdTone.offline);
     switch (_phase) {
       case _HostPhase.running:
+        if (_relay?.state == 'unreachable') return ('重连中', TdTone.busy);
         return ('正在共享', TdTone.online);
       case _HostPhase.starting:
+        final reconnecting = _relay != null &&
+            (_relay!.initFailure != null || _relay!.state == 'unreachable');
+        if (reconnecting) return ('重连中', TdTone.busy);
         return ('启动中', TdTone.busy);
       case _HostPhase.error:
         return ('启动失败', TdTone.danger);

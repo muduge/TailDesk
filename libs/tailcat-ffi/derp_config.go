@@ -179,20 +179,35 @@ func probeDERP(ctx context.Context, region *tailcfg.DERPRegion, identity key.Nod
 
 func prepareServer(ctx context.Context, server *tailcat.Server, source string) error {
 	server.DERPMapURL = source
-	ci := &tailcat.ConnInfo{RegionID: server.RegionID}
-	if server.Region != nil {
-		ci.Region = []*tailcfg.DERPRegion{server.Region}
-	} else if ci.RegionID == 0 {
-		ci.RegionID = -1
-	}
-	if err := resolveDERP(ctx, ci, source, "server"); err != nil {
-		return err
-	}
-	server.Region = ci.Region[0]
 	if server.Key.IsZero() {
 		server.Key = key.NewNode()
 	}
-	return probeDERP(ctx, server.Region, server.Key)
+	saved := server.Region
+	if saved != nil && !validDERPRegion(saved) {
+		return errors.New("DERP relay/bootstrap: invalid or insecure relay configuration")
+	}
+	dm, mapErr := fetchDERPMap(ctx, source, "server")
+	if mapErr != nil {
+		// A saved region can still start without a fresh map, but there is
+		// no candidate list to fail over to in that case.
+		if saved == nil {
+			return mapErr
+		}
+		pctx, cancel := context.WithTimeout(ctx, regionProbeTimeout)
+		_, err := probeRegionFn(pctx, saved, server.Key)
+		cancel()
+		if err != nil {
+			return err
+		}
+		return nil
+	}
+	region, err := selectStartupRegion(ctx, dm, saved, server.RegionID, server.Key)
+	if err != nil {
+		return err
+	}
+	server.Region = region
+	server.RegionID = region.RegionID
+	return nil
 }
 
 // Keep network work outside clientCache's global lock, and initialize once per

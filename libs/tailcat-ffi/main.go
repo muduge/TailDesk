@@ -19,7 +19,6 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -29,6 +28,7 @@ import (
 
 	"github.com/tailscale/tailcat"
 	"rsc.io/qr"
+	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
 	"tailscale.com/types/logger"
 )
@@ -38,6 +38,13 @@ var (
 	server      *tailcat.Server
 	serverConns *incomingConnections
 	clients     clientCache
+
+	// serveGen invalidates a relay watchdog that was building a replacement
+	// server when TcStopServe or a newer serve ran. failoverCancel/Done are
+	// guarded by mu.
+	serveGen       uint64
+	failoverCancel context.CancelFunc
+	failoverDone   chan struct{}
 )
 
 func cstr(s string) *C.char { return C.CString(s) }
@@ -58,24 +65,40 @@ func TcFree(p *C.char) { C.free(unsafe.Pointer(p)) }
 //export TcStopServe
 func TcStopServe() *C.char {
 	mu.Lock()
-	defer mu.Unlock()
 	stopSelfProbeLocked()
-	if server == nil {
-		return cstr("")
-	}
-	serverConns.close()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer cancel()
-	if err := server.DrainTCP(ctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
-		logf("drain stopped server: %v", err)
-	}
-	err := server.Close()
-	if err != nil {
-		return cerr(err)
-	}
+	done := failoverDone
+	stopFailoverLocked()
+	s := server
+	conns := serverConns
 	server = nil
 	serverConns = nil
 	serveStartedAt = time.Time{}
+	serveGen++
+	mu.Unlock()
+	if done != nil {
+		// The watchdog is cancelled above and never needs mu while blocked
+		// in network work. Waiting outside the lock guarantees a replacement
+		// server cannot be installed after stop.
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			logf("relay watchdog did not stop promptly")
+		}
+	}
+	if s == nil {
+		return cstr("")
+	}
+	if conns != nil {
+		conns.close()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := s.DrainTCP(ctx); err != nil && !errors.Is(err, context.DeadlineExceeded) {
+		logf("drain stopped server: %v", err)
+	}
+	if err := s.Close(); err != nil {
+		return cerr(err)
+	}
 	return cstr("")
 }
 
@@ -90,6 +113,21 @@ type serverKeyFile struct {
 //
 //export TcServeStatus
 func TcServeStatus() *C.char { return cstr(marshalServeStatus()) }
+
+// TcServeAddr returns the currently served tailcat address. Unlike the
+// address returned when serve first started, this reflects a relay failover
+// that rebuilt the server on another DERP region. Empty when not serving.
+// Free the result with TcFree.
+//
+//export TcServeAddr
+func TcServeAddr() *C.char {
+	mu.Lock()
+	defer mu.Unlock()
+	if server == nil {
+		return cstr("")
+	}
+	return cstr(string(server.TailcatAddr()))
+}
 
 func loadOrCreateKey(path string) (*serverKeyFile, bool, error) {
 	b, err := os.ReadFile(path)
@@ -216,20 +254,13 @@ func TcServeWithDERPMap(keyPath, allow *C.char, targetPort C.int, localToken, de
 		pk.Public.Region = nil
 		pk.Public.RegionID = 0
 	}
-	s := &tailcat.Server{
-		Key:          pk.Private,
-		PresharedKey: pk.Public.PresharedKey,
-		RegionID:     pk.Public.RegionID,
-		Logf:         logger.Discard,
+	if len(pk.Public.Region) > 0 && pk.Public.Region[0] == nil {
+		err = errors.New("invalid saved DERP region")
+		recordServeFailureLocked(err, path)
+		return cerr(err)
 	}
-	if len(pk.Public.Region) > 0 {
-		if pk.Public.Region[0] == nil {
-			err = errors.New("invalid saved DERP region")
-			recordServeFailureLocked(err, path)
-			return cerr(err)
-		}
-		s.Region = pk.Public.Region[0]
-	}
+	probeKey := key.NewNode()
+	var allowHook func(key.NodePublic) bool
 	if list := strings.TrimSpace(C.GoString(allow)); list != "" {
 		allowed := map[key.NodePublic]bool{}
 		for _, k := range strings.Split(list, ",") {
@@ -241,34 +272,29 @@ func TcServeWithDERPMap(keyPath, allow *C.char, targetPort C.int, localToken, de
 			}
 			allowed[nk] = true
 		}
-		s.AllowClient = func(k key.NodePublic) bool { return allowed[k] }
+		allowHook = func(k key.NodePublic) bool { return allowed[k] }
 	}
 	// Generated before Start so the copied AllowClient hook already admits it.
-	// The server never acks a meow AllowClient rejects.
-	probeKey := key.NewNode()
-	s.AllowClient = allowWithProbe(s.AllowClient, probeKey.Public())
-	target := fmt.Sprintf("127.0.0.1:%d", int(targetPort))
-	identities := &peerRegistry{}
-	connections := &incomingConnections{}
-	s.OnTCP = func(port uint16) func(net.Conn) {
-		if port != 21118 {
-			return nil
-		}
-		return func(c net.Conn) {
-			peer, ok := s.PeerKey(c.RemoteAddr())
-			if !ok {
-				c.Close()
-				return
-			}
-			address, err := identities.address(peer)
-			if err != nil {
-				c.Close()
-				return
-			}
-			proxyToLocal(c, target, token, address, connections)
-		}
+	// The server never acks a meow AllowClient rejects. The same probe key
+	// stays admitted across relay failover rebuilds.
+	spec := &serveSpec{
+		keyPath:    path,
+		key:        pk.Private,
+		preshared:  pk.Public.PresharedKey,
+		allow:      allowWithProbe(allowHook, probeKey.Public()),
+		target:     fmt.Sprintf("127.0.0.1:%d", int(targetPort)),
+		token:      token,
+		source:     source,
+		probeKey:   probeKey,
+		identities: &peerRegistry{},
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), startupTimeout)
+	connections := &incomingConnections{}
+	var savedRegion *tailcfg.DERPRegion
+	if len(pk.Public.Region) > 0 {
+		savedRegion = pk.Public.Region[0]
+	}
+	s := spec.newServer(savedRegion, pk.Public.RegionID, connections)
+	ctx, cancel := context.WithTimeout(context.Background(), serveStartupBudget)
 	defer cancel()
 	if err := prepareServer(ctx, s, source); err != nil {
 		recordServeFailureLocked(err, path)
@@ -286,22 +312,26 @@ func TcServeWithDERPMap(keyPath, allow *C.char, targetPort C.int, localToken, de
 	clearLastInitErrLocked()
 	serveStartedAt = time.Now()
 	addr := s.TailcatAddr()
-	if fresh || sourceChanged || (pk.Public.RegionID == 0 && len(pk.Public.Region) == 0) {
-		// Pin the region picked at first start so the address never changes.
-		if ci, err := tailcat.ParseAddr(addr); err == nil {
+	if ci, err := tailcat.ParseAddr(addr); err == nil {
+		// Save the region actually serving. It stays pinned while reachable,
+		// and is rewritten here after startup failover selected another one.
+		if fresh || sourceChanged || !sameRegionHosts(pk.Public.Region, ci.Region) {
 			pk.Public = ci
-		}
-		if source != tailcat.DefaultDERPMapURL {
-			pk.DERPMapURL = source
-		} else {
-			pk.DERPMapURL = ""
-		}
-		if err := saveJSON(path, pk); err != nil {
-			logf("save key: %v", err)
+			if source != tailcat.DefaultDERPMapURL {
+				pk.DERPMapURL = source
+			} else {
+				pk.DERPMapURL = ""
+			}
+			if err := saveJSON(path, pk); err != nil {
+				logf("save key: %v", err)
+			}
 		}
 	}
 	server = s
 	serverConns = connections
+	serveGen++
+	gen := serveGen
+	startFailoverLocked(gen, spec, addr)
 	startSelfProbeLocked(addr, probeKey, source)
 	return cstr(string(addr))
 }

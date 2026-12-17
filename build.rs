@@ -187,6 +187,7 @@ fn build_tailcat() -> Result<(), Box<dyn std::error::Error>> {
         "transport.go",
         "client_cache.go",
         "derp_config.go",
+        "failover.go",
         "go.mod",
         "go.sum",
     ] {
