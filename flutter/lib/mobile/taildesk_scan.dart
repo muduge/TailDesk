@@ -2,16 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../common.dart';
-import '../common/taildesk_pairing.dart';
+import '../common/taildesk_connect.dart';
 import '../common/taildesk_qr_file.dart';
-import '../models/platform_model.dart';
 import 'pages/taildesk_scan_page.dart';
 
+/// 打开相机扫码页，识别二维码文本后统一交给 [connectTailDeskInput]：
+/// 支持 9 位数字短 ID、TAILDESK: 配对码、tc… 地址、lan: 与 IP。
 Future<void> scanAndConnectTailDesk(BuildContext context) async {
   try {
-    final pairing = await Navigator.of(context).push<TailDeskPairing>(
+    final text = await Navigator.of(context).push<String>(
       MaterialPageRoute(
           builder: (_) => TailDeskScanPage(
+                acceptConnectInput: true,
                 pickImage: () async {
                   final file = await ImagePicker()
                       .pickImage(source: ImageSource.gallery);
@@ -20,15 +22,9 @@ Future<void> scanAndConnectTailDesk(BuildContext context) async {
                 },
               )),
     );
-    if (!context.mounted || pairing == null) return;
-    pairing.encode();
-    if (pairing.name != null && pairing.name!.isNotEmpty) {
-      await bind.mainSetPeerAlias(id: pairing.address, alias: pairing.name!);
-    }
-    if (!context.mounted) return;
-    pairing.encode();
-    await connect(context, pairing.address,
-        password: pairing.password, isSharedPassword: false);
+    if (!context.mounted || text == null) return;
+    showToast('识别成功，正在连接…');
+    await connectTailDeskInput(context, text);
   } on FormatException catch (error) {
     if (context.mounted) showToast(translate(error.message));
   } catch (_) {

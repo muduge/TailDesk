@@ -212,6 +212,7 @@ pub(crate) fn private_ipv4_from_interface_json(payload: &str) -> Vec<Ipv4Addr> {
 extern "C" {
     fn TcFree(p: *mut c_char);
     fn TcServeStatus() -> *mut c_char;
+    fn TcServeAddr() -> *mut c_char;
     fn TcStopServe() -> *mut c_char;
     fn TcServeWithDERPMap(
         key_path: *const c_char,
@@ -450,6 +451,19 @@ pub(crate) fn serve_status() -> String {
         Ok(status) => status,
         Err(error) => {
             log::trace!("tailcat status unavailable: {error}");
+            String::new()
+        }
+    }
+}
+
+/// Current controlled-side address from `TcServeAddr`. This follows a relay
+/// failover rebuild, unlike the address returned by the first `serve` call.
+/// Empty when not serving or the library returns an `ERR:` result.
+pub(crate) fn serve_addr() -> String {
+    match take(unsafe { TcServeAddr() }) {
+        Ok(address) => address,
+        Err(error) => {
+            log::trace!("tailcat serve address unavailable: {error}");
             String::new()
         }
     }

@@ -182,8 +182,9 @@ class TailDeskShareSettingsView extends StatelessWidget {
     final passwordText =
         passwordValue.trim().isEmpty ? '-' : passwordValue.trim();
     final otpValue = otpLength == '8' || otpLength == '10' ? otpLength : '6';
-    final fieldLabelStyle =
-        TdFont.desc.copyWith(color: p.text2, fontWeight: FontWeight.w500);
+    final fieldLabelStyle = isDesktop
+        ? TdFont.label.copyWith(color: p.text)
+        : TdFont.desc.copyWith(color: p.text2, fontWeight: FontWeight.w500);
     return Column(
       key: const ValueKey('taildesk-share-settings'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -300,7 +301,10 @@ class TailDeskShareSettingsView extends StatelessWidget {
               hoverColor: p.hover,
               title: Text(
                 translate('Set permanent password'),
-                style: TdFont.label.copyWith(color: p.text),
+                style: TdFont.label.copyWith(
+                  fontFamily: isWindows ? 'Microsoft YaHei UI' : null,
+                  color: p.text,
+                ),
               ),
               trailing: Icon(
                 Icons.chevron_right,
@@ -347,7 +351,10 @@ class TailDeskShareSettingsView extends StatelessWidget {
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               title: Text(
                 translate('Numeric one-time password'),
-                style: TdFont.label.copyWith(color: p.text),
+                style: TdFont.label.copyWith(
+                  fontFamily: isWindows ? 'Microsoft YaHei UI' : null,
+                  color: p.text,
+                ),
               ),
               value: numeric,
               onChanged: numericFixed ? null : (_) => onToggleNumeric(),
@@ -396,7 +403,8 @@ class TailDeskShareSettingsView extends StatelessWidget {
           softWrap: true,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 13,
+            fontFamily: isWindows ? 'Microsoft YaHei UI' : null,
+            fontSize: isDesktop ? TdFont.body.fontSize : 13,
             height: 1.15,
             fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
             color: isSelected ? p.accentInk : p.text,
@@ -425,7 +433,8 @@ class TailDeskShareSettingsView extends StatelessWidget {
     final p = TdPalette.of(context);
     final enabled = onChanged != null;
     final selectedStyle = TdFont.body.copyWith(
-      fontSize: 13,
+      fontFamily: isWindows ? 'Microsoft YaHei UI' : null,
+      fontSize: isDesktop ? TdFont.body.fontSize : 13,
       height: 1.15,
       fontWeight: FontWeight.w500,
       color: enabled ? p.text : p.disabled,

@@ -118,7 +118,17 @@ fn build_tailcat() -> Result<(), Box<dyn std::error::Error>> {
         .find(|value| !value.is_empty());
     let go = std::env::var("GO").unwrap_or_else(|_| "go".to_owned());
     let mut command = std::process::Command::new(go);
-    let (build_mode, library_name, link_kind) = tailcat_build_target::library_format(&target_os);
+    // Native host bin (TAILCAT_STATIC=1): link Go's c-archive straight into the exe so the
+    // single-file host needs no tailcat.dll beside it. Default builds keep c-shared + sidecar.
+    println!("cargo:rerun-if-env-changed=TAILCAT_STATIC");
+    let static_tailcat =
+        target_os == "windows" && std::env::var("TAILCAT_STATIC").map(|v| v == "1").unwrap_or(false);
+    let (build_mode, library_name) = if static_tailcat {
+        ("c-archive", "tailcat.lib")
+    } else {
+        let (build_mode, library_name, _) = tailcat_build_target::library_format(&target_os);
+        (build_mode, library_name)
+    };
     tailcat_build_target::configure(
         &mut command,
         &host,
@@ -131,10 +141,16 @@ fn build_tailcat() -> Result<(), Box<dyn std::error::Error>> {
         .current_dir(dir)
         .arg("build")
         .arg(format!("-buildmode={build_mode}"));
-    if target_os == "windows" {
+    if target_os == "windows" && !static_tailcat {
+        // Windows can reject the Go DLL with embedded debug sections (ERROR_BAD_EXE_FORMAT).
+        let strip = if std::env::var("PROFILE").as_deref() == Ok("release") {
+            "-s -w "
+        } else {
+            ""
+        };
         // GNU ld's import library is what MSVC link.exe resolves `dylib=tailcat` against.
         command.arg(format!(
-            "-ldflags=-extldflags=-Wl,--out-implib,{}",
+            "-ldflags={strip}-extldflags=-Wl,--out-implib,{}",
             out.join("tailcat.lib").display()
         ));
     }
@@ -148,8 +164,14 @@ fn build_tailcat() -> Result<(), Box<dyn std::error::Error>> {
         return Err(format!("Building libs/tailcat-ffi for {target} failed ({status}); check the target cgo compiler and SDK").into());
     }
     println!("cargo:rustc-link-search=native={}", out.display());
-    println!("cargo:rustc-link-lib={link_kind}=tailcat");
-    if target_os == "android" || target_os == "windows" {
+    if static_tailcat {
+        // Archive is named tailcat.lib; MSVC link.exe resolves `static=tailcat` to it.
+        println!("cargo:rustc-link-lib=static=tailcat");
+    } else {
+        let (_, _, link_kind) = tailcat_build_target::library_format(&target_os);
+        println!("cargo:rustc-link-lib={link_kind}=tailcat");
+    }
+    if !static_tailcat && (target_os == "android" || target_os == "windows") {
         let profile_dir = tailcat_build_target::sidecar_profile_dir(&out)
             .ok_or_else(|| format!("Unexpected Cargo OUT_DIR layout: {}", out.display()))?;
         let destination = profile_dir.join(library_name);
@@ -171,6 +193,7 @@ fn build_tailcat() -> Result<(), Box<dyn std::error::Error>> {
         "transport.go",
         "client_cache.go",
         "derp_config.go",
+        "failover.go",
         "go.mod",
         "go.sum",
     ] {
@@ -189,9 +212,14 @@ fn main() {
     install_android_deps();
     #[cfg(all(windows, feature = "inline"))]
     build_manifest();
-    #[cfg(windows)]
-    build_windows();
+    // 注意：build_windows() 是 #[cfg(windows)]，在 Windows 主机上交叉编译
+    // Android 时也会被编进来；这里要再按「目标 OS」判断一次，否则会把
+    // windows.cc / windows_delete_test_cert.cc 用 clang 编成 Android 目标并失败。
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
+    #[cfg(windows)]
+    if target_os == "windows" {
+        build_windows();
+    }
     if target_os == "macos" {
         #[cfg(target_os = "macos")]
         build_mac();

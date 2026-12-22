@@ -126,7 +126,7 @@ protobuf {
 }
 
 android {
-    namespace "com.runseal.sealdesk"
+    namespace "com.muduge.taildesk"
     compileSdkVersion 36
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
@@ -143,7 +143,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId "com.runseal.sealdesk"
+        applicationId "com.muduge.taildesk"
         minSdkVersion 22
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()

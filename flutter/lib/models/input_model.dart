@@ -1883,7 +1883,8 @@ class InputModel {
     }
 
     if (e.kind != ui.PointerDeviceKind.mouse) return;
-    if (isPhysicalMouse.value) {
+    // A touch may switch input modes while a physical button is still held.
+    if (isPhysicalMouse.value || _lastButtons != 0) {
       // In relative mouse mode, send button events without position.
       // Use _relativeMouse.enabled.value consistently with the guard above.
       if (_relativeMouse.enabled.value) {

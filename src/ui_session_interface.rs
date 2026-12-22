@@ -193,7 +193,7 @@ impl SessionPermissionConfig {
         *self.server_clipboard_enabled.read().unwrap()
             && *self.server_keyboard_enabled.read().unwrap()
             && !self.lc.read().unwrap().disable_clipboard.v
-            && !self.lc.read().unwrap().view_only.v
+            && !self.lc.read().unwrap().is_view_only()
     }
 
     #[cfg(feature = "unix-file-copy-paste")]
@@ -202,7 +202,7 @@ impl SessionPermissionConfig {
         *self.server_keyboard_enabled.read().unwrap()
             && *self.server_file_transfer_enabled.read().unwrap()
             && lc.enable_file_copy_paste.v
-            && !lc.view_only.v
+            && !lc.is_view_only()
     }
 }
 
@@ -432,7 +432,7 @@ impl<T: InvokeUiSession> Session<T> {
         *self.server_clipboard_enabled.read().unwrap()
             && *self.server_keyboard_enabled.read().unwrap()
             && !self.lc.read().unwrap().disable_clipboard.v
-            && !self.lc.read().unwrap().view_only.v
+            && !self.lc.read().unwrap().is_view_only()
     }
 
     #[cfg(any(target_os = "windows", feature = "unix-file-copy-paste"))]
@@ -441,7 +441,7 @@ impl<T: InvokeUiSession> Session<T> {
         *self.server_keyboard_enabled.read().unwrap()
             && *self.server_file_transfer_enabled.read().unwrap()
             && lc.enable_file_copy_paste.v
-            && !lc.view_only.v
+            && !lc.is_view_only()
     }
 
     #[cfg(feature = "flutter")]

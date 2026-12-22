@@ -37,7 +37,7 @@ pub use version::*;
 mod version_tests {
     #[test]
     fn product_version_does_not_change_protocol_version() {
-        assert_eq!(super::VERSION, "0.5.10");
+        assert_eq!(super::VERSION, "1.0.0-beta.1");
         assert_eq!(super::PROTOCOL_VERSION, "1.5.1");
         assert_ne!(super::VERSION, super::PROTOCOL_VERSION);
     }
@@ -84,4 +84,8 @@ pub mod privacy_mode;
 
 #[cfg(windows)]
 pub mod virtual_display_manager;
+
+// Helpers for the native host-only binary (`src/bin/host_native.rs`).
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+pub mod native_host;
 

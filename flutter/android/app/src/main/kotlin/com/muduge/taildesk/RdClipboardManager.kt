@@ -1,4 +1,4 @@
-package com.runseal.sealdesk
+package com.muduge.taildesk
 
 import java.nio.ByteBuffer
 import java.util.Timer

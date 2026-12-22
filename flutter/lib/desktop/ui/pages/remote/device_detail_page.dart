@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:taildesk/common.dart';
 import 'package:taildesk/common/taildesk_connect.dart';
 import 'package:taildesk/common/taildesk_connect_target.dart';
+import 'package:taildesk/common/taildesk_device_bg.dart';
+import 'package:taildesk/common/taildesk_short_id_format.dart';
 import 'package:taildesk/desktop/ui/pages/remote/device_selection.dart';
 import 'package:taildesk/desktop/ui/tokens.dart';
 import 'package:taildesk/desktop/ui/widgets/common.dart';
@@ -10,8 +15,37 @@ import 'package:taildesk/desktop/ui/widgets/common.dart';
 /// 不再一点就直连；点中间的大预览画面（或下方动作）才真正发起连接。
 /// 状态用颜色：在线 = 绿色胶囊 + 平台图标金色；离线 = 灰色胶囊 + 灰色图标。
 /// 平台用图标表示（Windows / macOS / Linux / Android / iOS …）。
-class DeviceDetailPage extends StatelessWidget {
+class DeviceDetailPage extends StatefulWidget {
   const DeviceDetailPage({Key? key}) : super(key: key);
+
+  @override
+  State<DeviceDetailPage> createState() => _DeviceDetailPageState();
+}
+
+class _DeviceDetailPageState extends State<DeviceDetailPage>
+    with WidgetsBindingObserver {
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    TailDeskDeviceBg.instance.ensureReady().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) setState(() {});
+  }
 
   Future<void> _connect(
     BuildContext context,
@@ -19,8 +53,22 @@ class DeviceDetailPage extends StatelessWidget {
     bool isFileTransfer = false,
     bool isTerminal = false,
     bool isTcpTunneling = false,
+    bool viewOnly = false,
   }) async {
     if (!d.hasSelection || d.isSelf) return;
+    if (!isFileTransfer && !isTerminal && !isTcpTunneling) {
+      final id = d.id;
+      final cache = TailDeskDeviceBg.instance;
+      final previous = cache.readBytesSync(id);
+      _poll?.cancel();
+      _poll = Timer.periodic(const Duration(seconds: 2), (timer) {
+        if (d.id != id || timer.tick >= 30) timer.cancel();
+        if (d.id == id && cache.readBytesSync(id) != previous) {
+          timer.cancel();
+          setState(() {});
+        }
+      });
+    }
     if (d.isLan) {
       if (!d.lanEncrypted) {
         await maybeShowTailDeskCompatHint(context);
@@ -31,6 +79,20 @@ class DeviceDetailPage extends StatelessWidget {
         TailDeskConnectTarget(id: d.id, kind: 'lan'),
         isFileTransfer: isFileTransfer,
         isTerminal: isTerminal,
+        isTcpTunneling: isTcpTunneling,
+        viewOnly: viewOnly,
+      );
+      return;
+    }
+    // 9 位短 ID 设备：走统一入口解析为完整 tc 地址后再连接。
+    if (viewOnly || extractTailDeskShortId(d.id) != null) {
+      await connectTailDeskTarget(
+        context,
+        TailDeskConnectTarget(id: d.id, kind: extractTailDeskShortId(d.id) == null ? 'address' : 'shortid'),
+        viewOnly: viewOnly,
+        isFileTransfer: isFileTransfer,
+        isTerminal: isTerminal,
+        isTcpTunneling: isTcpTunneling,
       );
       return;
     }
@@ -70,6 +132,7 @@ class DeviceDetailPage extends StatelessWidget {
         }
         final platLabel = platformLabelFor(d.platform);
         final isWindows = d.platform.toLowerCase().startsWith('win');
+        final wallpaper = TailDeskDeviceBg.instance.readBytesSync(d.id);
         final VoidCallback? primary = d.isSelf ? null : () => _connect(context, d);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -98,8 +161,25 @@ class DeviceDetailPage extends StatelessWidget {
                                 .copyWith(fontSize: 22, color: p.text),
                           ),
                         ),
-                        Icon(Icons.more_vert_rounded,
-                            size: 20, color: p.muted),
+                        if (wallpaper != null)
+                          PopupMenuButton<String>(
+                            onSelected: (action) async {
+                              final cache = TailDeskDeviceBg.instance;
+                              if (action == 'clear') {
+                                await cache.remove(d.id);
+                                if (mounted) setState(() {});
+                              } else {
+                                final file = cache.fileSync(d.id);
+                                if (file == null) return;
+                                await Clipboard.setData(ClipboardData(text: file.path));
+                                if (mounted) showToast('壁纸缓存路径已复制');
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'clear', child: Text('清除壁纸缓存')),
+                              PopupMenuItem(value: 'copy', child: Text('复制壁纸缓存路径')),
+                            ],
+                          ),
                       ],
                     ),
                     const SizedBox(height: 16),
@@ -121,10 +201,7 @@ class DeviceDetailPage extends StatelessWidget {
                                 borderRadius: const BorderRadius.vertical(
                                     top: Radius.circular(12)),
                                 border: Border.all(color: p.line),
-                                // 预览背景 = 被控机的桌面背景：Windows 设备用
-                                // Windows 桌面壁纸；其它系统暂用中性渐变（连接后
-                                // 会显示被控机真实画面）。
-                                gradient: isWindows
+                                gradient: wallpaper != null || isWindows
                                     ? null
                                     : LinearGradient(
                                         begin: Alignment.topLeft,
@@ -135,13 +212,17 @@ class DeviceDetailPage extends StatelessWidget {
                                               p.line, p.surface),
                                         ],
                                       ),
-                                image: isWindows
-                                    ? const DecorationImage(
-                                        image: AssetImage(
-                                            'assets/connect_bg.jpg'),
+                                image: wallpaper != null
+                                    ? DecorationImage(
+                                        image: MemoryImage(wallpaper),
                                         fit: BoxFit.cover,
                                       )
-                                    : null,
+                                    : isWindows
+                                        ? const DecorationImage(
+                                            image: AssetImage('assets/connect_bg.jpg'),
+                                            fit: BoxFit.cover,
+                                          )
+                                        : null,
                               ),
                               child: Stack(
                                 fit: StackFit.expand,
@@ -215,7 +296,7 @@ class DeviceDetailPage extends StatelessWidget {
                                     p,
                                     Icons.videocam_outlined,
                                     '远程观看',
-                                    primary,
+                                    d.isSelf ? null : () => _connect(context, d, viewOnly: true),
                                   ),
                                   _action(
                                     p,

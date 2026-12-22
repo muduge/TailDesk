@@ -14,7 +14,11 @@ import 'package:taildesk/models/peer_model.dart';
 /// 设备 ID 输入带自动补全，候选来自 [AllPeersLoader]（与旧首页连接框同一数据源）；
 /// 连接动作直接走 [connectTailDeskInput] / [connect]，不新增任何 socket 逻辑。
 class ConnectPanel extends StatefulWidget {
-  const ConnectPanel({Key? key}) : super(key: key);
+  /// Android 移动壳传入：在连接地址输入框右侧显示「扫一扫」按钮。
+  /// 桌面端不传（null），布局保持原样。
+  final Future<void> Function()? onScan;
+
+  const ConnectPanel({Key? key, this.onScan}) : super(key: key);
 
   @override
   State<ConnectPanel> createState() => _ConnectPanelState();
@@ -116,7 +120,7 @@ class _ConnectPanelState extends State<ConnectPanel> {
                   Text('连接一台设备',
                       style: TdFont.panelTitle.copyWith(color: p.text)),
                   const SizedBox(height: 2),
-                  Text('或粘贴对方分享的 tc 地址',
+                  Text('输入对方的 9 位短 ID，或粘贴 tc 地址 / 配对码',
                       style: TdFont.small.copyWith(color: p.muted)),
                 ],
               ),
@@ -181,7 +185,7 @@ class _ConnectPanelState extends State<ConnectPanel> {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('连接地址',
+            Text('连接地址 / 短 ID',
                 style: TdFont.desc.copyWith(
                     color: p.text2, fontWeight: FontWeight.w500)),
             const SizedBox(height: 6),
@@ -189,6 +193,12 @@ class _ConnectPanelState extends State<ConnectPanel> {
               controller: controller,
               focusNode: focusNode,
               onSubmitted: (_) => _submit(),
+              onScan: widget.onScan == null
+                  ? null
+                  : () {
+                      _idFocusNode.unfocus();
+                      widget.onScan!();
+                    },
             ),
           ],
         );
@@ -249,12 +259,14 @@ class _ConnectAddressField extends StatefulWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
   final ValueChanged<String>? onSubmitted;
+  final VoidCallback? onScan;
 
   const _ConnectAddressField({
     Key? key,
     required this.controller,
     required this.focusNode,
     this.onSubmitted,
+    this.onScan,
   }) : super(key: key);
 
   @override
@@ -344,7 +356,7 @@ class _ConnectAddressFieldState extends State<_ConnectAddressField> {
                     inputFormatters: [IDTextInputFormatter()],
                     onSubmitted: widget.onSubmitted,
                     decoration: InputDecoration(
-                      hintText: 'tc… 地址、TAILDESK: 配对码或 IP',
+                      hintText: '9 位短 ID、tc… 地址、TAILDESK: 配对码或 IP',
                       hintStyle: TdFont.body.copyWith(color: p.muted),
                       isDense: true,
                       isCollapsed: true,
@@ -358,6 +370,20 @@ class _ConnectAddressFieldState extends State<_ConnectAddressField> {
                     ),
                   ),
                 ),
+                if (widget.onScan != null) ...[
+                  const SizedBox(width: 6),
+                  IconButton(
+                    key: const ValueKey('taildesk-connect-scan'),
+                    tooltip: '扫一扫',
+                    onPressed: widget.onScan,
+                    visualDensity: VisualDensity.compact,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 34, height: 34),
+                    padding: EdgeInsets.zero,
+                    icon: Icon(Icons.qr_code_scanner_rounded,
+                        size: 20, color: p.accentInk),
+                  ),
+                ],
               ],
             ),
           ),

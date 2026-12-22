@@ -200,7 +200,7 @@ class MainFlutterWindow: NSWindow {
     }
 
     public func setMethodHandler(registrar: FlutterPluginRegistrar) {
-        let channel = FlutterMethodChannel(name: "com.runseal.sealdesk/host", binaryMessenger: registrar.messenger)
+        let channel = FlutterMethodChannel(name: "com.runseal.taildesk/host", binaryMessenger: registrar.messenger)
         channel.setMethodCallHandler({
             (call, result) -> Void in
                 switch call.method {

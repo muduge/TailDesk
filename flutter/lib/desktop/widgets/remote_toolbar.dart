@@ -10,6 +10,8 @@ import 'package:taildesk/common/widgets/toolbar.dart';
 import 'package:taildesk/models/chat_model.dart';
 import 'package:taildesk/models/state_model.dart';
 import 'package:taildesk/consts.dart';
+import 'package:taildesk/desktop/ui/tokens.dart';
+import 'package:taildesk/desktop/ui/widgets/common.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:provider/provider.dart';
@@ -325,37 +327,52 @@ class ToolbarState {
   }
 }
 
+/// 远程会话窗口工具栏的配色与尺寸。
+///
+/// TailDesk 视觉：白底纸卡 + hairline 边 + 金色（#EFB348）强调。
+/// 旧字段名（blueColor / inactiveColor / redColor）保留，只把取值换成
+/// TailDesk 令牌，避免改动几十处调用点的语义：
+///   * blueColor    -> 强调色（金），语义「开启 / 主色」
+///   * inactiveColor-> 纸白，语义「普通状态」
+///   * redColor     -> 警示红，用于断开 / 录制中 / 通话等待
 class _ToolbarTheme {
-  static const Color blueColor = MyTheme.button;
-  static const Color hoverBlueColor = MyTheme.accent;
-  static Color inactiveColor = Colors.grey[800]!;
-  static Color hoverInactiveColor = Colors.grey[850]!;
+  // ---- TailDesk 令牌（与 lib/desktop/ui/tokens.dart 的 TdPalette.light 对齐）
+  static const Color paper = Color(0xFFFFFFFF);
+  static const Color paperHover = Color(0xFFFFF9EF);
+  static const Color accent = Color(0xFFEFB348);
+  static const Color accentHover = Color(0xFFC4933B);
+  static const Color danger = Color(0xFFDC2626);
+  static const Color dangerHover = Color(0xFFB91C1C);
+  static const Color ink = Color(0xFF141210);
 
-  static const Color redColor = Colors.redAccent;
-  static const Color hoverRedColor = Colors.red;
+  // ---- 兼容旧命名的别名（语义：强调 / 警示）
+  static const Color blueColor = accent;
+  static const Color hoverBlueColor = accentHover;
+  static const Color redColor = danger;
+  static const Color hoverRedColor = dangerHover;
+
   // kMinInteractiveDimension
   static const double height = 20.0;
   static const double dividerHeight = 12.0;
 
   static const double buttonSize = 32;
-  static const double buttonHMargin = 2;
+  static const double buttonHMargin = 4;
   static const double buttonVMargin = 6;
-  static const double iconRadius = 8;
-  static const double elevation = 3;
+  static const double iconSize = 19;
+  static const double iconRadius = 10;
+  static const double elevation = 2;
 
   static double dividerSpaceToAction = isWindows ? 8 : 14;
 
-  static double menuBorderRadius = isWindows ? 5.0 : 7.0;
+  static double menuBorderRadius = 10;
   static EdgeInsets menuPadding = isWindows
       ? EdgeInsets.fromLTRB(4, 12, 4, 12)
       : EdgeInsets.fromLTRB(6, 14, 6, 14);
-  static const double menuButtonBorderRadius = 3.0;
+  static const double menuButtonBorderRadius = 8.0;
 
-  static Color borderColor(BuildContext context) =>
-      MyTheme.color(context).border3 ?? MyTheme.border;
-
-  static Color? dividerColor(BuildContext context) =>
-      MyTheme.color(context).divider;
+  static TdPalette palette(BuildContext context) => TdPalette.of(context);
+  static Color borderColor(BuildContext context) => palette(context).line;
+  static Color? dividerColor(BuildContext context) => palette(context).line;
 
   static MenuStyle defaultMenuStyle(BuildContext context) => MenuStyle(
         side: MaterialStateProperty.all(BorderSide(
@@ -389,6 +406,22 @@ class _ToolbarTheme {
 }
 
 typedef DismissFunc = void Function();
+
+/// 链路类型 -> 状态胶囊色调：直连（P2P / 局域网）绿色，中继琥珀色，
+/// 探测中中性灰，未验证身份红色。
+int _connectionPillTone(String streamType) {
+  switch (streamType) {
+    case 'Tailcat/P2P':
+    case 'LAN':
+      return TdTone.online;
+    case 'Tailcat/DERP':
+      return TdTone.busy;
+    case 'Direct':
+      return TdTone.danger;
+    default:
+      return TdTone.neutral;
+  }
+}
 
 class RemoteMenuEntry {
   static MenuEntryButton<String> insertLock(
@@ -695,6 +728,11 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       if (hide.value) {
         return const SizedBox.shrink();
       }
+      // 顶部一体化栏模式：经典浮动工具栏默认不显示，功能入口在控制中心。
+      // 仍可通过控制中心「窗口 → 经典浮动工具栏」打开。
+      if (!stateGlobal.legacyToolbar.value) {
+        return const SizedBox.shrink();
+      }
       final edge = _edge.value;
       final isHorizontal = _isHorizontalEdge(edge);
 
@@ -809,11 +847,15 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
         final streamType = ConnectionTypeState.find(widget.id).stream_type.value;
         final label = tailDeskConnectionLabel(streamType);
         if (label == null) return const SizedBox.shrink();
+        // 「P2P 直连 / DERP 中继」统一用状态胶囊，颜色按链路类型给语义色。
         return Tooltip(
           message: translate(tailDeskConnectionDescription(streamType)!),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(translate(label)),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: StatusPill(
+              label: translate(label),
+              tone: _connectionPillTone(streamType),
+            ),
           ),
         );
       }));
@@ -865,7 +907,9 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
     }
     if (!isWeb) toolbarItems.add(_RecordMenu());
     toolbarItems.add(_CloseMenu(id: widget.id));
-    final toolbarBorderRadius = BorderRadius.all(Radius.circular(4.0));
+    // 纸卡圆角与 TailDesk 控件圆角一致（10）。
+    final toolbarBorderRadius =
+        BorderRadius.all(Radius.circular(TdSpace.btnRadius));
     // innerAxis: how the toolbar icons themselves flow.
     // outerAxis: how the toolbar block and the handle stack against each other
     // (perpendicular to the dock edge, so the handle hangs off the interior face).
@@ -878,11 +922,7 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       elevation: _ToolbarTheme.elevation,
       shadowColor: MyTheme.color(context).shadow,
       borderRadius: toolbarBorderRadius,
-      color: Theme.of(context)
-          .menuBarTheme
-          .style
-          ?.backgroundColor
-          ?.resolve(MaterialState.values.toSet()),
+      color: TdPalette.of(context).surface,
       child: SingleChildScrollView(
         scrollDirection: innerAxis,
         child: Theme(
@@ -956,11 +996,7 @@ class _PinMenu extends StatelessWidget {
         assetName: state.pin ? "assets/pinned.svg" : "assets/unpinned.svg",
         tooltip: state.pin ? 'Unpin Toolbar' : 'Pin Toolbar',
         onPressed: state.switchPin,
-        color:
-            state.pin ? _ToolbarTheme.blueColor : _ToolbarTheme.inactiveColor,
-        hoverColor: state.pin
-            ? _ToolbarTheme.hoverBlueColor
-            : _ToolbarTheme.hoverInactiveColor,
+        active: state.pin,
       ),
     );
   }
@@ -978,12 +1014,7 @@ class _MobileActionMenu extends StatelessWidget {
           tooltip: 'Mobile Actions',
           onPressed: () => ffi.dialogManager.setMobileActionsOverlayVisible(
               !ffi.dialogManager.mobileActionsOverlayVisible.value),
-          color: ffi.dialogManager.mobileActionsOverlayVisible.isTrue
-              ? _ToolbarTheme.blueColor
-              : _ToolbarTheme.inactiveColor,
-          hoverColor: ffi.dialogManager.mobileActionsOverlayVisible.isTrue
-              ? _ToolbarTheme.hoverBlueColor
-              : _ToolbarTheme.hoverInactiveColor,
+          active: ffi.dialogManager.mobileActionsOverlayVisible.isTrue,
         ));
   }
 }
@@ -1036,8 +1067,6 @@ class _MainMonitorSwitchButton extends StatelessWidget {
 
       return _IconMenuButton(
         tooltip: cycle.tooltip,
-        color: _ToolbarTheme.blueColor,
-        hoverColor: _ToolbarTheme.hoverBlueColor,
         onPressed: cycle.next,
         icon: SizedBox(
           width: _ToolbarTheme.buttonSize,
@@ -1048,7 +1077,7 @@ class _MainMonitorSwitchButton extends StatelessWidget {
               SvgPicture.asset(
                 'assets/display_switcher.svg',
                 colorFilter:
-                    const ColorFilter.mode(Colors.white, BlendMode.srcIn),
+                    const ColorFilter.mode(_ToolbarTheme.ink, BlendMode.srcIn),
                 width: _ToolbarTheme.buttonSize,
                 height: _ToolbarTheme.buttonSize,
               ),
@@ -1056,7 +1085,7 @@ class _MainMonitorSwitchButton extends StatelessWidget {
                 label,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  color: Colors.black,
+                  color: Colors.white,
                   fontSize: 11,
                   height: 1,
                   fontWeight: FontWeight.bold,
@@ -1152,9 +1181,7 @@ class _MonitorMenu extends StatelessWidget {
   buildOneMonitorButton(i, curDisplay) => Text(
         '${i + 1}',
         style: TextStyle(
-          color: i == curDisplay
-              ? _ToolbarTheme.blueColor
-              : _ToolbarTheme.inactiveColor,
+          color: i == curDisplay ? _ToolbarTheme.accent : Colors.white,
           fontSize: 12,
           fontWeight: FontWeight.bold,
         ),
@@ -1183,12 +1210,7 @@ class _MonitorMenu extends StatelessWidget {
             hMargin: isMulti ? null : 6,
             vMargin: isMulti ? null : 12,
             topLevel: false,
-            color: i == display.value
-                ? _ToolbarTheme.blueColor
-                : _ToolbarTheme.inactiveColor,
-            hoverColor: i == display.value
-                ? _ToolbarTheme.hoverBlueColor
-                : _ToolbarTheme.hoverInactiveColor,
+            active: i == display.value,
             width: isAllMonitors ? width.value : null,
             icon: isAllMonitors
                 ? monitorsIcon
@@ -1201,8 +1223,8 @@ class _MonitorMenu extends StatelessWidget {
                       children: [
                         SvgPicture.asset(
                           "assets/screen.svg",
-                          colorFilter:
-                              ColorFilter.mode(Colors.white, BlendMode.srcIn),
+                          colorFilter: const ColorFilter.mode(
+                              _ToolbarTheme.ink, BlendMode.srcIn),
                         ),
                         Obx(() => buildOneMonitorButton(i, display.value)),
                       ],
@@ -1265,7 +1287,7 @@ class _MonitorMenu extends StatelessWidget {
               style: TextStyle(
                 color: display.value == i
                     ? activeTextColor
-                    : _ToolbarTheme.inactiveColor,
+                    : _ToolbarTheme.ink,
                 fontSize: fontSize,
                 fontWeight: FontWeight.bold,
               ),
@@ -2196,7 +2218,7 @@ class _RectValueThumbShape extends SliderComponentShape {
     );
     final Color? evaluatedColor = colorTween.evaluate(enableAnimation);
     final Color? thumbColor = sliderTheme.thumbColor;
-    final Color fillColor = evaluatedColor ?? thumbColor ?? Colors.blueAccent;
+    final Color fillColor = evaluatedColor ?? thumbColor ?? _ToolbarTheme.accent;
 
     final RRect rrect = RRect.fromRectAndRadius(
       Rect.fromCenter(center: center, width: width, height: height),
@@ -2964,8 +2986,7 @@ class _VoiceCallMenu extends StatelessWidget {
             return _IconSubmenuButton(
               tooltip: 'Voice call',
               svg: 'assets/voice_call.svg',
-              color: _ToolbarTheme.blueColor,
-              hoverColor: _ToolbarTheme.hoverBlueColor,
+              active: true,
               menuChildrenGetter: menuChildrenGetter,
               ffi: ffi,
             );
@@ -3031,12 +3052,70 @@ class _CloseMenu extends StatelessWidget {
   }
 }
 
+/// 工具栏图标按钮的统一外观。
+///
+/// 普通态：纸白底 + hairline 边 + 深色图标；
+/// hover：金色淡底 + 金色描边 + 金色墨（#83622A）；
+/// 开启态（active）：金色淡底 + 金色描边；
+/// 警示态（断开 / 录制中）：红字红边，hover 淡红底 —— 保持红色警示但样式统一。
+class _ToolbarButtonSkin {
+  final Color bg;
+  final Color border;
+  final Color ink;
+  const _ToolbarButtonSkin(this.bg, this.border, this.ink);
+
+  static _ToolbarButtonSkin of(
+    BuildContext context, {
+    required bool hover,
+    required bool active,
+    required bool danger,
+  }) {
+    final p = TdPalette.of(context);
+    if (danger) {
+      return _ToolbarButtonSkin(
+        hover ? p.dangerBg : p.surface,
+        hover ? p.danger : p.danger.withOpacity(0.45),
+        p.danger,
+      );
+    }
+    if (active) {
+      return _ToolbarButtonSkin(
+        hover ? Color.lerp(p.accentSoft, p.accent, 0.28)! : p.accentSoft,
+        p.accentLine,
+        p.accentInk,
+      );
+    }
+    return _ToolbarButtonSkin(
+      hover ? p.hover : p.surface,
+      hover ? p.accentLine : p.line,
+      hover ? p.accentInk : p.text2,
+    );
+  }
+
+  /// 图标盒：圆角 10、1px hairline 边、图标居中。
+  Widget box(Widget child) => Material(
+        type: MaterialType.transparency,
+        child: Container(
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(_ToolbarTheme.iconRadius),
+            border: Border.all(color: border, width: 1),
+          ),
+          alignment: Alignment.center,
+          child: child,
+        ),
+      );
+}
+
 class _IconMenuButton extends StatefulWidget {
   final String? assetName;
   final Widget? icon;
   final String tooltip;
   final Color color;
   final Color hoverColor;
+
+  /// 是否为「开启」态（金色淡底）。默认 false = 普通白底按钮。
+  final bool active;
   final VoidCallback? onPressed;
   final double? hMargin;
   final double? vMargin;
@@ -3047,8 +3126,9 @@ class _IconMenuButton extends StatefulWidget {
     this.assetName,
     this.icon,
     required this.tooltip,
-    required this.color,
-    required this.hoverColor,
+    this.color = _ToolbarTheme.paper,
+    this.hoverColor = _ToolbarTheme.paperHover,
+    this.active = false,
     required this.onPressed,
     this.hMargin,
     this.vMargin,
@@ -3066,12 +3146,18 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
   @override
   Widget build(BuildContext context) {
     assert(widget.assetName != null || widget.icon != null);
+    final skin = _ToolbarButtonSkin.of(
+      context,
+      hover: hover,
+      active: widget.active,
+      danger: widget.color == _ToolbarTheme.danger,
+    );
     final icon = widget.icon ??
         SvgPicture.asset(
           widget.assetName!,
-          colorFilter: ColorFilter.mode(Colors.white, BlendMode.srcIn),
-          width: _ToolbarTheme.buttonSize,
-          height: _ToolbarTheme.buttonSize,
+          colorFilter: ColorFilter.mode(skin.ink, BlendMode.srcIn),
+          width: _ToolbarTheme.iconSize,
+          height: _ToolbarTheme.iconSize,
         );
     var button = SizedBox(
       width: widget.width ?? _ToolbarTheme.buttonSize,
@@ -3087,15 +3173,7 @@ class _IconMenuButtonState extends State<_IconMenuButton> {
           onPressed: widget.onPressed,
           child: Tooltip(
             message: translate(widget.tooltip),
-            child: Material(
-                type: MaterialType.transparency,
-                child: Ink(
-                    decoration: BoxDecoration(
-                      borderRadius:
-                          BorderRadius.circular(_ToolbarTheme.iconRadius),
-                      color: hover ? widget.hoverColor : widget.color,
-                    ),
-                    child: icon)),
+            child: skin.box(icon),
           )),
     ).marginSymmetric(
         horizontal: widget.hMargin ?? _ToolbarTheme.buttonHMargin,
@@ -3118,6 +3196,9 @@ class _IconSubmenuButton extends StatefulWidget {
   final Widget? icon;
   final Color color;
   final Color hoverColor;
+
+  /// 是否为「开启」态（金色淡底）。默认 false = 普通白底按钮。
+  final bool active;
   final List<Widget> Function(_IconSubmenuButtonState state) menuChildrenGetter;
   final MenuStyle? menuStyle;
   final FFI? ffi;
@@ -3128,8 +3209,9 @@ class _IconSubmenuButton extends StatefulWidget {
     this.svg,
     this.icon,
     required this.tooltip,
-    required this.color,
-    required this.hoverColor,
+    this.color = _ToolbarTheme.paper,
+    this.hoverColor = _ToolbarTheme.paperHover,
+    this.active = false,
     required this.menuChildrenGetter,
     this.ffi,
     this.menuStyle,
@@ -3151,12 +3233,18 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
   @override
   Widget build(BuildContext context) {
     assert(widget.svg != null || widget.icon != null);
+    final skin = _ToolbarButtonSkin.of(
+      context,
+      hover: hover,
+      active: widget.active,
+      danger: widget.color == _ToolbarTheme.danger,
+    );
     final icon = widget.icon ??
         SvgPicture.asset(
           widget.svg!,
-          colorFilter: ColorFilter.mode(Colors.white, BlendMode.srcIn),
-          width: _ToolbarTheme.buttonSize,
-          height: _ToolbarTheme.buttonSize,
+          colorFilter: ColorFilter.mode(skin.ink, BlendMode.srcIn),
+          width: _ToolbarTheme.iconSize,
+          height: _ToolbarTheme.iconSize,
         );
     final button = SizedBox(
         width: widget.width ?? _ToolbarTheme.buttonSize,
@@ -3170,15 +3258,7 @@ class _IconSubmenuButtonState extends State<_IconSubmenuButton> {
                 }),
             child: Tooltip(
                 message: translate(widget.tooltip),
-                child: Material(
-                    type: MaterialType.transparency,
-                    child: Ink(
-                        decoration: BoxDecoration(
-                          borderRadius:
-                              BorderRadius.circular(_ToolbarTheme.iconRadius),
-                          color: hover ? widget.hoverColor : widget.color,
-                        ),
-                        child: icon))),
+                child: skin.box(icon)),
             menuChildren: widget
                 .menuChildrenGetter(this)
                 .map((e) => _buildPointerTrackWidget(e, widget.ffi))

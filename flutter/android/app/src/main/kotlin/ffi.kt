@@ -11,11 +11,11 @@ import java.nio.ByteBuffer
 import org.json.JSONArray
 import org.json.JSONObject
 
-import com.runseal.sealdesk.RdClipboardManager
+import com.muduge.taildesk.RdClipboardManager
 
 object FFI {
     init {
-        System.loadLibrary("sealdesk")
+        System.loadLibrary("taildesk")
     }
 
     external fun init(ctx: Context)

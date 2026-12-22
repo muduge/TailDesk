@@ -35,6 +35,8 @@ lazy_static::lazy_static! {
 }
 
 fn initialize(app_dir: &str) {
+    // 仅被控便携版：必须在 init_log（会经 Config::path 算日志目录）之前设置。
+    crate::common::setup_host_only_portable();
     #[cfg(any(target_os = "android", target_os = "ios"))]
     {
         *config::APP_NAME.write().unwrap() = crate::tailcat::APP_NAME.to_owned();
@@ -2780,6 +2782,10 @@ pub fn main_set_common(_key: String, _value: String) {
 
 pub fn session_set_common(session_id: SessionID, key: String, value: String) {
     if let Some(s) = sessions::get_session_by_session_id(&session_id) {
+        if key == "start-view-only" && value == "Y" {
+            s.lc.write().unwrap().start_view_only = true;
+            return;
+        }
         if key == "continue-insecure-connection" {
             s.continue_insecure_connection(value == "Y");
             return;

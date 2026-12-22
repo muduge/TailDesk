@@ -1,4 +1,4 @@
-package com.runseal.sealdesk
+package com.muduge.taildesk
 
 import android.app.Activity
 import android.content.Intent

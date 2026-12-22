@@ -124,6 +124,8 @@ pub fn core_main() -> Option<CoreMainAction> {
     // Own name, so config, logs and IPC sockets never collide with a stock TailDesk: the two
     // cannot talk to each other anyway (no rendezvous server here).
     *hbb_common::config::APP_NAME.write().unwrap() = crate::tailcat::APP_NAME.to_owned();
+    // 仅被控便携版：配置/临时目录钉在 exe 同目录。必须早于任何配置读取。
+    crate::common::setup_host_only_portable();
     if !crate::common::global_init() {
         return None;
     }
@@ -347,7 +349,11 @@ pub fn core_main() -> Option<CoreMainAction> {
                 return Some(CoreMainAction::ExitFailure(error));
             }
         }
-        crate::platform::sync_login_autostart();
+        // 仅被控便携版不碰开机自启：U 盘场景不写注册表、不建快捷方式，
+        // 退出/拔盘即失效。
+        if !crate::common::is_host_only_build() {
+            crate::platform::sync_login_autostart();
+        }
         // `--control` / `--no-server` clear into this empty-arg path.
         // A `--tray` child sets host mode and starts the service, unless
         // stop-service or outgoing-only already told it not to.

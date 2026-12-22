@@ -37,14 +37,17 @@ impl RendezvousMediator {
 /// loopback-only listener. The separate sharing-gated LAN listener is managed by `crate::lan`.
 async fn tailcat_server(server: ServerPtr) {
     crate::tailcat::host::set_address(String::new());
+    let mut retry_secs: u64 = 10;
     loop {
         while !crate::tailcat::host::enabled() {
+            retry_secs = 10;
             sleep(0.1).await;
         }
         if !crate::tailcat::host::begin_start() {
             continue;
         }
-        accept_tailcat(server.clone()).await;
+        let mut served = false;
+        let stopped = accept_tailcat(server.clone(), &mut served).await;
         crate::tailcat::host::set_address(String::new());
         loop {
             match tokio::task::spawn_blocking(crate::tailcat::stop_serving).await {
@@ -55,65 +58,114 @@ async fn tailcat_server(server: ServerPtr) {
             sleep(1.).await;
         }
         crate::tailcat::host::set_running(false);
-        // Keep the failure visible until the user stops sharing to retry.
-        while crate::tailcat::host::enabled() && !crate::tailcat::host::start_error().is_empty() {
-            sleep(0.1).await;
+        if stopped || !crate::tailcat::host::enabled() {
+            retry_secs = 10;
+            continue;
         }
+        // Relay failures are retried with backoff (10s, 30s, 60s, then every
+        // 60s) instead of staying permanently failed. start_error is left
+        // empty so the UI shows starting/reconnecting rather than "启动失败";
+        // a successful serve (or a relay failover inside Go) restores the
+        // online state and publishes the current address.
+        if served {
+            retry_secs = 10;
+        }
+        log::error!("Tailcat relay unavailable; retrying in {retry_secs}s");
+        let mut waited_ms: u64 = 0;
+        while waited_ms < retry_secs * 1000 && crate::tailcat::host::enabled() {
+            sleep(0.2).await;
+            waited_ms += 200;
+        }
+        retry_secs = match retry_secs {
+            10 => 30,
+            30 => 60,
+            _ => 60,
+        };
     }
 }
 
-async fn accept_tailcat(server: ServerPtr) {
+async fn accept_tailcat(server: ServerPtr, served: &mut bool) -> bool {
     if !crate::tailcat::host::enabled() {
-        return;
+        return true;
     }
     let listener = match hbb_common::tokio::net::TcpListener::bind("127.0.0.1:0").await {
         Ok(l) => l,
         Err(err) => {
             log::error!("tailcat: loopback listen failed: {err}");
-            crate::tailcat::host::set_start_error(
-                "Local listener: unable to bind loopback port".to_owned(),
-            );
-            return;
+            crate::tailcat::host::log_start_failure("Local listener: unable to bind loopback port");
+            return false;
         }
     };
     let port = match listener.local_addr() {
         Ok(a) => a.port(),
         Err(err) => {
             log::error!("tailcat: {err}");
-            crate::tailcat::host::set_start_error(
-                "Local listener: unable to read loopback address".to_owned(),
-            );
-            return;
+            crate::tailcat::host::log_start_failure("Local listener: unable to read loopback address");
+            return false;
         }
     };
     let local_token = crate::tailcat::transport::local_token();
     if !crate::tailcat::host::enabled() {
-        return;
+        return true;
     }
-    match tokio::task::spawn_blocking(move || crate::tailcat::serve(port, &local_token)).await {
-        Ok(Ok(addr)) => {
+    let addr = match tokio::task::spawn_blocking(move || crate::tailcat::serve(port, &local_token)).await {
+        Ok(Ok(addr)) => addr,
+        Ok(Err(err)) => {
+            crate::tailcat::host::log_start_failure(&err.to_string());
+            log::error!("Tailcat initialization failed; retrying with relay failover");
+            return false;
+        }
+        Err(_) => {
+            crate::tailcat::host::log_start_failure("Initialization: transport task failed");
+            return false;
+        }
+    };
+    if !crate::tailcat::host::enabled() {
+        return true;
+    }
+    crate::tailcat::host::set_address(addr.clone());
+    let region = relay_region_label();
+    if region.is_empty() {
+        log::info!("Tailcat sharing ready");
+    } else {
+        log::info!("Tailcat sharing ready (relay region {region})");
+    }
+    *served = true;
+
+    // The Go watchdog can rebuild the tunnel on another DERP region; its
+    // address then changes and must be republished to the config option the
+    // host page and short-ID claim read.
+    let watcher = tokio::spawn(async move {
+        let mut published = addr;
+        loop {
+            sleep(2.).await;
             if !crate::tailcat::host::enabled() {
                 return;
             }
-            crate::tailcat::host::set_address(addr.clone());
-            log::info!("Tailcat sharing ready");
+            let current = match tokio::task::spawn_blocking(crate::tailcat::serve_addr).await {
+                Ok(current) => current,
+                Err(error) => {
+                    log::debug!("tailcat address watcher task: {error}");
+                    continue;
+                }
+            };
+            if !current.is_empty() && current != published {
+                let region = relay_region_label();
+                if region.is_empty() {
+                    log::info!("Tailcat relay switched; publishing updated address");
+                } else {
+                    log::info!("Tailcat relay switched; publishing updated address (relay region {region})");
+                }
+                published = current.clone();
+                crate::tailcat::host::set_address(current);
+            }
         }
-        Ok(Err(err)) => {
-            crate::tailcat::host::set_start_error(err.to_string());
-            log::error!("Tailcat initialization failed; waiting for retry");
-            return;
-        }
-        Err(_) => {
-            crate::tailcat::host::set_start_error(
-                "Initialization: transport task failed".to_owned(),
-            );
-            return;
-        }
-    }
+    });
     let handshakes = std::sync::Arc::new(tokio::sync::Semaphore::new(64));
     loop {
         if !crate::tailcat::host::enabled() {
-            return;
+            watcher.abort();
+            return true;
         }
         let accepted = tokio::select! {
             accepted = listener.accept() => accepted,
@@ -163,5 +215,28 @@ async fn accept_tailcat(server: ServerPtr) {
                 .await
             );
         });
+    }
+}
+
+/// Relay region label from the live Go status JSON, for diagnostic logs.
+fn relay_region_label() -> String {
+    let status = crate::tailcat::serve_status();
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&status) else {
+        return String::new();
+    };
+    let code = value
+        .get("region_code")
+        .and_then(|item| item.as_str())
+        .unwrap_or("")
+        .trim();
+    let id = value
+        .get("home_region")
+        .and_then(|item| item.as_i64())
+        .unwrap_or(0);
+    match (code.is_empty(), id == 0) {
+        (false, false) => format!("{code}, id {id}"),
+        (false, true) => code.to_owned(),
+        (true, false) => format!("id {id}"),
+        (true, true) => String::new(),
     }
 }

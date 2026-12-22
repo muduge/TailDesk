@@ -11,7 +11,10 @@ import 'package:taildesk/desktop/ui/widgets/common.dart';
 /// 页头状态胶囊读 [TailDeskHostStatus]（被控页每秒轮询写入），
 /// 与被控页显示同一份状态，不再自己读一次地址算「未共享」。
 class RemotePage extends StatelessWidget {
-  const RemotePage({Key? key}) : super(key: key);
+  /// 仅移动壳传入：连接面板显示「扫一扫」按钮（桌面不传，不影响桌面布局）。
+  final Future<void> Function()? onScan;
+
+  const RemotePage({Key? key, this.onScan}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +43,8 @@ class RemotePage extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
                   // ConnectPanel 内部用 Spacer 把「连接」按钮压到下面，需要确定高度。
-                  child: const SizedBox(height: 380, child: ConnectPanel()),
+                  child:
+                      SizedBox(height: 380, child: ConnectPanel(onScan: onScan)),
                 ),
               ),
             ),

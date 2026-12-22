@@ -33,7 +33,7 @@ extern bool gIsConnectionManager;
 // Flutter's Linux embedder doesn't deliver X11 button 8/9 events to Dart.
 // We intercept them via GDK and forward through a dedicated platform channel.
 
-static const char* kSideButtonChannelName = "com.runseal.sealdesk/side_buttons";
+static const char* kSideButtonChannelName = "com.runseal.taildesk/side_buttons";
 
 static gboolean on_side_button_event(GtkWidget* widget, GdkEventButton* event, gpointer user_data) {
   if (event->button != 8 && event->button != 9) {
@@ -112,11 +112,11 @@ static void my_application_activate(GApplication* application) {
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   gtk_window_set_decorated(window, FALSE);
-  // Load the installed SealDesk icon from the system theme.
+  // Load the installed TailDesk icon from the system theme.
   GtkIconTheme* theme = gtk_icon_theme_get_default();
   gint icons[4] = {256, 128, 64, 32};
   for (int i = 0; i < 4; i++) {
-    GdkPixbuf* icon = gtk_icon_theme_load_icon(theme, "com.runseal.sealdesk", icons[i], GTK_ICON_LOOKUP_NO_SVG, NULL);
+    GdkPixbuf* icon = gtk_icon_theme_load_icon(theme, "com.runseal.taildesk", icons[i], GTK_ICON_LOOKUP_NO_SVG, NULL);
     if (icon != nullptr) {
       gtk_window_set_icon(window, icon);
     }
@@ -142,11 +142,11 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "SealDesk");
+    gtk_header_bar_set_title(header_bar, "TailDesk");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "SealDesk");
+    gtk_window_set_title(window, "TailDesk");
   }
 
   // auto bdw = bitsdojo_window_from(window); // <--- add this line
@@ -182,7 +182,7 @@ static void my_application_activate(GApplication* application) {
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   self->host_channel = fl_method_channel_new(
     fl_engine_get_binary_messenger(fl_view_get_engine(view)),
-    "com.runseal.sealdesk/host",
+    "com.runseal.taildesk/host",
     FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(
     self->host_channel,

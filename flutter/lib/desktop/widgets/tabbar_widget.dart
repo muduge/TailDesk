@@ -33,6 +33,11 @@ class TabInfo {
   final String label;
   final IconData? selectedIcon;
   final IconData? unselectedIcon;
+
+  /// 自定义图标（例如 TailDesk 菱形品牌图）。给了它就优先于
+  /// [selectedIcon]/[unselectedIcon]，用于让会话窗口的标签页
+  /// 显示与品牌一致的最新图标。
+  final Widget? iconWidget;
   final bool closable;
   final VoidCallback? onTabCloseButton;
   final VoidCallback? onTap;
@@ -43,6 +48,7 @@ class TabInfo {
       required this.label,
       this.selectedIcon,
       this.unselectedIcon,
+      this.iconWidget,
       this.closable = true,
       this.onTabCloseButton,
       this.onTap,
@@ -255,6 +261,10 @@ class DesktopTab extends StatefulWidget {
   final Color? unSelectedTabBackgroundColor;
   final Color? selectedBorderColor;
 
+  /// 自定义顶部一体化栏。给了它就不再渲染内置标签栏（会话窗口的
+  /// 「顶部一体化栏」模式），由调用方自行提供整条 36px 栏。
+  final Widget? topBar;
+
   final DesktopTabController controller;
 
   final _scrollDebounce = Debouncer(delay: Duration(milliseconds: 50));
@@ -279,6 +289,7 @@ class DesktopTab extends StatefulWidget {
     this.selectedTabBackgroundColor,
     this.unSelectedTabBackgroundColor,
     this.selectedBorderColor,
+    this.topBar,
   }) : super(key: key);
 
   static RxString tablabelGetter(String peerId) {
@@ -538,6 +549,10 @@ class _DesktopTabState extends State<DesktopTab>
       Obx(() {
         if (stateGlobal.showTabBar.isTrue &&
             !(kUseCompatibleUiMode && isHideSingleItem())) {
+          final customTopBar = widget.topBar;
+          if (customTopBar != null) {
+            return customTopBar;
+          }
           final showBottomDivider = _showTabBarBottomDivider(tabType);
           return SizedBox(
             height: _kTabBarHeight,
@@ -1016,6 +1031,7 @@ class _ListView extends StatelessWidget {
                     tabType: controller.tabType,
                     selectedIcon: tab.selectedIcon,
                     unselectedIcon: tab.unselectedIcon,
+                    iconWidget: tab.iconWidget,
                     closable: tab.closable,
                     selected: state.value.selected,
                     onClose: () {
@@ -1053,6 +1069,9 @@ class _Tab extends StatefulWidget {
   final DesktopTabType tabType;
   final IconData? selectedIcon;
   final IconData? unselectedIcon;
+
+  /// 自定义图标（品牌菱形图），优先于 [selectedIcon]/[unselectedIcon]。
+  final Widget? iconWidget;
   final bool closable;
   final int selected;
   final Function() onClose;
@@ -1072,6 +1091,7 @@ class _Tab extends StatefulWidget {
     required this.tabType,
     this.selectedIcon,
     this.unselectedIcon,
+    this.iconWidget,
     this.tabBuilder,
     this.tabMenuBuilder,
     required this.closable,
@@ -1092,19 +1112,29 @@ class _TabState extends State<_Tab> with RestorationMixin {
   final RestorableBool restoreHover = RestorableBool(false);
 
   Widget _buildTabContent() {
-    bool showIcon =
-        widget.selectedIcon != null && widget.unselectedIcon != null;
+    final hasCustomIcon = widget.iconWidget != null;
+    bool showIcon = hasCustomIcon ||
+        (widget.selectedIcon != null && widget.unselectedIcon != null);
     bool isSelected = widget.index == widget.selected;
 
     final icon = Offstage(
         offstage: !showIcon,
-        child: Icon(
-          isSelected ? widget.selectedIcon : widget.unselectedIcon,
-          size: _kIconSize,
-          color: isSelected
-              ? MyTheme.tabbar(context).selectedTabIconColor
-              : MyTheme.tabbar(context).unSelectedTabIconColor,
-        ).paddingOnly(right: 5));
+        child: hasCustomIcon
+            ? Opacity(
+                // 未选中的标签压暗一点，保持与图标体系一致的层级感。
+                opacity: isSelected ? 1.0 : 0.62,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 5),
+                  child: widget.iconWidget,
+                ),
+              )
+            : Icon(
+                isSelected ? widget.selectedIcon : widget.unselectedIcon,
+                size: _kIconSize,
+                color: isSelected
+                    ? MyTheme.tabbar(context).selectedTabIconColor
+                    : MyTheme.tabbar(context).unSelectedTabIconColor,
+              ).paddingOnly(right: 5));
     final labelWidget = Obx(() {
       return ConstrainedBox(
           constraints: BoxConstraints(maxWidth: widget.maxLabelWidth ?? 200),

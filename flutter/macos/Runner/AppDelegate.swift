@@ -1,8 +1,8 @@
 import Cocoa
 import FlutterMacOS
 
-@_silgen_name("sealdesk_quit_from_app_menu")
-func sealdesk_quit_from_app_menu()
+@_silgen_name("taildesk_quit_from_app_menu")
+func taildesk_quit_from_app_menu()
 
 @main
 class AppDelegate: FlutterAppDelegate {
@@ -30,7 +30,7 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   @objc func quitFromApplicationMenu(_ sender: Any?) {
-      sealdesk_quit_from_app_menu()
+      taildesk_quit_from_app_menu()
   }
     
     override func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool {

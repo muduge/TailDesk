@@ -1,7 +1,8 @@
 import 'taildesk_pairing.dart';
+import 'taildesk_short_id_format.dart';
 import '../models/platform_model.dart';
 
-const kTailDeskHint = 'tc… / lan: / TAILDESK: pairing code';
+const kTailDeskHint = 'tc… / 9 位短 ID / lan: / TAILDESK: pairing code';
 const kTailDeskCompatChip = 'Compatible with RustDesk · Unencrypted';
 const kTailDeskEncryptedChip = 'Encrypted direct connection';
 const kTailDeskCompatHint = 'compat-lan-hint';
@@ -100,6 +101,15 @@ TailDeskConnectTarget parseTailDeskConnectInput(String raw, {int? now}) {
     return TailDeskConnectTarget(
       id: text,
       kind: 'ip',
+    );
+  }
+  // 9 位数字短 ID（允许夹空格 / 连字符）：先作为独立的 'shortid' 目标，
+  // 由连接入口异步解析为完整 tc 地址后再走原有连接流程。
+  final shortId = extractTailDeskShortId(text);
+  if (shortId != null) {
+    return TailDeskConnectTarget(
+      id: shortId,
+      kind: 'shortid',
     );
   }
   return const TailDeskConnectTarget(

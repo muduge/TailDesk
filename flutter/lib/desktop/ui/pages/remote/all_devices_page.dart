@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:taildesk/common.dart';
+import 'package:taildesk/common/device_online.dart';
 import 'package:taildesk/common/formatter/id_formatter.dart';
 import 'package:taildesk/desktop/cloud/taildesk_cloud_api.dart';
 import 'package:taildesk/desktop/pages/taildesk_main_page.dart'
@@ -155,25 +156,25 @@ class _AllDevicesPageState extends State<AllDevicesPage> {
       add(peer.id,
           name: peerName(peer),
           platform: peer.platform,
-          online: peer.online || cloudOnline(peer.id),
+          online: isPeerOnlineAnywhere(peer),
           tag: '最近');
     }
     for (final peer in gFFI.favoritePeersModel.peers) {
       add(peer.id,
           name: peerName(peer),
           platform: peer.platform,
-          online: peer.online || cloudOnline(peer.id),
+          online: isPeerOnlineAnywhere(peer),
           tag: '收藏');
     }
     for (final d in _cloud) {
       add(d.deviceId,
           name: d.name,
           platform: d.platform,
-          online: cloudOnline(d.deviceId));
+          online: isDeviceOnlineAnywhere(d.deviceId));
     }
     for (final a in _book) {
       add(a.deviceId,
-          name: a.name, platform: '', online: cloudOnline(a.deviceId));
+          name: a.name, platform: '', online: isDeviceOnlineAnywhere(a.deviceId));
     }
     if (_myId.isNotEmpty) {
       add(_myId,
@@ -339,6 +340,8 @@ class _AllDevicesPageState extends State<AllDevicesPage> {
         child: DeviceListItem(
           name: d.name,
           id: d.id,
+          // 完整 tailcat 地址太长，列表里不再显示第二行；详情页仍可查看复制。
+          showId: false,
           online: d.online,
           isSelf: d.isSelf,
           platform: d.platform,

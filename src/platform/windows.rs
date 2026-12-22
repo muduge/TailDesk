@@ -1256,6 +1256,64 @@ pub fn is_prelogin() -> bool {
     username.is_empty() || username == "SYSTEM"
 }
 
+fn open_desktop_wallpaper() -> ResultType<fs::File> {
+    if is_locked() {
+        bail!("locked desktop");
+    }
+    if is_root() {
+        use std::os::windows::io::{FromRawHandle, RawHandle};
+        extern "C" {
+            fn open_session_wallpaper(session: u32) -> RawHandle;
+        }
+        let session = get_current_process_session_id().ok_or(anyhow!("missing session"))?;
+        if session == 0 || is_session_locked_flag(session) != Some(false) {
+            bail!("no unlocked user session");
+        }
+        let handle = unsafe { open_session_wallpaper(session) };
+        if handle as isize == -1 || handle.is_null() {
+            bail!("session wallpaper unavailable");
+        }
+        return Ok(unsafe { fs::File::from_raw_handle(handle) });
+    }
+    let path = wallpaper::get().map_err(|e| anyhow!(e.to_string()))?;
+    if !matches!(Path::new(&path).components().next(), Some(Component::Prefix(p)) if matches!(p.kind(), Prefix::Disk(_))) {
+        bail!("no local wallpaper");
+    }
+    Ok(fs::File::open(path)?)
+}
+
+pub(crate) async fn desktop_wallpaper_preview() -> Option<Vec<u8>> {
+    fn thumbnail() -> ResultType<Vec<u8>> {
+        let file = open_desktop_wallpaper()?;
+        let mut bytes = Vec::new();
+        file.take(24 * 1024 * 1024 + 1).read_to_end(&mut bytes)?;
+        if bytes.len() > 24 * 1024 * 1024 {
+            bail!("wallpaper too large");
+        }
+        let reader = image::io::Reader::new(io::Cursor::new(&bytes)).with_guessed_format()?;
+        let (w, h) = reader.into_dimensions()?;
+        if u64::from(w) * u64::from(h) > 36_000_000 {
+            bail!("wallpaper resolution too high");
+        }
+        let preview = image::load_from_memory(&bytes)?.thumbnail(800, 450).to_rgb8();
+        let mut jpeg = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg, 78)
+            .encode_image(&preview)?;
+        if jpeg.len() > 192 * 1024 {
+            bail!("preview too large");
+        }
+        Ok(jpeg)
+    }
+
+    match tokio::task::spawn_blocking(thumbnail).await {
+        Ok(Ok(data)) => Some(data),
+        other => {
+            log::trace!("Wallpaper preview unavailable: {:?}", other);
+            None
+        }
+    }
+}
+
 pub fn is_locked() -> bool {
     let Some(session_id) = get_current_process_session_id() else {
         return false;

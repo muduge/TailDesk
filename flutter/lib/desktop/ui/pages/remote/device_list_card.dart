@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:taildesk/common.dart';
+import 'package:taildesk/common/device_online.dart';
 import 'package:taildesk/common/formatter/id_formatter.dart';
 import 'package:taildesk/common/taildesk_connect.dart';
 import 'package:taildesk/common/taildesk_connect_target.dart';
@@ -210,10 +211,7 @@ class _DeviceListCardState extends State<DeviceListCard> {
   /// TailDesk 没有中心 rendezvous 服务器，`peer.online`（RustDesk 的在线推送）
   /// 永远是 false，直接显示就会「明明在线却显示离线」。这里按可信来源判断：
   /// 局域网发现到了 / 云端心跳 120 秒内 / 对端自己报了在线。
-  bool _peerOnline(Peer peer) =>
-      peer.online ||
-      TailDeskLanDirectory.instance.match(peer.id) != null ||
-      TailDeskCloudApi.instance.isDeviceOnline(peer.id);
+  bool _peerOnline(Peer peer) => isPeerOnlineAnywhere(peer);
 
   String _shortTime(int millis) {
     final d = DateTime.fromMillisecondsSinceEpoch(millis);

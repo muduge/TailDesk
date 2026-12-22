@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:taildesk/common/taildesk_share_settings.dart';
 import 'package:taildesk/desktop/pages/taildesk_home_page.dart';
+import 'package:taildesk/desktop/ui/widgets/common.dart' show PageHeader;
 import 'package:taildesk/desktop/widgets/desktop_sidebar.dart';
 import 'package:taildesk/generated_bridge.dart';
 import 'package:taildesk/models/platform_model.dart';
@@ -23,6 +24,18 @@ class _Binding extends Fake implements TaildeskImpl {
 }
 
 void main() {
+  testWidgets('narrow header fits enlarged subtitle', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+        child: const Scaffold(body: SizedBox(width: 360, child: PageHeader(
+          title: '远程控制', subtitle: '填写对方的连接地址或配对码，发起远程协助',
+        ))),
+      ),
+    ));
+    expect(tester.takeException(), isNull);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
   platformFFI.setBindingForTesting(_Binding());
 

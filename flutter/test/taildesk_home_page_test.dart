@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:taildesk/common.dart' show buildPresetPasswordWarning;
 import 'package:taildesk/common/taildesk_pairing.dart';
 import 'package:taildesk/common/taildesk_qr_image.dart';
 import 'package:taildesk/desktop/pages/taildesk_home_page.dart';
@@ -19,6 +20,9 @@ import 'package:qr_flutter/qr_flutter.dart';
 const address = 'tcABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef_-';
 
 class _I18nBinding extends Fake implements TaildeskImpl {
+  @override
+  Future<bool> isPresetPassword({dynamic hint}) async => false;
+
   String language = 'zh';
 
   @override
@@ -83,6 +87,21 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final binding = _I18nBinding();
   platformFFI.setBindingForTesting(binding);
+  testWidgets('host refresh keeps connection details in place', (tester) async {
+    Widget card() => MaterialApp(
+          home: Column(children: [
+            buildPresetPasswordWarning(),
+            const Text('连接地址'),
+          ]),
+        );
+    await tester.pumpWidget(card());
+    await tester.pumpAndSettle();
+    final address = find.text('连接地址');
+    final position = tester.getTopLeft(address);
+    await tester.pumpWidget(card());
+    expect(tester.getTopLeft(address), position);
+  });
+
   String? clipboard;
   setUp(() {
     binding.language = 'zh';

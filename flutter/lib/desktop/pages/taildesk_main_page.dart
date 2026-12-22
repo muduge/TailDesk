@@ -3,11 +3,14 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:taildesk/common.dart';
+import 'package:taildesk/common/device_online.dart';
 import 'package:taildesk/common/formatter/id_formatter.dart';
 import 'package:taildesk/common/taildesk_share_settings.dart';
 import 'package:taildesk/consts.dart';
 import 'package:taildesk/desktop/cloud/taildesk_cloud_api.dart';
+import 'package:taildesk/desktop/cloud/taildesk_short_id.dart';
 import 'package:taildesk/desktop/cloud/taildesk_update.dart';
+import 'package:taildesk/desktop/host_only_mode.dart';
 import 'package:taildesk/desktop/ui/pages/host/host_page.dart';
 import 'package:taildesk/desktop/ui/pages/lan/lan_page.dart';
 import 'package:taildesk/desktop/ui/pages/remote/account_dialog.dart';
@@ -87,17 +90,29 @@ class _TailDeskMainPageState extends State<TailDeskMainPage>
   int _hoverNav = -1;
   bool _hoverUpdate = false;
 
+  /// 仅被控便携版：只显示「本机被控」+「设置」，不提供任何主动连接的入口。
+  /// 判定见 `desktop/host_only_mode.dart`（exe 名带 `_host`）。
+  late final bool _hostOnly = isHostOnlyMode;
+
   @override
   void initState() {
     super.initState();
     _controller = widget.controller ?? TailDeskMainController();
     _ownsController = widget.controller == null;
+    // 仅被控模式启动直接落在「本机被控」页（索引 2），在监听器注册前设好。
+    if (_hostOnly) {
+      _controller.nav.value = 2;
+    }
     _controller.nav.addListener(_onNavChanged);
     WidgetsBinding.instance.addObserver(this);
     _registerServiceState();
     _startHeartbeat();
+    // 桌面端启动即尝试领取本机短 ID（未登录 / 无地址 / 云端不可达时静默跳过，
+    // 保留本地旧值；登录成功后由 TailDeskShortId 监听云端状态变化自动重试）。
+    TailDeskShortId.instance.ensureClaimed();
     // 启动后自动检查一次软件更新（受设置里「启动时检查更新」开关控制）。
-    if (mainGetLocalBoolOptionSync(kOptionEnableCheckUpdate)) {
+    // 仅被控便携版跟着 U 盘走、靠整体替换升级，不做更新检查。
+    if (!_hostOnly && mainGetLocalBoolOptionSync(kOptionEnableCheckUpdate)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         TailDeskUpdate.instance.check();
       });
@@ -222,20 +237,27 @@ class _TailDeskMainPageState extends State<TailDeskMainPage>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _logo(p),
-          const _SideGroupLabel('远程协助'),
-          _navItem(0, Icons.desktop_windows_outlined, '远程控制', p),
-          _navItem(1, Icons.star_border_rounded, '收藏设备', p),
-          const SizedBox(height: 6),
-          _navItem(2, Icons.shield_outlined, '本机被控', p),
-          _navItem(3, Icons.wifi_tethering, '附近设备', p),
-          const SizedBox(height: 10),
-          // 「我的设备」分组放在侧栏最下：最近设备（在线优先）+ 全部设备入口。
-          Expanded(
-            child: AnimatedBuilder(
-              animation: gFFI.recentPeersModel,
-              builder: (context, _) => _sideDevices(TdPalette.of(context)),
+          if (_hostOnly) ...[
+            // 仅被控版：没有「远程控制 / 收藏设备 / 附近设备 / 全部设备 / 设备详情」，
+            // 侧栏只留本机被控与设置。
+            const _SideGroupLabel('本机被控'),
+            _navItem(2, Icons.shield_outlined, '本机被控', p),
+          ] else ...[
+            const _SideGroupLabel('远程协助'),
+            _navItem(0, Icons.desktop_windows_outlined, '远程控制', p),
+            _navItem(1, Icons.star_border_rounded, '收藏设备', p),
+            const SizedBox(height: 6),
+            _navItem(2, Icons.shield_outlined, '本机被控', p),
+            _navItem(3, Icons.wifi_tethering, '附近设备', p),
+            const SizedBox(height: 10),
+            // 「我的设备」分组放在侧栏最下：最近设备（在线优先）+ 全部设备入口。
+            Expanded(
+              child: AnimatedBuilder(
+                animation: gFFI.recentPeersModel,
+                builder: (context, _) => _sideDevices(TdPalette.of(context)),
+              ),
             ),
-          ),
+          ],
           // 发现新版本时的侧栏提示（点一下直接打开安装包下载）。
           AnimatedBuilder(
             animation: TailDeskUpdate.instance,
@@ -265,7 +287,8 @@ class _TailDeskMainPageState extends State<TailDeskMainPage>
         ? e.alias
         : (e.hostname.isNotEmpty ? e.hostname : formatID(e.id));
     peers.sort((a, b) {
-      if (a.online != b.online) return a.online ? -1 : 1;
+      final ao = isPeerOnlineAnywhere(a), bo = isPeerOnlineAnywhere(b);
+      if (ao != bo) return ao ? -1 : 1;
       return labelOf(a).toLowerCase().compareTo(labelOf(b).toLowerCase());
     });
     final shown = peers.take(12).toList(growable: false);
@@ -300,7 +323,7 @@ class _TailDeskMainPageState extends State<TailDeskMainPage>
                         id: peer.id,
                         name: name,
                         platform: peer.platform,
-                        online: peer.online,
+                        online: isPeerOnlineAnywhere(peer),
                       );
                       _controller.nav.value = 5;
                     },
@@ -316,7 +339,9 @@ class _TailDeskMainPageState extends State<TailDeskMainPage>
                           PlatformMark(
                             platform: peer.platform,
                             size: 19,
-                            color: peer.online ? p.accentInk : p.muted,
+                            color: isPeerOnlineAnywhere(peer)
+                                ? p.accentInk
+                                : p.muted,
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -378,7 +403,8 @@ class _TailDeskMainPageState extends State<TailDeskMainPage>
 
   Widget _updateEntry(TdPalette p) {
     final up = TailDeskUpdate.instance;
-    if (!up.hasUpdate) return const SizedBox.shrink();
+    // 仅被控便携版不提供更新入口（整体替换文件夹升级）。
+    if (_hostOnly || !up.hasUpdate) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       child: MouseRegion(
@@ -509,18 +535,38 @@ class _TailDeskMainPageState extends State<TailDeskMainPage>
   Widget _logo(TdPalette p) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 18),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Image.asset('assets/icon_gold.png', width: 30, height: 30),
-          const SizedBox(width: 10),
-          Text(
-            'TailDesk',
-            style: TdFont.panelTitle.copyWith(
-              color: p.text,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-            ),
+          Row(
+            children: [
+              Image.asset('assets/icon_gold.png', width: 30, height: 30),
+              const SizedBox(width: 10),
+              Text(
+                'TailDesk',
+                style: TdFont.panelTitle.copyWith(
+                  color: p.text,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ],
           ),
+          // 仅被控版的标识，让人一眼看出这是「只被控」的产物。
+          if (_hostOnly) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: p.accentSoft,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '仅被控模式',
+                style: TdFont.pill.copyWith(color: p.accentInk),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -563,8 +609,11 @@ class _TailDeskMainPageState extends State<TailDeskMainPage>
                 Text(
                   label,
                   style: TdFont.nav.copyWith(
+                    fontFamily: isWindows ? 'Microsoft YaHei UI' : null,
                     color: active ? p.accentInk : p.text2,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    fontWeight: isWindows
+                        ? (active ? FontWeight.w700 : FontWeight.w400)
+                        : (active ? FontWeight.w600 : FontWeight.w500),
                   ),
                 ),
               ],
@@ -578,24 +627,32 @@ class _TailDeskMainPageState extends State<TailDeskMainPage>
   // -------------------------------------------------------------- 内容
 
   Widget _content() {
-    // IndexedStack 让四个页面的状态在切换时保留（滚动位置、输入框内容、
-    // 安全页的解锁态），代价是四页同时构建。设置页有惰性构建，可以接受。
+    // IndexedStack 让各页面的状态在切换时保留（滚动位置、输入框内容、
+    // 安全页的解锁态），代价是同时构建。设置页有惰性构建，可以接受。
+    final pages = <Widget>[
+      const RemotePage(),
+      const FavoritesPage(),
+      // 被控页的两个上层入口在这里透传下去，页面本身不再 import 这两个实现。
+      HostPage(
+        onOpenSettings: widget.onOpenSettings,
+        openSetPassword: widget.openSetPassword,
+      ),
+      const LanPage(),
+      const AllDevicesPage(),
+      const DeviceDetailPage(),
+      SettingsPage(selectedTab: _controller.settingsTab),
+    ];
+    // 仅被控模式：索引位保持不变（本机被控=2、设置=6），其余位置放空占位，
+    // 既不初始化那些页面，也不怕任何残留的导航调用把索引指过去。
+    if (_hostOnly) {
+      for (var i = 0; i < pages.length; i++) {
+        if (i != 2 && i != 6) pages[i] = const SizedBox.shrink();
+      }
+    }
     return IndexedStack(
       index: _nav,
       sizing: StackFit.expand,
-      children: [
-        const RemotePage(),
-        const FavoritesPage(),
-        // 被控页的两个上层入口在这里透传下去，页面本身不再 import 这两个实现。
-        HostPage(
-          onOpenSettings: widget.onOpenSettings,
-          openSetPassword: widget.openSetPassword,
-        ),
-        const LanPage(),
-        const AllDevicesPage(),
-        const DeviceDetailPage(),
-        SettingsPage(selectedTab: _controller.settingsTab),
-      ],
+      children: pages,
     );
   }
 }

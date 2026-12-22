@@ -1,4 +1,4 @@
-package com.runseal.sealdesk
+package com.muduge.taildesk
 
 import android.app.Application
 import android.util.Log

@@ -931,7 +931,7 @@ class _AccountDialogState extends State<AccountDialog> {
           ),
         ),
         const SizedBox(height: 16),
-        _totpSection(p),
+        // 双因素认证仅用于管理员后台；普通客户端账号不需要在 App 里绑定 TOTP，这里不展示。
         const SizedBox(height: 16),
         TdButton(
           label: _busy ? '正在退出…' : '退出登录',

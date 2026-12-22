@@ -123,6 +123,84 @@ pub fn global_init() -> bool {
     true
 }
 
+/// 仅被控（host-only）便携版判定：exe 文件名里带 `_host` / `-host`，
+/// 例如 `taildesk_host.exe`。普通安装版（`taildesk.exe`）判定为 false，
+/// 行为与以前完全一致；两种模式可以同时存在于同一台机器上。
+pub fn is_host_only_build() -> bool {
+    static CACHE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *CACHE.get_or_init(|| {
+        let Ok(exe) = std::env::current_exe() else {
+            return false;
+        };
+        let name = exe
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default()
+            .to_lowercase();
+        name.contains("_host") || name.contains("-host")
+    })
+}
+
+/// 仅被控便携版初始化：把配置根目录与临时目录都钉在 exe 同目录，
+/// 并给 Flutter 侧暴露一个只存在于内存里的 `host-only` local option。
+///
+/// 幂等；必须在任何一次配置读取之前调用（`CONFIG` / `LOCAL_CONFIG` 是
+/// lazy_static，先读一次就按旧路径加载过了），所以放在 `core_main` 与
+/// `flutter_ffi::initialize` 的最前面。
+pub fn setup_host_only_portable() {
+    static DONE: std::sync::OnceLock<()> = std::sync::OnceLock::new();
+    if DONE.get().is_some() {
+        return;
+    }
+    DONE.set(()).ok();
+    if !is_host_only_build() {
+        return;
+    }
+    // host-only 只存在于内存里，不落盘：UI 改不到，也不会写进安装版的配置。
+    config::OVERWRITE_LOCAL_SETTINGS
+        .write()
+        .unwrap()
+        .insert("host-only".to_owned(), "Y".to_owned());
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Some(exe_dir) = exe.parent() else {
+        return;
+    };
+    // 配置根目录：<exe>\data。写不进去（只读介质 / 权限不足）就退回系统默认目录，
+    // 保证程序还能跑起来，只是不再"便携"。
+    let data_dir = exe_dir.join("data");
+    if writable_dir(&data_dir) {
+        config::Config::set_portable_dir(Some(data_dir));
+    } else {
+        log::warn!(
+            "portable data dir is not writable, fall back to system config dir: {}",
+            data_dir.display()
+        );
+    }
+    // 临时文件也不要落到系统盘：<exe>\tmp，本进程与子进程都生效。
+    let tmp_dir = exe_dir.join("tmp");
+    if writable_dir(&tmp_dir) {
+        std::env::set_var("TMP", &tmp_dir);
+        std::env::set_var("TEMP", &tmp_dir);
+    }
+}
+
+/// 目录可写性探测：能建目录 + 能写一个探针文件。
+fn writable_dir(dir: &std::path::Path) -> bool {
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(".write-test");
+    match std::fs::write(&probe, b"1") {
+        Ok(_) => {
+            let _ = std::fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
 pub fn global_clean() {}
 
 #[inline]
@@ -1048,6 +1126,11 @@ fn software_update_check_enabled() -> bool {
 
 pub fn check_software_update() {
     if is_custom_client() {
+        return;
+    }
+    // 仅被控便携版不做更新检查：它跟着 U 盘走，由用户整体替换文件夹升级，
+    // 不去云上拉安装包，也就不会往 exe 目录里落临时安装文件。
+    if is_host_only_build() {
         return;
     }
     if !software_update_check_enabled() {

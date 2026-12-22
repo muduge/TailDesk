@@ -277,7 +277,7 @@ class TailDeskCloudApi extends ChangeNotifier {
   List<CloudDevice> get devicesSync => _deviceCache;
 
   /// 某台设备是否最近在线（云端心跳 120 秒内上报过）。
-  bool isDeviceOnline(String deviceId, {int windowMs = 120000}) {
+  bool isDeviceOnline(String deviceId, {int windowMs = 180000}) {
     final now = DateTime.now().millisecondsSinceEpoch;
     for (final d in _deviceCache) {
       if (d.deviceId == deviceId) {

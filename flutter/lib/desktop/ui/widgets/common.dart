@@ -106,7 +106,7 @@ class PageHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = TdPalette.of(context);
     return Container(
-      height: TdSpace.headerH,
+      constraints: const BoxConstraints(minHeight: TdSpace.headerH),
       padding: const EdgeInsets.fromLTRB(
           TdSpace.page, TdSpace.pageTop, TdSpace.page, 0),
       child: Row(

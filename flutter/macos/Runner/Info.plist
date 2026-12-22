@@ -29,6 +29,7 @@
 			<string>com.runseal.sealdesk</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>taildesk</string>
 				<string>sealdesk</string>
 			</array>
 		</dict>

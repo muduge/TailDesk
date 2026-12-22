@@ -91,6 +91,14 @@ lazy_static::lazy_static! {
     pub static ref APP_DIR: RwLock<String> = Default::default();
 }
 
+lazy_static::lazy_static! {
+    /// 便携版配置根目录覆盖（TailDesk 仅被控便携版用）。
+    ///
+    /// 非空时 [`Config::path`] 直接落在该目录下，配置、设备、地址簿、日志、
+    /// local option 全部跟着 exe 走，不再碰 `%APPDATA%`。
+    pub static ref PORTABLE_DIR: RwLock<Option<PathBuf>> = RwLock::new(None);
+}
+
 #[cfg(any(target_os = "android", target_os = "ios"))]
 lazy_static::lazy_static! {
     pub static ref APP_HOME_DIR: RwLock<String> = Default::default();
@@ -736,6 +744,13 @@ impl Config {
         }
         #[cfg(not(any(target_os = "android", target_os = "ios")))]
         {
+            // 便携版：配置根目录被钉在 exe 同目录（见 common::setup_host_only_portable），
+            // 这样 config / peers / 地址簿 / 日志都留在 U 盘里，不写 %APPDATA%。
+            if let Some(dir) = PORTABLE_DIR.read().unwrap().as_ref() {
+                let mut path = dir.clone();
+                path.push(p);
+                return path;
+            }
             #[cfg(not(target_os = "macos"))]
             let org = "".to_owned();
             #[cfg(target_os = "macos")]
@@ -750,6 +765,20 @@ impl Config {
             }
             "".into()
         }
+    }
+
+    /// 设置便携版配置根目录（`None` 表示恢复系统默认目录）。
+    ///
+    /// 只应在任何配置读取之前调用一次：`CONFIG` / `LOCAL_CONFIG` 是
+    /// `lazy_static`，第一次访问就已经按旧路径加载过了。
+    pub fn set_portable_dir(dir: Option<PathBuf>) {
+        *PORTABLE_DIR.write().unwrap() = dir;
+    }
+
+    /// 当前生效的便携版配置根目录，未启用时为 `None`。
+    #[inline]
+    pub fn get_portable_dir() -> Option<PathBuf> {
+        PORTABLE_DIR.read().unwrap().clone()
     }
 
     /// Get the log directory path.

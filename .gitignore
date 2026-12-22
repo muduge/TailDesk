@@ -106,3 +106,5 @@ GoogleService-Info.plist
 !/flutter/android/app/src/main/res/**
 !/flutter/ios/Runner/Assets.xcassets/**
 !/libs/portable/src/res/**
+
+/logs/

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:taildesk/common.dart';
+import 'package:taildesk/common/device_online.dart';
 import 'package:taildesk/common/formatter/id_formatter.dart';
 import 'package:taildesk/desktop/pages/taildesk_main_page.dart'
     show TailDeskMainController;
@@ -36,7 +37,8 @@ class FavoritesPage extends StatelessWidget {
                   .where((e) => e.id.isNotEmpty)
                   .toList();
               peers.sort((a, b) {
-                if (a.online != b.online) return a.online ? -1 : 1;
+                final ao = isPeerOnlineAnywhere(a), bo = isPeerOnlineAnywhere(b);
+      if (ao != bo) return ao ? -1 : 1;
                 return _nameOf(a)
                     .toLowerCase()
                     .compareTo(_nameOf(b).toLowerCase());
@@ -59,14 +61,14 @@ class FavoritesPage extends StatelessWidget {
                   return DeviceListItem(
                     name: _nameOf(peer),
                     id: peer.id,
-                    online: peer.online,
+                    online: isPeerOnlineAnywhere(peer),
                     platform: peer.platform,
                     onTap: () {
                       TailDeskDeviceSelection.instance.select(
                         id: peer.id,
                         name: _nameOf(peer),
                         platform: peer.platform,
-                        online: peer.online,
+                        online: isPeerOnlineAnywhere(peer),
                       );
                       if (Get.isRegistered<TailDeskMainController>()) {
                         Get.find<TailDeskMainController>().nav.value = 5;

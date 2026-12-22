@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import zipfile
 
-from check_taildesk_android_package import ANDROID_ABIS, validate_package
+from check_sealdesk_android_package import ANDROID_ABIS, validate_package
 
 
 class AndroidPackageTests(unittest.TestCase):

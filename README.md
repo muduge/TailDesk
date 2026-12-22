@@ -1,115 +1,82 @@
-<p align="center">
-  <img src="res/icon.png" width="160" alt="SealDesk — a seal hugging a cat">
-</p>
+# TailDesk
 
-# SealDesk
+**简体中文** · [English](#english)
 
-English | [简体中文](README.zh-CN.md)
+TailDesk 是我们自研的**远程桌面与协助工具**：把远程协助做得更轻、更直接——在 Windows、Android、Linux 上快速连接另一台设备，远程控制、传文件、开终端，或者只把一台电脑设为「被控端」，把连接地址和一次性密码交给对方即可。
 
-**No relay to run, zero config, sealed end-to-end. Scan to go.**
+## 功能特性
 
-Open SealDesk on the computer you want to reach and tap **Share this device**.
-Scan the QR code from your phone or another computer. That's it: you're in.
+- **远程协助**：远程观看 / 远程控制、文件传输、终端、端口映射
+- **本机被控**：显示连接地址、一次性密码与二维码，支持固定密码与安全设置
+- **连接方式**：9 位短 ID、扫码连接、完整 `tc…` 地址、`TAILDESK:` 配对码
+- **设备管理**：收藏设备、最近设备、全部设备（统一在线状态）
+- **云端账号**：登录同步设备、短 ID 注册与解析
+- **便携仅被控版**：单个 exe，免安装、零解压、零日志，放 U 盘即可给别人连
+- **多平台**：Windows x64、Android arm64、Linux x64
 
-No account. No ID server. No relay to host. No port forwarding.
+## 下载
 
-> Tested on Linux x64 / aarch64, Windows, and macOS: connections work as host and as controller. Android is currently tested primarily as a controller.
->
-> **macOS**
->
-> - The app is not notarized. Before the first launch:
->
->   ```bash
->   xattr -r -d com.apple.quarantine /Applications/SealDesk.app
->   ```
->
-> - The app is ad-hoc signed. After each upgrade, Screen Recording, Accessibility, and Input Monitoring may stop working. In **System Settings > Privacy & Security**, remove the old SealDesk entry and grant the permissions again.
-> - After granting Screen Recording, quit the app and open it again.
->
-> There is no iOS build in this release.
+官网：**https://taildesk.muduge.cc.cd**
 
-## How it works
+- Windows 安装包（`.exe`）
+- Android APK（arm64-v8a）
+- Linux `.deb`（x64）
+- Windows 便携仅被控版（单文件 exe）
 
-- **Scan to go.** The QR code holds everything the controller needs: the
-  address, the keys, and a temporary password. Nothing to type, nothing to set up.
-- **Sealed end-to-end.** Every session runs inside WireGuard. Keys live only on
-  your two devices.
-- **Zero relay to run.** Devices punch straight through NAT when they can. When
-  they can't, a public DERP node forwards packets it cannot read. You never run
-  or configure a server.
-- **Works offline too.** On the same LAN, devices find each other automatically,
-  even without Internet access. Approve the first request, tick **Trust this
-  device**, and it connects straight in next time.
+## 仓库结构
 
-## Quick start
+| 目录 | 说明 |
+| --- | --- |
+| `flutter/` | Flutter 客户端（Windows / Android / Linux 界面） |
+| `src/` | Rust 核心库与原生被控端（`taildesk.dll` / `taildesk_host_native`） |
+| `libs/` | 基础库（`hbb_common`、`tailcat` 隧道、`scrap` 采集等） |
+| `tools/` | 构建、图标、发布脚本（在仓库外层的 `D:\taildesk\tools`） |
+| `docs/` | 设计与实现文档 |
 
-1. Install SealDesk on both devices
-   ([Releases](https://github.com/runseal-labs/sealdesk/releases)).
-2. Host: **Share this device**.
-3. Controller: scan the QR code, or paste the `SEALDESK:` code.
+## 构建
 
-Done sharing? Stop sharing and every session closes. Nothing keeps running in
-the background.
+需要 Rust（stable）、Flutter 3.24.x、Visual Studio Build Tools（MSVC）、Go（tailcat 与打包器）。
 
-### Command line (Linux)
-
-```bash
-sealdesk --host                     # start sharing
-sealdesk --control -                # read a pairing code from stdin
-sealdesk --control-file ./code.txt  # Linux/macOS: 0600 file you own
-sealdesk --control code.png         # or with a QR image (no password in the path)
-# SEALDESK_CONTROL_CODE is read by --control, then removed from the environment.
-# It wins over a password-less inline --control <code>, not over --control - or --control-file.
-# --control - reads stdin. --control-file reads the file. Neither argument is the code.
-# A code that contains a password is rejected on the command line, even if the variable is set.
-# Windows does not support --control-file; use --control - or SEALDESK_CONTROL_CODE.
-sealdesk --tc-reset-address         # revoke the current address
+```powershell
+# Rust 核心
+cargo +stable-x86_64-pc-windows-msvc build --release --lib --features flutter
+# Flutter 客户端
+cd flutter
+flutter build windows --release
+# 原生单文件被控端
+cargo +stable-x86_64-pc-windows-msvc build --release --bin taildesk_host_native
 ```
 
-### Relay map and connection troubleshooting
+完整的一键构建脚本见项目维护者本地的 `tools/build-clean.ps1`、`tools/build_apk_local.ps1`、`tools/build-native-host.ps1`、`tools/build-host-portable-exe.ps1`。
 
-Desktop **Relay settings** lets you save an HTTPS DERP map URL or restore the
-default. Initialization failures show the map or relay/bootstrap stage and a
-**Retry** action. Saving while sharing restarts sharing and disconnects sessions.
-See [DERP configuration and troubleshooting](docs/DERP.md) for when changes take
-effect, embedded relay addresses, TLS validation, and network limitations.
+## 开源说明
 
-## Troubleshooting
+TailDesk 基于开源项目 **RustDesk**（AGPL-3.0）等演进而来，并在此基础上做了大量自有功能与界面改造（TailDesk 品牌、桌面与移动端新 UI、短 ID、扫码连接、设备背景、便携及原生单文件被控端、云端账号与设备同步等）。项目保留并遵循 **AGPL-3.0** 许可证，详见 `LICENSE`；上游版权归其原作者所有。
 
-- **No approval prompt on the host**: make sure the host is in the "Share this
-  device" state and is not locked or asleep.
-- **Scanning times out**: a QR code appearing only means the host is ready, not
-  that the path is reachable. Some networks (corporate or campus networks,
-  forced proxies, deep traffic inspection) block both direct connections and
-  DERP relays, and scanning will always time out there. Try the same LAN, or a
-  different network such as a phone hotspot. The sharing page shows relay
-  connectivity status, so check there first.
-- **Black screen or no control on macOS**: permissions most likely broke after
-  an upgrade. Remove the old SealDesk entries and grant them again, as
-  described in the macOS notes above.
+---
 
-## Keep your code private
+## English
 
-A pairing code is a key to your computer. Don't post it, screenshot it, or
-paste it into an issue. To revoke one, refresh the password or reset the
-address. Quitting the app alone doesn't revoke it.
+**TailDesk** is our own remote desktop & assistance tool, built to make remote help simple and direct: connect to another machine on Windows, Android or Linux for remote control, file transfer, a terminal — or just put a computer in **host-only mode** and hand its address and one-time password to the person who needs access.
 
-## Talking to RustDesk
+### Highlights
 
-SealDesk can reach original RustDesk hosts over direct IP (TCP 21118), and
-vice versa. That path uses RustDesk's legacy protocol and is **not encrypted**.
-It is off unless explicitly enabled, and turning it on shows a warning.
-SealDesk also warns before connecting. RustDesk IDs, hbbs/hbbr, and accounts
-are not supported.
+- Remote view / control, file transfer, terminal, port forwarding
+- Host mode with connection address, one-time password, QR code, fixed password & security options
+- Connect via 9-digit short ID, QR scan, full `tc…` address or `TAILDESK:` pairing code
+- Favorites / recent / all devices with unified online status
+- Cloud account with device sync, short-ID registration & resolution
+- **Portable host-only edition**: a single `.exe`, no install, no extraction, no logs — runs from a USB drive
+- Platforms: Windows x64, Android arm64, Linux x64
 
-## Build
+### Download
 
-See [BUILDING.md](BUILDING.md). Contributions are welcome: read
-[CONTRIBUTING](docs/CONTRIBUTING.md) and [SECURITY](docs/SECURITY.md) first.
+Website: **https://taildesk.muduge.cc.cd**
 
-## License
+### Repository layout
 
-AGPL-3.0, same as upstream. SealDesk is an independent fork of
-[RustDesk](https://github.com/rustdesk/rustdesk) and is not endorsed by RustDesk
-or Tailscale. See [NOTICE](NOTICE), [third-party notices](THIRD_PARTY_NOTICES.md),
-and [FORK.md](FORK.md).
+`flutter/` (UI for Windows / Android / Linux) · `src/` (Rust core & native host binary) · `libs/` (hbb_common, tailcat tunnel, scrap capture, …) · `docs/`
+
+### License
+
+TailDesk is derived from the open-source **RustDesk** project (AGPL-3.0) with extensive original additions (TailDesk branding, new desktop & mobile UI, short IDs, QR connect, device wallpapers, portable & native single-file host exe, cloud account & device sync). It remains licensed under **AGPL-3.0** — see `LICENSE`. Upstream copyright belongs to its original authors.

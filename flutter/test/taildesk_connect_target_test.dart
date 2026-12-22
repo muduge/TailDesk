@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taildesk/common/taildesk_connect_target.dart';
+import 'package:taildesk/common/taildesk_short_id_format.dart';
 
 void main() {
   test('typed direct addresses accept CGNAT, LAN, port, and IPv6', () {
@@ -40,5 +41,35 @@ void main() {
       expect(target.ok, isFalse, reason: input);
       expect(target.kind, 'invalid', reason: input);
     }
+  });
+
+  test('9 位数字短 ID 可带空格 / 连字符，解析为 shortid 目标', () {
+    for (final input in ['541579947', '541 579 947', ' 541-579-947 ']) {
+      final target = parseTailDeskConnectInput(input);
+      expect(target.ok, isTrue, reason: input);
+      expect(target.kind, 'shortid', reason: input);
+      expect(target.id, '541579947', reason: input);
+    }
+  });
+
+  test('非 9 位数字 / tc 地址 / 配对码不会被误判为短 ID', () {
+    for (final input in ['54157994', '5415799470', '541 579 94a']) {
+      final target = parseTailDeskConnectInput(input);
+      expect(target.ok, isFalse, reason: input);
+    }
+    final longAddress = 'tc${'a' * 46}';
+    expect(parseTailDeskConnectInput(longAddress).kind, 'tc');
+    expect(parseTailDeskConnectInput('192.168.1.20').kind, 'ip');
+    expect(parseTailDeskConnectInput('lan:192.168.1.20:21118/ABCDEF').kind, 'lan');
+  });
+
+  test('短 ID 纯格式工具：提取与分组展示', () {
+    expect(extractTailDeskShortId('541 579 947'), '541579947');
+    expect(extractTailDeskShortId('541-579-947'), '541579947');
+    expect(extractTailDeskShortId('54157994'), isNull);
+    expect(extractTailDeskShortId('tc${'a' * 46}'), isNull);
+    expect(formatTailDeskShortId('541579947'), '541 579 947');
+    expect(formatTailDeskShortId('未分配'), '未分配');
+    expect(formatTailDeskShortId('tc541579947'), 'tc541579947');
   });
 }

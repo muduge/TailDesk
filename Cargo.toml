@@ -1,6 +1,6 @@
 [package]
 name = "taildesk"
-version = "0.5.10"
+version = "1.0.0-beta.1"
 authors = ["rustdesk <info@rustdesk.com>"]
 edition = "2021"
 build= "build.rs"
@@ -18,6 +18,12 @@ crate-type = ["cdylib", "staticlib", "rlib"]
 [[bin]]
 name = "service"
 path = "src/service.rs"
+
+# Native host-only binary: single static exe, Win32 window, no Flutter.
+# Build with TAILCAT_STATIC=1 (see tools/build-native-host.ps1).
+[[bin]]
+name = "taildesk_host_native"
+path = "src/bin/host_native.rs"
 
 [features]
 inline = []
@@ -128,6 +134,7 @@ winapi = { version = "0.3", features = [
 windows = { version = "0.61", features = [
     "Win32",
     "Win32_Foundation",
+    "Win32_Graphics_Gdi",
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
@@ -137,6 +144,7 @@ windows = { version = "0.61", features = [
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_Environment",
     "Win32_System_IO",
+    "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Pipes",
     "Win32_System_Registry",

@@ -5,14 +5,14 @@
 #include <unistd.h>
 #include "my_application.h"
 
-#define RUSTDESK_LIB_PATH "libsealdesk.so"
+#define RUSTDESK_LIB_PATH "libtaildesk.so"
 typedef bool (*RustDeskCoreMain)();
 typedef void (*RustDeskApplyUiArgv)(int*, char**);
 bool gIsConnectionManager = false;
 
 void print_help_install_pkg(const char* so);
 
-// The bundle keeps the core library at lib/libsealdesk.so next to the
+// The bundle keeps the core library at lib/libtaildesk.so next to the
 // executable. Resolve that path explicitly instead of relying on the
 // runner's RPATH, which repackaged installs may strip.
 // https://github.com/rustdesk/rustdesk/discussions/14407
@@ -43,7 +43,7 @@ bool flutter_sealdesk_core_main(int* argc, char** argv) {
       libsealdesk = dlopen(RUSTDESK_LIB_PATH, RTLD_LAZY);
    }
    if (!libsealdesk) {
-      fprintf(stderr,"Failed to load \"libsealdesk.so\"\n");
+      fprintf(stderr,"Failed to load \"libtaildesk.so\"\n");
       char* error;
       if ((error = dlerror()) != nullptr) {
         fprintf(stderr, "%s\n", error);
@@ -60,17 +60,17 @@ bool flutter_sealdesk_core_main(int* argc, char** argv) {
    auto core_main = (RustDeskCoreMain) dlsym(libsealdesk,"rustdesk_core_main");
    char* error;
    if ((error = dlerror()) != nullptr) {
-       fprintf(stderr, "Program entry \"sealdesk_core_main\" is not found: %s\n", error);
+       fprintf(stderr, "Program entry \"rustdesk_core_main\" is not found: %s\n", error);
        return false;
    }
    if (!core_main()) {
        return false;
    }
-   // Password-bearing launches stage SEALDESK_CONTROL_CODE and replace the
+   // Password-bearing launches stage TAILDESK_CONTROL_CODE and replace the
    // process argv with `--control` so the UI does not keep the original
    // `--control -` / `--control-file` arguments.
    dlerror();
-   auto apply = (RustDeskApplyUiArgv) dlsym(libsealdesk, "sealdesk_apply_ui_argv");
+   auto apply = (RustDeskApplyUiArgv) dlsym(libsealdesk, "taildesk_apply_ui_argv");
    if (apply != nullptr && argc != nullptr && argv != nullptr) {
        apply(argc, argv);
    }

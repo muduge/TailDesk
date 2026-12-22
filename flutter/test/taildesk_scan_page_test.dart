@@ -262,4 +262,76 @@ void main() {
     expect(result, isNull);
     expect(tester.takeException(), isNull);
   });
+
+  String? rawResult;
+  Future<void> openRawScanner(WidgetTester tester,
+      {Future<TailDeskPairing?> Function()? pickImage,
+      int Function()? now}) async {
+    rawResult = null;
+    await tester.pumpWidget(MaterialApp(
+        home: Builder(
+            builder: (context) => Scaffold(
+                  body: TextButton(
+                      key: const ValueKey('open-raw-scanner'),
+                      onPressed: () async {
+                        rawResult = await Navigator.of(context).push<String>(
+                          MaterialPageRoute(
+                              builder: (_) => TailDeskScanPage(
+                                  acceptConnectInput: true,
+                                  pickImage: pickImage,
+                                  now: now ?? () => 100)),
+                        );
+                      },
+                      child: const Text('开始扫码')),
+                ))));
+    await tester.tap(find.byKey(const ValueKey('open-raw-scanner')));
+    await tester.pumpAndSettle();
+    expect(cameraId, isNotNull);
+    expect(cameraCalls, contains('startScan'));
+  }
+
+  for (final raw in [
+    ' 123456789 ',
+    'tcABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789abcdef_-',
+    pairing.encode(now: 100),
+  ]) {
+    scanTest('acceptConnectInput returns raw text: ${raw.trim()}',
+        (tester) async {
+      await openRawScanner(tester);
+      await scan(tester, raw);
+      await tester.pumpAndSettle();
+      expect(rawResult, raw.trim());
+      expect(find.text('开始扫码'), findsOneWidget);
+      expect(cameraCalls.where((call) => call == 'pauseCamera'), hasLength(1));
+    });
+  }
+
+  scanTest('acceptConnectInput rejects invalid QR and keeps scanning',
+      (tester) async {
+    await openRawScanner(tester);
+    await scan(tester, 'WIFI:S:test;;');
+    await scan(tester, 'WIFI:S:test;;');
+    await tester.pump();
+    expect(rawResult, isNull);
+    expect(find.text('无法识别该二维码，请扫描 TailDesk 的配对二维码或连接地址'),
+        findsOneWidget);
+    await scan(tester, '123456789');
+    await tester.pumpAndSettle();
+    expect(rawResult, '123456789');
+  });
+
+  scanTest('acceptConnectInput gallery returns an encoded pairing string',
+      (tester) async {
+    await openRawScanner(tester, pickImage: () async => pairing);
+    await tester.tap(find.text('从相册选择二维码'));
+    await tester.pumpAndSettle();
+    expect(rawResult, pairing.encode(now: 100));
+  });
+
+  scanTest('acceptConnectInput explains the system settings path on denial',
+      (tester) async {
+    await openRawScanner(tester);
+    await emit(tester, 'onPermissionSet', false);
+    expect(find.textContaining('系统设置'), findsOneWidget);
+  });
 }

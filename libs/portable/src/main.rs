@@ -154,6 +154,22 @@ fn remove_dropped_package_files(dir: &Path, current: &[String]) -> Vec<String> {
     remove_dropped_package_files_with(dir, current, |path| std::fs::remove_file(path))
 }
 
+/// 检查目录是否可写（不存在则尝试创建）。用于判断单文件 exe 所在目录（如 U 盘）
+/// 能否作为解包目录；写保护时返回 false，由调用方回退到系统本地目录。
+fn dir_is_writable(dir: &Path) -> bool {
+    if std::fs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let probe = dir.join(".td-write-test");
+    match std::fs::write(&probe, b"1") {
+        Ok(_) => {
+            let _ = std::fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
 fn setup(
     reader: BinaryReader,
     dir: Option<PathBuf>,
@@ -164,12 +180,32 @@ fn setup(
     let dir = if let Some(dir) = dir {
         dir
     } else {
-        // home dir
-        if let Some(dir) = dirs::data_local_dir() {
-            dir.join(app_dir_name(&reader.exe))
-        } else {
-            eprintln!("not found data local dir");
-            return None;
+        let name = app_dir_name(&reader.exe);
+        // TailDesk 单文件便携版：解包到单文件 exe 所在目录（U 盘）下的 <name> 子目录，
+        // 配置/日志/数据都跟着 U 盘走；目录不可写（写保护）时回退到系统本地目录。
+        let beside_exe = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+            .map(|d| d.join(&name));
+        match beside_exe {
+            Some(d) if dir_is_writable(&d) => d,
+            Some(d) => {
+                eprintln!(
+                    "portable dir {} is not writable, falling back to local app data",
+                    d.display()
+                );
+                dirs::data_local_dir()
+                    .map(|x| x.join(&name))
+                    .unwrap_or(d)
+            }
+            None => {
+                if let Some(dir) = dirs::data_local_dir() {
+                    dir.join(&name)
+                } else {
+                    eprintln!("not found data local dir");
+                    return None;
+                }
+            }
         }
     };
 

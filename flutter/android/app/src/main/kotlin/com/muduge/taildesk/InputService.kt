@@ -1,4 +1,4 @@
-package com.runseal.sealdesk
+package com.muduge.taildesk
 
 /**
  * Handle remote input and dispatch android gesture

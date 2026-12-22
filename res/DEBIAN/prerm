@@ -2,7 +2,9 @@
 set -e
 
 case "$1" in
-    remove|upgrade)
-        rm -f /usr/bin/sealdesk
+    remove)
+        if [ "$(readlink /usr/bin/taildesk || true)" = /usr/share/taildesk/taildesk ]; then
+            rm -f /usr/bin/taildesk
+        fi
         ;;
 esac

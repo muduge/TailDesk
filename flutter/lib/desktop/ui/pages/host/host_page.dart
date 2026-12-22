@@ -38,6 +38,7 @@ import '../../../../models/server_model.dart';
 // [HostPage.onOpenSettings]、[HostPage.openSetPassword] 注入，见下方构造参数。
 // 被控是否已停止的判定（含 Android 服务状态）复用旧被控首页的纯函数。
 import '../../../pages/taildesk_native_home_page.dart' show tailDeskHostStopped;
+import '../../../cloud/taildesk_short_id.dart';
 import '../../tokens.dart';
 import '../../widgets/common.dart';
 import 'host_status.dart';
@@ -115,6 +116,8 @@ class _HostPageState extends State<HostPage> {
     super.initState();
     _shareAllowed = tailDeskShareSettingsAllowed();
     _loadPasswordModel();
+    // 启动即尝试领取本机短 ID（未登录 / 无地址 / 云端不可达时静默跳过，保留旧值）。
+    unawaited(TailDeskShortId.instance.ensureClaimed());
     _poll();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _poll());
   }
@@ -213,6 +216,9 @@ class _HostPageState extends State<HostPage> {
     try {
       // 被控页在场时持续上报探针需求（与旧被控首页一致）。
       TailDeskProbeDemand.publish(repeat: true);
+      // 登录后 / 地址重置后补领短 ID；服务内部按 token、地址与失败间隔节流，
+      // 每秒调用也只会低频请求云端，失败不影响页面。
+      unawaited(TailDeskShortId.instance.ensureClaimed());
       final address = await bind.mainGetOption(key: 'tailcat-addr');
       final startError = await bind.mainGetOption(key: 'tailcat-start-error');
       final relayRaw =
@@ -302,7 +308,9 @@ class _HostPageState extends State<HostPage> {
             _status = '共享已停止';
           } else {
             _phase = _HostPhase.starting;
-            _status = '正在生成配对码…';
+            final reconnecting = relay != null &&
+                (relay.initFailure != null || relay.state == 'unreachable');
+            _status = reconnecting ? '正在重连中继节点…' : '正在生成配对码…';
           }
         });
         return;
@@ -327,7 +335,9 @@ class _HostPageState extends State<HostPage> {
       _applyIfChanged(() {
         _phase = _HostPhase.running;
         _hidden = _qrMask.obscured;
-        _status = '正在共享';
+        _status = relay != null && relay.state == 'unreachable'
+            ? '正在切换中继节点…'
+            : '正在共享';
       });
     } catch (_) {
       if (mounted) {
@@ -368,6 +378,17 @@ class _HostPageState extends State<HostPage> {
         // host 模式在 Rust 侧会清掉 stop-service，这里同步给设置页的 RxBool。
         if (on && Get.isRegistered<RxBool>(tag: 'stop-service')) {
           Get.find<RxBool>(tag: 'stop-service').value = false;
+        }
+      } else if (isAndroid) {
+        // Android 的共享开关必须走移动端前台服务：ServerModel.toggleService
+        // 会先申请通知 / 悬浮窗权限，再由 MainService 发起系统录屏授权并调用
+        // mainStartService；只写 stop-service 选项并不会拉起屏幕采集。
+        if (on != gFFI.serverModel.isStart) {
+          await gFFI.serverModel.toggleService();
+        }
+        if (Get.isRegistered<RxBool>(tag: 'stop-service')) {
+          Get.find<RxBool>(tag: 'stop-service').value =
+              !gFFI.serverModel.isStart;
         }
       } else {
         await start_service(on);
@@ -504,6 +525,58 @@ class _HostPageState extends State<HostPage> {
     if (value.isEmpty) return;
     Clipboard.setData(ClipboardData(text: value));
     showToast(translate('Copied'));
+  }
+
+  void _copyShortId(String shortId) {
+    final digits = shortId.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return;
+    Clipboard.setData(ClipboardData(text: digits));
+    showToast('已复制短 ID');
+  }
+
+  /// 查看完整 tc… 地址：列表里默认折叠为「前 14 + … + 后 6」，这里展示全文，
+  /// 也可以一键复制完整地址（复制能力始终针对完整地址，不复制截断文本）。
+  Future<void> _showFullAddress(String address) async {
+    if (address.isEmpty) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final p = TdPalette.of(dialogContext);
+        return AlertDialog(
+          key: const ValueKey('host-full-address-dialog'),
+          backgroundColor: p.surface,
+          title: Text(
+            '完整连接地址',
+            style: TdFont.panelTitle.copyWith(color: p.text),
+          ),
+          content: SizedBox(
+            width: 440,
+            child: SelectableText(
+              address,
+              key: const ValueKey('host-full-address'),
+              style: TdFont.body.copyWith(color: p.text),
+            ),
+          ),
+          actions: [
+            TdButton(
+              label: '关闭',
+              variant: TdButtonVariant.ghost,
+              height: 34,
+              onPressed: () => Navigator.of(dialogContext).pop(),
+            ),
+            TdButton(
+              label: '复制完整地址',
+              variant: TdButtonVariant.primary,
+              height: 34,
+              onPressed: () {
+                _copy(address);
+                Navigator.of(dialogContext).pop();
+              },
+            ),
+          ],
+        );
+      },
+    );
   }
 
   void _copyPairing() {
@@ -877,6 +950,8 @@ class _HostPageState extends State<HostPage> {
               ),
             ),
           if (_phase == _HostPhase.error) _errorBlock(p),
+          _shortIdRow(p),
+          TdDivider(),
           _idRow(p),
           TdDivider(),
           _passwordRow(p),
@@ -897,7 +972,7 @@ class _HostPageState extends State<HostPage> {
                 ? '网页版不能作为被控端'
                 : (_outgoingOnly
                     ? '当前版本不提供被控功能'
-                    : (serviceOn ? '共享中，其他人可以用 ID + 密码连接' : '已停止共享，任何人都连不进来')),
+                    : (serviceOn ? '连接时需按下方授权方式验证' : '开启后可接收远程连接')),
             value: serviceOn,
             enabled: !_busy && !isWeb && canControl,
             onChanged: (!isWeb && canControl) ? _setService : null,
@@ -918,7 +993,7 @@ class _HostPageState extends State<HostPage> {
           TdDivider(),
           SettingRow(
             label: '局域网共享',
-            description: '同网段的设备可以直接连接，不经过服务器',
+            description: '同一局域网内的设备可直接连接',
             control: Text(
               _lanReady ? '已就绪' : '未就绪',
               style: TdFont.body.copyWith(
@@ -952,8 +1027,8 @@ class _HostPageState extends State<HostPage> {
         tone = TdTone.online;
         break;
       case 'unreachable':
-        label = '中继不可达';
-        tone = TdTone.danger;
+        label = '中继不可达，正在切换节点';
+        tone = TdTone.busy;
         break;
       default:
         label = '中继连接中';
@@ -962,7 +1037,7 @@ class _HostPageState extends State<HostPage> {
     }
     return SettingRow(
       label: '中继服务',
-      description: 'P2P 失败时走中继',
+      description: '无法直连时自动通过中继连接',
       control: StatusPill(label: label, tone: tone),
     );
   }
@@ -972,7 +1047,7 @@ class _HostPageState extends State<HostPage> {
     final display = address.isEmpty ? '—' : _shortAddress(address);
     return SettingRow(
       label: '连接地址',
-      description: '对方在「远程控制」页粘贴完整地址，再填一次性密码；也可以直接发上面的配对二维码',
+      description: '点击眼睛图标查看完整地址，或直接复制地址',
       control: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -982,7 +1057,15 @@ class _HostPageState extends State<HostPage> {
           ),
           const SizedBox(width: 4),
           IconButton(
-            tooltip: translate('Copy'),
+            tooltip: '查看完整地址',
+            iconSize: 16,
+            constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+            padding: EdgeInsets.zero,
+            icon: Icon(Icons.visibility_outlined, color: p.muted),
+            onPressed: address.isEmpty ? null : () => _showFullAddress(address),
+          ),
+          IconButton(
+            tooltip: '复制完整地址',
             iconSize: 16,
             constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
             padding: EdgeInsets.zero,
@@ -991,6 +1074,95 @@ class _HostPageState extends State<HostPage> {
           ),
         ],
       ),
+    );
+  }
+
+  /// 短 ID 区：已分配时大字显示 9 位分组短 ID（xxx xxx xxx）并带复制按钮；
+  /// 未分配时按登录态显示「未分配（登录后自动获取）」等提示，不占过多高度。
+  Widget _shortIdRow(TdPalette p) {
+    final service = TailDeskShortId.instance;
+    return AnimatedBuilder(
+      animation: service,
+      builder: (context, _) {
+        final sid = service.shortId;
+        if (sid.isNotEmpty) {
+          final formatted = TailDeskShortId.format(sid);
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(
+                TdSpace.rowL, TdSpace.rowV2, TdSpace.rowL, TdSpace.rowV2),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text('短 ID',
+                              style: TdFont.label.copyWith(color: p.text)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '发给对方，在「远程控制」页输入这 9 位数字即可连接',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TdFont.desc.copyWith(color: p.text2),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      SelectableText(
+                        formatted,
+                        key: const ValueKey('host-short-id'),
+                        style: TdFont.idNum.copyWith(
+                          color: p.text,
+                          fontSize: TdFont.pageTitle.fontSize,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                          height: 1.15,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Tooltip(
+                  message: '复制短 ID',
+                  child: IconButton(
+                    key: const ValueKey('host-short-id-copy'),
+                    tooltip: '复制短 ID',
+                    iconSize: 18,
+                    constraints:
+                        const BoxConstraints(minWidth: 34, minHeight: 34),
+                    padding: EdgeInsets.zero,
+                    icon: Icon(Icons.copy_rounded, color: p.muted),
+                    onPressed: () => _copyShortId(sid),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        final hint = service.loggedIn
+            ? (service.claiming ? '未分配（正在获取…）' : '未分配（暂未获取到，稍后自动重试）')
+            : '未分配（登录后自动获取）';
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+              TdSpace.rowL, TdSpace.rowV2, TdSpace.rowL, TdSpace.rowV2),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '短 ID：$hint',
+                  key: const ValueKey('host-short-id-empty'),
+                  style: TdFont.desc.copyWith(color: p.text2),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1084,8 +1256,12 @@ class _HostPageState extends State<HostPage> {
     if (_outgoingOnly) return ('不可被控', TdTone.offline);
     switch (_phase) {
       case _HostPhase.running:
+        if (_relay?.state == 'unreachable') return ('重连中', TdTone.busy);
         return ('正在共享', TdTone.online);
       case _HostPhase.starting:
+        final reconnecting = _relay != null &&
+            (_relay!.initFailure != null || _relay!.state == 'unreachable');
+        if (reconnecting) return ('重连中', TdTone.busy);
         return ('启动中', TdTone.busy);
       case _HostPhase.error:
         return ('启动失败', TdTone.danger);
@@ -1145,8 +1321,11 @@ class _HostPageState extends State<HostPage> {
     required String label,
     required String value,
     VoidCallback? onCopy,
+    VoidCallback? onView,
     bool showRefresh = false,
     VoidCallback? onRefresh,
+    TextStyle? valueStyle,
+    Key? valueKey,
   }) {
     return Row(
       children: [
@@ -1158,15 +1337,27 @@ class _HostPageState extends State<HostPage> {
               const SizedBox(height: 2),
               Text(
                 value,
+                key: valueKey,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TdFont.idNum.copyWith(color: p.text, fontSize: 16),
+                style: valueStyle ??
+                    TdFont.idNum.copyWith(color: p.text, fontSize: 16),
               ),
             ],
           ),
         ),
+        if (onView != null)
+          IconButton(
+            tooltip: '查看完整地址',
+            iconSize: 17,
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
+            icon: Icon(Icons.visibility_outlined, color: p.muted),
+            onPressed: onView,
+          ),
         IconButton(
-          tooltip: translate('Copy'),
+          tooltip: onView != null ? '复制完整地址' : translate('Copy'),
           iconSize: 17,
           visualDensity: VisualDensity.compact,
           constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -1185,6 +1376,43 @@ class _HostPageState extends State<HostPage> {
             onPressed: onRefresh,
           ),
       ],
+    );
+  }
+
+  /// 紧凑窗口的短 ID 行：已分配时用较大字号展示分组数字并带复制；
+  /// 未分配时显示轻量提示（登录后自动获取 / 正在获取 / 稍后重试）。
+  Widget _compactShortIdRow(TdPalette p) {
+    final service = TailDeskShortId.instance;
+    return AnimatedBuilder(
+      animation: service,
+      builder: (context, _) {
+        final sid = service.shortId;
+        if (sid.isNotEmpty) {
+          return _compactInfoRow(
+            p,
+            label: '短 ID',
+            value: TailDeskShortId.format(sid),
+            valueKey: const ValueKey('host-short-id-compact'),
+            valueStyle: TdFont.idNum.copyWith(
+              color: p.text,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+            onCopy: () => _copyShortId(sid),
+          );
+        }
+        final hint = service.loggedIn
+            ? (service.claiming ? '未分配（正在获取…）' : '未分配（稍后自动重试）')
+            : '未分配（登录后自动获取）';
+        return _compactInfoRow(
+          p,
+          label: '短 ID',
+          value: hint,
+          valueKey: const ValueKey('host-short-id-empty-compact'),
+          valueStyle: TdFont.small.copyWith(color: p.text2),
+          onCopy: null,
+        );
+      },
     );
   }
 
@@ -1244,11 +1472,13 @@ class _HostPageState extends State<HostPage> {
                         style: TdFont.small.copyWith(color: p.danger),
                       ),
                     ),
+                  _compactShortIdRow(p),
                   _compactInfoRow(
                     p,
                     label: '连接地址',
                     value: id,
                     onCopy: _myId.isEmpty ? null : () => _copy(_myId),
+                    onView: _myId.isEmpty ? null : () => _showFullAddress(_myId),
                   ),
                   _compactInfoRow(
                     p,
@@ -1291,13 +1521,13 @@ class _HostPageState extends State<HostPage> {
     if (widget.compact) {
       return TailDeskProbeScope(child: _compactBody(p));
     }
-    return TailDeskProbeScope(
+    final page = TailDeskProbeScope(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PageHeader(
             title: '本机被控',
-            subtitle: '让别人来控制这台电脑',
+            subtitle: '只向信任的人提供连接信息',
             trailing: _statusPill(),
           ),
           Expanded(
@@ -1377,6 +1607,11 @@ class _HostPageState extends State<HostPage> {
           ),
         ],
       ),
+    );
+    if (!isWindows) return page;
+    return DefaultTextStyle.merge(
+      style: const TextStyle(fontFamily: 'Microsoft YaHei UI'),
+      child: page,
     );
   }
 }

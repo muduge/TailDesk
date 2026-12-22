@@ -1,4 +1,4 @@
-pkgname=sealdesk
+pkgname=taildesk
 pkgver=0.5.10
 pkgrel=0
 epoch=
@@ -22,13 +22,12 @@ noextract=()
 md5sums=() #generate with 'makepkg -g'
 
 package() {
-  if [[ ${FLUTTER} ]]; then
-	  mkdir -p "${pkgdir}/usr/share/sealdesk" && cp -r ${HBB}/flutter/build/linux/x64/release/bundle/* -t "${pkgdir}/usr/share/sealdesk"
-  fi
-  mkdir -p "${pkgdir}/usr/bin"
-  pushd ${pkgdir} && ln -s /usr/share/sealdesk/sealdesk usr/bin/sealdesk && popd
-  install -Dm 644 $HBB/res/sealdesk.desktop -t "${pkgdir}/usr/share/sealdesk/files"
-  install -Dm 644 $HBB/res/sealdesk-link.desktop -t "${pkgdir}/usr/share/sealdesk/files"
-  install -Dm 644 $HBB/res/128x128@2x.png "${pkgdir}/usr/share/icons/hicolor/256x256/apps/com.runseal.sealdesk.png"
-  install -Dm 644 $HBB/res/scalable.svg "${pkgdir}/usr/share/icons/hicolor/scalable/apps/com.runseal.sealdesk.svg"
+  local bundle="${HBB}/flutter/build/linux/x64/release/bundle"
+  [[ -x "$bundle/taildesk" ]] || return 1
+  mkdir -p "${pkgdir}/usr/bin" "${pkgdir}/usr/share/taildesk"
+  cp -a "$bundle/." "${pkgdir}/usr/share/taildesk/"
+  ln -s /usr/share/taildesk/taildesk "${pkgdir}/usr/bin/taildesk"
+  install -Dm 644 "$HBB/res/taildesk.desktop" "$HBB/res/taildesk-link.desktop" -t "${pkgdir}/usr/share/applications"
+  install -Dm 644 "$HBB/res/128x128@2x.png" "${pkgdir}/usr/share/icons/hicolor/256x256/apps/com.runseal.taildesk.png"
+  install -Dm 644 "$HBB/res/scalable.svg" "${pkgdir}/usr/share/icons/hicolor/scalable/apps/com.runseal.taildesk.svg"
 }

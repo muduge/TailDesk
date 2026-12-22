@@ -17,6 +17,16 @@ pub(crate) fn set_start_error(error: String) {
     *START_ERROR.lock().unwrap() = scrubbed;
 }
 
+/// Logs a scrubbed start failure without pinning it as the permanent
+/// `tailcat-start-error` shown by the UI. The server loop retries these
+/// automatically, so the UI stays in its starting/reconnecting state.
+pub(crate) fn log_start_failure(error: &str) {
+    let scrubbed = scrub_init_error(error);
+    if !scrubbed.is_empty() {
+        hbb_common::log::error!("Tailcat sharing failed: {scrubbed}");
+    }
+}
+
 pub(crate) fn enabled() -> bool {
     Config::get_option(keys::OPTION_TAILDESK_HOST_MODE) == "host"
         && !option2bool(

@@ -492,6 +492,10 @@ class DeviceListItem extends StatelessWidget {
   /// 在线 = 金色，离线 = 灰色。
   final String? platform;
 
+  /// 是否在名称下面显示第二行 [id]。设备地址很长（tailcat 地址 300+ 字符），
+  /// 有些列表只需要名称，可关掉这一行；完整地址仍可在设备详情页查看复制。
+  final bool showId;
+
   const DeviceListItem({
     Key? key,
     required this.name,
@@ -502,6 +506,7 @@ class DeviceListItem extends StatelessWidget {
     this.onTap,
     this.onMore,
     this.platform,
+    this.showId = true,
   }) : super(key: key);
 
   @override
@@ -548,11 +553,13 @@ class DeviceListItem extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TdFont.label.copyWith(color: p.text)),
-                    const SizedBox(height: 2),
-                    Text(id,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TdFont.idNum.copyWith(color: p.muted)),
+                    if (showId) ...[
+                      const SizedBox(height: 2),
+                      Text(id,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TdFont.idNum.copyWith(color: p.muted)),
+                    ],
                   ],
                 ),
               ),

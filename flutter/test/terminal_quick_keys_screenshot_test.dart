@@ -124,7 +124,12 @@ void main() {
         final image = await boundary.toImage(pixelRatio: 1);
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
         expect(bytes, isNotNull);
-        File('/tmp/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+        // Windows 上没有 /tmp，写系统临时目录，保证 CI / 本地都能跑。
+        final outDir = Directory(
+            '${Directory.systemTemp.path}${Platform.pathSeparator}taildesk_test_shots');
+        if (!outDir.existsSync()) outDir.createSync(recursive: true);
+        File('${outDir.path}${Platform.pathSeparator}$name.png')
+            .writeAsBytesSync(bytes!.buffer.asUint8List());
       });
     }
   });
