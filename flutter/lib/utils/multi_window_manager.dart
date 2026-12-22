@@ -230,6 +230,7 @@ class TailDeskMultiWindowManager {
     bool? isRDP,
     bool? isSharedPassword,
     String? connToken,
+    bool viewOnly = false,
   }) async {
     var params = {
       "type": type.index,
@@ -249,13 +250,24 @@ class TailDeskMultiWindowManager {
     if (connToken != null) {
       params['connToken'] = connToken;
     }
+    if (viewOnly) {
+      params['viewOnly'] = true;
+      for (final windowId in windows.toList()) {
+        final sessions = await DesktopMultiWindow.invokeMethod(
+            windowId, kWindowEventGetSessionIdList, '');
+        if (sessions is String && sessions.split(';').any((s) => s.startsWith('$remoteId,'))) {
+          showToast('请先关闭该设备的现有会话，再开启远程观看');
+          return MultiWindowCallResult(windowId, null);
+        }
+      }
+    }
     final msg = jsonEncode(params);
 
     // separate window for file transfer is not supported
     bool openInTabs = type != WindowType.RemoteDesktop ||
         mainGetLocalBoolOptionSync(kOptionOpenNewConnInTabs);
 
-    if (windows.length > 1 || !openInTabs) {
+    if (!viewOnly && (windows.length > 1 || !openInTabs)) {
       for (final windowId in windows) {
         if (await DesktopMultiWindow.invokeMethod(
             windowId, kWindowEventActiveSession, remoteId)) {
@@ -273,12 +285,14 @@ class TailDeskMultiWindowManager {
     bool? isSharedPassword,
     String? switchUuid,
     bool? forceRelay,
+    bool viewOnly = false,
   }) async {
     return await newSession(
       WindowType.RemoteDesktop,
       kWindowEventNewRemoteDesktop,
       remoteId,
       _remoteDesktopWindows,
+      viewOnly: viewOnly,
       password: password,
       forceRelay: forceRelay,
       switchUuid: switchUuid,

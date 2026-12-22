@@ -142,9 +142,15 @@ fn build_tailcat() -> Result<(), Box<dyn std::error::Error>> {
         .arg("build")
         .arg(format!("-buildmode={build_mode}"));
     if target_os == "windows" && !static_tailcat {
+        // Windows can reject the Go DLL with embedded debug sections (ERROR_BAD_EXE_FORMAT).
+        let strip = if std::env::var("PROFILE").as_deref() == Ok("release") {
+            "-s -w "
+        } else {
+            ""
+        };
         // GNU ld's import library is what MSVC link.exe resolves `dylib=tailcat` against.
         command.arg(format!(
-            "-ldflags=-extldflags=-Wl,--out-implib,{}",
+            "-ldflags={strip}-extldflags=-Wl,--out-implib,{}",
             out.join("tailcat.lib").display()
         ));
     }
@@ -206,9 +212,14 @@ fn main() {
     install_android_deps();
     #[cfg(all(windows, feature = "inline"))]
     build_manifest();
-    #[cfg(windows)]
-    build_windows();
+    // 注意：build_windows() 是 #[cfg(windows)]，在 Windows 主机上交叉编译
+    // Android 时也会被编进来；这里要再按「目标 OS」判断一次，否则会把
+    // windows.cc / windows_delete_test_cert.cc 用 clang 编成 Android 目标并失败。
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap();
+    #[cfg(windows)]
+    if target_os == "windows" {
+        build_windows();
+    }
     if target_os == "macos" {
         #[cfg(target_os = "macos")]
         build_mac();

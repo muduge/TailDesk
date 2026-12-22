@@ -390,6 +390,9 @@ void main() {
     await tester.pump();
     final label = find.text('Password or click');
     expect(label, findsOneWidget);
+    final field = find.byKey(const ValueKey('taildesk-approve-label'));
+    expect(tester.widget<Text>(field).style?.fontSize, 14);
+    expect(tester.widget<Text>(label).style?.fontSize, 14);
     final paragraph = tester.renderObject<RenderParagraph>(label);
     expect(paragraph.didExceedMaxLines, isFalse);
     final button =

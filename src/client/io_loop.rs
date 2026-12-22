@@ -440,7 +440,7 @@ impl<T: InvokeUiSession> Remote<T> {
                         *self.handler.server_file_transfer_enabled.read().unwrap();
                     let file_transfer_enabled =
                         self.handler.lc.read().unwrap().enable_file_copy_paste.v;
-                    let view_only = self.handler.lc.read().unwrap().view_only.v;
+                    let view_only = self.handler.lc.read().unwrap().is_view_only();
                     let stop = is_stopping_allowed
                         && (view_only || !(server_file_transfer_enabled && file_transfer_enabled));
                     log::debug!(
@@ -1641,7 +1641,7 @@ impl<T: InvokeUiSession> Remote<T> {
                 Some(message::Union::Clipboard(cb)) => {
                     let clipboard_allowed = {
                         let lc = self.handler.lc.read().unwrap();
-                        !lc.disable_clipboard.v && !lc.view_only.v
+                        !lc.disable_clipboard.v && !lc.is_view_only()
                     };
                     if clipboard_allowed {
                         #[cfg(all(
@@ -1679,7 +1679,7 @@ impl<T: InvokeUiSession> Remote<T> {
                 Some(message::Union::MultiClipboards(_mcb)) => {
                     let clipboard_allowed = {
                         let lc = self.handler.lc.read().unwrap();
-                        !lc.disable_clipboard.v && !lc.view_only.v
+                        !lc.disable_clipboard.v && !lc.is_view_only()
                     };
                     if clipboard_allowed {
                         #[cfg(all(
@@ -2296,6 +2296,13 @@ impl<T: InvokeUiSession> Remote<T> {
                                 self.handler.on_voice_call_closed("");
                             }
                         }
+                    }
+                }
+                Some(message::Union::WallpaperPreview(data)) => {
+                    if !data.is_empty() && data.len() <= 192 * 1024 {
+                        self.handler.set_platform_additions(
+                            &serde_json::json!({"taildesk_wallpaper": crate::common::encode64(data)}).to_string(),
+                        );
                     }
                 }
                 Some(message::Union::PeerInfo(pi)) => {

@@ -40,6 +40,7 @@ import 'common/taildesk_short_id_format.dart';
 import 'common/taildesk_startup.dart';
 import 'common/system_ui_style.dart';
 import 'common/widgets/overlay.dart';
+import 'common/widgets/session_state_card.dart';
 import 'mobile/pages/file_manager_page.dart';
 import 'mobile/pages/remote_page.dart';
 import 'mobile/pages/view_camera_page.dart';
@@ -731,7 +732,7 @@ Future<void> windowOnTop(int? id) async {
   }
 }
 
-typedef DialogBuilder = CustomAlertDialog Function(
+typedef DialogBuilder = Widget Function(
     StateSetter setState, void Function([dynamic]) close, BuildContext context);
 
 class Dialog<T> {
@@ -808,7 +809,8 @@ class OverlayDialogManager {
       bool backDismiss = false,
       String? tag,
       bool useAnimation = true,
-      bool forceGlobal = false}) {
+      bool forceGlobal = false,
+      Color? maskColor}) {
     final overlayState =
         forceGlobal ? globalKey.currentState?.overlay : _overlayKeyState.state;
 
@@ -848,9 +850,10 @@ class OverlayDialogManager {
             innerClicked = false;
           },
           child: Container(
-              color: Theme.of(context).brightness == Brightness.light
-                  ? Colors.black12
-                  : Colors.black45,
+              color: maskColor ??
+                  (Theme.of(context).brightness == Brightness.light
+                      ? Colors.black12
+                      : Colors.black45),
               child: StatefulBuilder(builder: (context, setState) {
                 return Listener(
                   onPointerUp: (_) => innerClicked = true,
@@ -885,37 +888,23 @@ class OverlayDialogManager {
         }
       }
 
-      return CustomAlertDialog(
-        content: Container(
-            constraints: const BoxConstraints(maxWidth: 240),
-            child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 30),
-                  const Center(
-                      child: CircularProgressIndicator(
-                          color: MyTheme.accent)),
-                  const SizedBox(height: 20),
-                  Center(
-                      child: Text(translate(text),
-                          style: const TextStyle(fontSize: 15))),
-                  const SizedBox(height: 20),
-                  Offstage(
-                      offstage: !showCancel,
-                      child: Center(
-                          child: (isDesktop || isWebDesktop)
-                              ? dialogButton('Cancel', onPressed: cancel)
-                              : TextButton(
-                                  style: flatButtonStyle,
-                                  onPressed: cancel,
-                                  child: Text(translate('Cancel'),
-                                      style: const TextStyle(
-                                          color: MyTheme.accent)))))
-                ])),
+      return SessionStateCardOverlay(
         onCancel: showCancel ? cancel : null,
+        child: SessionStateCard(
+          colors: SessionStateCardColors.dark,
+          title: translate(text),
+          leading: SessionStateSpinner(
+              color: SessionStateCardColors.dark.primary),
+          actions: [
+            if (showCancel)
+              SessionStateAction(
+                label: translate('Cancel'),
+                onPressed: cancel,
+              ),
+          ],
+        ),
       );
-    }, tag: tag);
+    }, tag: tag, maskColor: const Color(0x66000000));
     return tag;
   }
 
@@ -1282,6 +1271,50 @@ void msgBox(SessionID sessionId, String type, String title, String text,
   if (link.isNotEmpty) {
     buttons.insert(0, dialogButton('JumpLink', onPressed: jumplink));
   }
+
+  // 断线/连接失败：用画面中央的状态卡代替系统对话框（tag 与按钮语义不变）。
+  // 只在"纯状态"的形态下替换，带链接/额外关闭按钮/自动提交倒计时的仍走原对话框。
+  if (title == 'Connection Error' &&
+      link.isEmpty &&
+      submitTimeout == null &&
+      !type.contains('hasclose')) {
+    final actions = <SessionStateAction>[
+      if (reconnect != null && reconnectTimeout != null)
+        SessionStateAction(
+          label: translate('Reconnect'),
+          primary: true,
+          countdown: reconnectTimeout,
+          onPressed: () => reconnect(dialogManager, sessionId, false),
+        ),
+      if (hasOk)
+        SessionStateAction(label: translate('Close'), onPressed: submit),
+      if (hasCancel == true)
+        SessionStateAction(label: translate('Cancel'), onPressed: cancel),
+    ];
+    if (actions.length <= 2) {
+      dialogManager.show(
+        (setState, close, context) {
+          const colors = SessionStateCardColors.dark;
+          return SessionStateCardOverlay(
+            onCancel: hasCancel == true ? cancel : null,
+            child: SessionStateCard(
+              colors: colors,
+              title: translate(title),
+              subtitle: text.trim().isEmpty
+                  ? null
+                  : translateMsgboxText(text),
+              leading: SessionStateDot(color: colors.danger),
+              actions: actions,
+            ),
+          );
+        },
+        tag: '$sessionId-$type-$title-$text-$link',
+        maskColor: const Color(0x66000000),
+      );
+      return;
+    }
+  }
+
   dialogManager.show(
     (setState, close, context) => CustomAlertDialog(
       title: null,
@@ -1333,26 +1366,26 @@ Widget msgboxIcon(String type) {
 }
 
 // title should be null
-Widget msgboxContent(String type, String title, String text) {
-  String translateText(String text) {
-    if (text.indexOf('Failed') == 0 && text.indexOf(': ') > 0) {
-      List<String> words = text.split(': ');
-      for (var i = 0; i < words.length; ++i) {
-        words[i] = translate(words[i]);
-      }
-      text = words.join(': ');
-    } else {
-      List<String> words = text.split(' ');
-      if (words.length > 1 && words[0].endsWith('_tip')) {
-        words[0] = translate(words[0]);
-        final rest = text.substring(words[0].length + 1);
-        text = '${words[0]} ${translate(rest)}';
-      } else {
-        text = translate(text);
-      }
+/// 对话框 / 状态卡里错误详情的翻译规则（`Failed to ...: detail`、`xxx_tip ...` 拆开翻）。
+String translateMsgboxText(String text) {
+  if (text.indexOf('Failed') == 0 && text.indexOf(': ') > 0) {
+    List<String> words = text.split(': ');
+    for (var i = 0; i < words.length; ++i) {
+      words[i] = translate(words[i]);
     }
-    return text;
+    return words.join(': ');
   }
+  List<String> words = text.split(' ');
+  if (words.length > 1 && words[0].endsWith('_tip')) {
+    words[0] = translate(words[0]);
+    final rest = text.substring(words[0].length + 1);
+    return '${words[0]} ${translate(rest)}';
+  }
+  return translate(text);
+}
+
+Widget msgboxContent(String type, String title, String text) {
+  String translateText(String text) => translateMsgboxText(text);
 
   return Row(
     children: [
@@ -2562,8 +2595,8 @@ connect(BuildContext context, String id,
   if (isTailDeskApp()) {
     final shortId = extractTailDeskShortId(id);
     if (shortId != null) {
-      final result = await TailDeskShortId.instance.resolve(shortId);
-      if (!context.mounted) return;
+      final result = await TailDeskShortId.instance.resolveForConnection(context, shortId);
+      if (!context.mounted || result == null) return;
       if (!result.ok || result.address == null || result.address!.isEmpty) {
         showToast(result.error ?? kTailDeskInvalidInput);
         return;
@@ -3201,22 +3234,41 @@ Widget buildErrorBanner(BuildContext context,
       ));
 }
 
+/// 会话标签 / 挂标上显示的设备名。
+///
+/// 取名顺序：alias → 对端 hostname → 短 ID / 截断后的地址。
+/// 绝不能把完整的 `tc…` 连接地址铺到界面上。
 String getDesktopTabLabel(String peerId, String alias) {
-  String label = alias.isEmpty ? peerId : alias;
+  String hostname = '';
   try {
     String peer = bind.mainGetPeerSync(id: peerId);
     Map<String, dynamic> config = jsonDecode(peer);
     if (config['info']['hostname'] is String) {
-      String hostname = config['info']['hostname'];
-      if (hostname.isNotEmpty &&
-          !label.toLowerCase().contains(hostname.toLowerCase())) {
-        label += "@$hostname";
-      }
+      hostname = config['info']['hostname'];
     }
   } catch (e) {
     debugPrint("Failed to get hostname:$e");
   }
+
+  String label;
+  if (alias.isNotEmpty) {
+    label = alias;
+  } else if (hostname.isNotEmpty) {
+    label = hostname;
+  } else {
+    label = shortPeerLabel(peerId);
+  }
+  if (hostname.isNotEmpty &&
+      !label.toLowerCase().contains(hostname.toLowerCase())) {
+    label += "@$hostname";
+  }
   return label;
+}
+
+/// 把过长的连接地址压成可读短标签；9 位短 ID 等短标识原样返回。
+String shortPeerLabel(String peerId) {
+  if (peerId.length <= 24) return peerId;
+  return '${peerId.substring(0, 8)}…';
 }
 
 sessionRefreshVideo(SessionID sessionId, PeerInfo pi) async {
@@ -3694,23 +3746,67 @@ Widget buildPresetPasswordWarningMobile() {
   }
 }
 
-Widget buildPresetPasswordWarning() {
-  return FutureBuilder<bool>(
-    future: bind.isPresetPassword(),
-    builder: (BuildContext context, AsyncSnapshot<bool> snapshot) {
-      if (snapshot.connectionState == ConnectionState.waiting) {
-        return CircularProgressIndicator(); // Show a loading spinner while waiting for the Future to complete
-      } else if (snapshot.hasError) {
-        return Text(
-            'Error: ${snapshot.error}'); // Show an error message if the Future completed with an error
-      } else if (snapshot.hasData && snapshot.data == true) {
-        return _buildPresetPasswordWarning();
-      } else {
-        return SizedBox
-            .shrink(); // Show nothing if the Future completed with false or null
-      }
-    },
-  );
+Widget buildPresetPasswordWarning() => const _PresetPasswordWarning();
+
+/// 预设密码警告。
+///
+/// 原实现是 `FutureBuilder(future: bind.isPresetPassword())`：每次 build 都会
+/// 新建一个 Future，父级一重建（被控页二维码倒计时每秒刷新）就回到 waiting
+/// 状态、高度从 0 塌陷再弹回，表现为页面闪动。
+///
+/// 现在只在挂载时查一次并保留上次结果，重建时沿用旧值；另外每 5 秒静默复查，
+/// 用户在设置里开关预设密码后警告也能及时出现/消失。
+class _PresetPasswordWarning extends StatefulWidget {
+  const _PresetPasswordWarning();
+
+  @override
+  State<_PresetPasswordWarning> createState() => _PresetPasswordWarningState();
+}
+
+class _PresetPasswordWarningState extends State<_PresetPasswordWarning> {
+  bool _isPreset = false;
+  bool _loaded = false;
+  String? _error;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+    _timer = Timer.periodic(const Duration(seconds: 5), (_) => _check());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    try {
+      final value = await bind.isPresetPassword();
+      if (!mounted) return;
+      setState(() {
+        _isPreset = value;
+        _loaded = true;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _loaded = true;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) return const SizedBox.shrink();
+    if (_error != null) return Text('Error: $_error');
+    if (_isPreset) return _buildPresetPasswordWarning();
+    return const SizedBox.shrink();
+  }
 }
 
 // https://github.com/leanflutter/window_manager/blob/87dd7a50b4cb47a375b9fc697f05e56eea0a2ab3/lib/src/widgets/virtual_window_frame.dart#L44

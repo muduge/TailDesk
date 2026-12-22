@@ -406,7 +406,7 @@ func TcForwardWithDERPMap(addr, keyPath *C.char, timeoutMs C.int, localToken, de
 		return cerr(err)
 	}
 	a := C.GoString(addr)
-	ctx, cancel := context.WithTimeout(context.Background(), min(time.Duration(timeoutMs)*time.Millisecond, startupTimeout))
+	ctx, cancel := context.WithTimeout(context.Background(), min(time.Duration(timeoutMs)*time.Millisecond, clientStartupTimeout))
 	defer cancel()
 	cl, release, drain, err := clientFor(ctx, a, C.GoString(keyPath), source)
 	if err != nil {

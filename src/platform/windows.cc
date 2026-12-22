@@ -8,6 +8,7 @@
 #include <intrin.h>
 #include <string>
 #include <memory>
+#include <exception>
 #include <shlobj.h> // NOLINT(build/include_order)
 #include <userenv.h>
 #include <versionhelpers.h>
@@ -16,6 +17,27 @@
 #include <memory>
 
 extern "C" uint32_t get_session_user_info(PWSTR bufin, uint32_t nin, uint32_t id);
+
+// Open the fixed per-user cache under the session token, never as SYSTEM.
+extern "C" HANDLE open_session_wallpaper(DWORD session)
+{
+    HANDLE token = nullptr;
+    if (!WTSQueryUserToken(session, &token))
+        return INVALID_HANDLE_VALUE;
+    WCHAR folder[MAX_PATH];
+    HANDLE file = INVALID_HANDLE_VALUE;
+    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_APPDATA, token, SHGFP_TYPE_CURRENT, folder))) {
+        std::wstring path = std::wstring(folder) + L"\\Microsoft\\Windows\\Themes\\TranscodedWallpaper";
+        if (path.size() > 2 && path[1] == L':' && ImpersonateLoggedOnUser(token)) {
+            file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE |
+                FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+            if (!RevertToSelf())
+                std::terminate();
+        }
+    }
+    CloseHandle(token);
+    return file;
+}
 
 void flog(char const *fmt, ...)
 {

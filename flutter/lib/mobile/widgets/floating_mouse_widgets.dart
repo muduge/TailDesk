@@ -7,13 +7,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/gestures.dart'
+    show DeviceGestureSettings, DragStartBehavior;
 import 'package:flutter/material.dart';
+import 'session_side_toolbar.dart';
 
 import 'package:taildesk/common.dart';
 import 'package:taildesk/common/widgets/remote_input.dart';
+import 'package:taildesk/consts.dart' show kTouchBasedDeviceKinds;
 import 'package:taildesk/models/input_model.dart';
 import 'package:taildesk/models/model.dart';
 import 'package:taildesk/models/platform_model.dart';
+
+import 'wheel_position.dart';
 
 // Used for the wheel button and wheel scroll widgets
 const double _kSpaceToHorizontalEdge = 25;
@@ -29,7 +35,6 @@ final Color _kDefaultBorderColor = Colors.white.withOpacity(0.7);
 final Color _kDefaultColor = Colors.black.withOpacity(0.4);
 final Color _kTapDownColor = Colors.blue.withOpacity(0.7);
 final Color _kWidgetHighlightColor = Colors.white.withOpacity(0.9);
-const int _kInputTimerIntervalMillis = 100;
 
 class FloatingMouseWidgets extends StatefulWidget {
   final FFI ffi;
@@ -70,17 +75,99 @@ class _FloatingMouseWidgetsState extends State<FloatingMouseWidgets> {
     isSpecialHoldDragActive = false;
   }
 
+  Widget _mouseButton(MouseButtons button) {
+    final middle = button == MouseButtons.wheel;
+    return Semantics(
+      label: middle
+          ? '鼠标中键'
+          : button == MouseButtons.left
+              ? '鼠标左键'
+              : '鼠标右键',
+      child: Listener(
+        onPointerDown: (e) {
+          if (kTouchBasedDeviceKinds.contains(e.kind)) _inputModel.tapDown(button);
+        },
+        onPointerUp: (e) {
+          if (kTouchBasedDeviceKinds.contains(e.kind)) _inputModel.tapUp(button);
+        },
+        onPointerCancel: (e) {
+          if (kTouchBasedDeviceKinds.contains(e.kind)) _inputModel.tapUp(button);
+        },
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: const BoxDecoration(
+              color: Colors.black38, shape: BoxShape.circle),
+          alignment: Alignment.center,
+          child: Container(
+            width: 21,
+            height: 27,
+            alignment: button == MouseButtons.left
+                ? Alignment.topLeft
+                : middle
+                    ? Alignment.topCenter
+                    : Alignment.topRight,
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+                color: Colors.white70,
+                border: Border.all(width: 1.3),
+                borderRadius: BorderRadius.circular(10)),
+            child: Container(
+                width: middle ? 3 : 7,
+                height: 7,
+                decoration: BoxDecoration(
+                    color: const Color(0xff397af5),
+                    borderRadius: BorderRadius.circular(3))),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final virtualMouseMode = _virtualMouseMode;
     if (!virtualMouseMode.showVirtualMouse) {
       return const Offstage();
     }
-    return Stack(
+    final size = MediaQuery.sizeOf(context);
+    if (size.width > size.height && size.height < 600) {
+      if (View.of(context).viewInsets.bottom > 0) return const Offstage();
+      return Stack(children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: size.height * .22,
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            _mouseButton(MouseButtons.left),
+            const SizedBox(width: 20),
+            _mouseButton(MouseButtons.right),
+          ]),
+        ),
+        Positioned(
+          right: SessionSideToolbar.railWidth + kWheelTotalWidth + 24,
+          top: 0,
+          bottom: 0,
+          child: Center(
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+            _mouseButton(MouseButtons.wheel),
+          ])),
+        ),
+        // 横屏同样用可拖动的悬浮滚轮（竖屏那套 FloatingWheel），
+        // 不再画旧的固定滚轮条——它不能拖动、也不保存位置。
+        FloatingWheel(
+          inputModel: _inputModel,
+          cursorModel: _cursorModel,
+        ),
+      ]);
+    }
+    final tablet = size.shortestSide >= 600;
+    final controls = Stack(
       children: [
         FloatingWheel(
           inputModel: _inputModel,
           cursorModel: _cursorModel,
+          useCanvasSize: tablet,
         ),
         if (virtualMouseMode.showVirtualJoystick)
           VirtualJoystick(
@@ -99,14 +186,27 @@ class _FloatingMouseWidgetsState extends State<FloatingMouseWidgets> {
         ),
       ],
     );
+    if (!tablet) return controls;
+    // 平板顶部工具栏和安全区占用的空间不属于远程画布。
+    return LayoutBuilder(builder: (context, constraints) {
+      return MediaQuery(
+        data: MediaQuery.of(context).copyWith(size: constraints.biggest),
+        child: controls,
+      );
+    });
   }
 }
 
 class FloatingWheel extends StatefulWidget {
   final InputModel inputModel;
   final CursorModel cursorModel;
-  const FloatingWheel(
-      {super.key, required this.inputModel, required this.cursorModel});
+  final bool useCanvasSize;
+  const FloatingWheel({
+    super.key,
+    required this.inputModel,
+    required this.cursorModel,
+    this.useCanvasSize = false,
+  });
 
   @override
   State<FloatingWheel> createState() => _FloatingWheelState();
@@ -117,13 +217,28 @@ class _FloatingWheelState extends State<FloatingWheel> {
   bool _isInitialized = false;
   Rect? _lastBlockedRect;
 
-  bool _isUpDown = false;
-  bool _isMidDown = false;
-  bool _isDownDown = false;
+  double _scrollRemainder = 0;
+  double _thumbOffset = 0;
+  bool _middleHeld = false;
 
-  Orientation? _previousOrientation;
+  /// 正在拖动手柄（外圈）时的视觉反馈：整体半透明。
+  bool _isDragging = false;
 
-  Timer? _scrollTimer;
+  /// 已落盘的归一化位置（0–1），用于横竖屏切换后按比例恢复。
+  Offset? _savedNormalized;
+
+  Size? _previousSize;
+
+  Size get _wheelArea {
+    final size = MediaQuery.sizeOf(context);
+    if (widget.useCanvasSize || size.width <= size.height || size.height >= 600) {
+      return size;
+    }
+    final view = View.of(context);
+    final horizontal = (view.padding.left + view.padding.right) / view.devicePixelRatio;
+    return Size(size.width - horizontal - SessionSideToolbar.railWidth,
+        size.height - view.padding.bottom / view.devicePixelRatio);
+  }
 
   InputModel get _inputModel => widget.inputModel;
   CursorModel get _cursorModel => widget.cursorModel;
@@ -132,17 +247,31 @@ class _FloatingWheelState extends State<FloatingWheel> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _resetPosition();
+      _restoreOrResetPosition();
     });
   }
 
-  void _resetPosition() {
-    final size = MediaQuery.of(context).size;
+  /// 优先恢复上次拖动保存的位置（归一化后换算到当前尺寸并 clamp），
+  /// 没有配置过则用原来的默认位置：贴右边缘、垂直居中。
+  void _restoreOrResetPosition() {
+    if (!mounted) return;
+    final size = _wheelArea;
+    final normalized = _savedNormalized ?? tailDeskLoadWheelPos();
     setState(() {
-      _position = Offset(
-        size.width - _wheelWidth - _kSpaceToHorizontalEdge,
-        (size.height - _wheelHeight) / 2,
-      );
+      _position = normalized == null
+          ? tailDeskWheelClamp(
+              // 默认位置沿用改造前滚轮本体的位置（贴右 25px、垂直居中），
+              // 只是外面多了一圈拖动环，所以减去环宽。
+              Offset(
+                size.width -
+                    kWheelWidth -
+                    _kSpaceToHorizontalEdge -
+                    kWheelDragRing,
+                (size.height - kWheelHeight) / 2 - kWheelDragRing,
+              ),
+              size,
+            )
+          : tailDeskWheelFromNormalized(normalized, size);
       _isInitialized = true;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -154,57 +283,58 @@ class _FloatingWheelState extends State<FloatingWheel> {
     if (_lastBlockedRect != null) {
       _cursorModel.removeBlockedRect(_lastBlockedRect!);
     }
-    final newRect =
-        Rect.fromLTWH(_position.dx, _position.dy, _wheelWidth, _wheelHeight);
+    final newRect = Rect.fromLTWH(_position.dx + kWheelDragRing,
+        _position.dy + kWheelDragRing, _wheelWidth, _wheelHeight);
     _cursorModel.addBlockedRect(newRect);
     _lastBlockedRect = newRect;
   }
 
   @override
   void dispose() {
-    _scrollTimer?.cancel();
+    if (_middleHeld) _inputModel.tapUp(MouseButtons.wheel);
+    // 注意：这里不落盘——dispose 时 context 已不可用（取不到 MediaQuery），
+    // 且横竖屏切换后的临时 clamp 位置不该覆盖用户原本的归一化位置。
     if (_lastBlockedRect != null) {
       _cursorModel.removeBlockedRect(_lastBlockedRect!);
     }
     super.dispose();
   }
 
+  /// 拖动结束后保存位置：像素 → 归一化 0–1 → `"x,y"` 写 option。
+  void _persistPosition() {
+    if (!_isInitialized) return;
+    final normalized =
+        tailDeskWheelToNormalized(_position, _wheelArea);
+    _savedNormalized = normalized;
+    tailDeskSaveWheelPos(_position, _wheelArea);
+  }
+
+  void _onHandlePanStart(DragStartDetails details) {
+    setState(() => _isDragging = true);
+  }
+
+  void _onHandlePanUpdate(DragUpdateDetails details) {
+    final size = _wheelArea;
+    final next = tailDeskWheelClamp(_position + details.delta, size);
+    if (next == _position) return;
+    setState(() => _position = next);
+    _updateBlockedRect();
+  }
+
+  void _onHandlePanEnd([DragEndDetails? details]) {
+    if (!_isDragging) return;
+    setState(() => _isDragging = false);
+    _persistPosition();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final currentOrientation = MediaQuery.of(context).orientation;
-    if (_previousOrientation != null &&
-        _previousOrientation != currentOrientation) {
-      _resetPosition();
+    final size = _wheelArea;
+    if (_isInitialized && _previousSize != size) {
+      _restoreOrResetPosition();
     }
-    _previousOrientation = currentOrientation;
-  }
-
-  Widget _buildUpDownButton(
-      void Function(PointerDownEvent) onPointerDown,
-      void Function(PointerUpEvent) onPointerUp,
-      void Function(PointerCancelEvent) onPointerCancel,
-      bool Function() flagGetter,
-      BorderRadiusGeometry borderRadius,
-      IconData iconData) {
-    return Listener(
-      onPointerDown: onPointerDown,
-      onPointerUp: onPointerUp,
-      onPointerCancel: onPointerCancel,
-      child: Container(
-        width: _wheelWidth,
-        height: 55,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: _kDefaultColor,
-          border: Border.all(
-              color: flagGetter() ? _kTapDownColor : _kDefaultBorderColor,
-              width: 1),
-          borderRadius: borderRadius,
-        ),
-        child: Icon(iconData, color: _kDefaultBorderColor, size: 32),
-      ),
-    );
+    _previousSize = size;
   }
 
   @override
@@ -219,137 +349,168 @@ class _FloatingWheelState extends State<FloatingWheel> {
     );
   }
 
+  /// 外圈拖动条：只有这圈 [kWheelDragRing] 宽的区域响应拖动，
+  /// 滚轮本体只处理滚动和中键。
+  Widget _buildDragHandle() {
+    return GestureDetector(
+      supportedDevices: kTouchBasedDeviceKinds,
+      behavior: HitTestBehavior.opaque,
+      onPanStart: _onHandlePanStart,
+      onPanUpdate: _onHandlePanUpdate,
+      onPanEnd: _onHandlePanEnd,
+      onPanCancel: () => _onHandlePanEnd(),
+      child: const ColoredBox(color: Colors.transparent),
+    );
+  }
+
   Widget _buildWidget(BuildContext context) {
-    return Container(
-      width: _wheelWidth,
-      height: _wheelHeight,
-      child: Column(
-        children: [
-          _buildUpDownButton(
-            (event) {
-              setState(() {
-                _isUpDown = true;
-              });
-              _startScrollTimer(1);
-            },
-            (event) {
-              setState(() {
-                _isUpDown = false;
-              });
-              _stopScrollTimer();
-            },
-            (event) {
-              setState(() {
-                _isUpDown = false;
-              });
-              _stopScrollTimer();
-            },
-            () => _isUpDown,
-            BorderRadius.vertical(top: Radius.circular(_wheelWidth * 0.5)),
-            Icons.keyboard_arrow_up,
-          ),
-          Listener(
-            onPointerDown: (event) {
-              setState(() {
-                _isMidDown = true;
-              });
-              _inputModel.tapDown(MouseButtons.wheel);
-            },
-            onPointerUp: (event) {
-              setState(() {
-                _isMidDown = false;
-              });
-              _inputModel.tapUp(MouseButtons.wheel);
-            },
-            onPointerCancel: (event) {
-              setState(() {
-                _isMidDown = false;
-              });
-              _inputModel.tapUp(MouseButtons.wheel);
-            },
-            child: Container(
-              width: _wheelWidth,
-              height: 52,
-              decoration: BoxDecoration(
-                color: _kDefaultColor,
-                border: Border.symmetric(
-                    vertical: BorderSide(
-                        color:
-                            _isMidDown ? _kTapDownColor : _kDefaultBorderColor,
-                        width: _kBorderWidth)),
-              ),
-              child: Center(
-                child: Container(
-                  width: _wheelWidth - 10,
-                  height: _wheelWidth - 10,
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 18,
-                          height: 2,
-                          color: _kDefaultBorderColor,
-                        ),
-                        SizedBox(height: 6),
-                        Container(
-                          width: 24,
-                          height: 2,
-                          color: _kDefaultBorderColor,
-                        ),
-                        SizedBox(height: 6),
-                        Container(
-                          width: 18,
-                          height: 2,
-                          color: _kDefaultBorderColor,
-                        ),
-                      ],
-                    ),
+    return AnimatedOpacity(
+      // 拖动时轻微半透明，松手恢复。
+      opacity: _isDragging ? 0.65 : 1.0,
+      duration: const Duration(milliseconds: 120),
+      child: Container(
+        width: kWheelTotalWidth,
+        height: kWheelTotalHeight,
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(_isDragging ? 0.16 : 0.06),
+          borderRadius:
+              BorderRadius.circular(_wheelWidth * 0.5 + kWheelDragRing),
+        ),
+        // 边框用前景装饰画，不参与布局（否则会再吃掉 1px，把滚轮本体挤溢出）。
+        foregroundDecoration: BoxDecoration(
+          borderRadius:
+              BorderRadius.circular(_wheelWidth * 0.5 + kWheelDragRing),
+          border: Border.all(
+              color: Colors.white.withOpacity(_isDragging ? 0.5 : 0.18),
+              width: 1),
+        ),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.all(kWheelDragRing),
+                // 小于一格的 12dp，避免短滑被识别为中键点击。
+                child: MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    gestureSettings: const DeviceGestureSettings(touchSlop: 10),
                   ),
+                  child: _buildBody(context),
                 ),
               ),
             ),
-          ),
-          _buildUpDownButton(
-            (event) {
-              setState(() {
-                _isDownDown = true;
-              });
-              _startScrollTimer(-1);
-            },
-            (event) {
-              setState(() {
-                _isDownDown = false;
-              });
-              _stopScrollTimer();
-            },
-            (event) {
-              setState(() {
-                _isDownDown = false;
-              });
-              _stopScrollTimer();
-            },
-            () => _isDownDown,
-            BorderRadius.vertical(bottom: Radius.circular(_wheelWidth * 0.5)),
-            Icons.keyboard_arrow_down,
-          ),
-        ],
+            // 四条边各一条拖动条（中间留给滚轮本体）。
+            Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: kWheelDragRing,
+                child: _buildDragHandle()),
+            Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: kWheelDragRing,
+                child: _buildDragHandle()),
+            Positioned(
+                left: kWheelDragRing,
+                right: kWheelDragRing,
+                top: 0,
+                height: kWheelDragRing,
+                child: _buildDragHandle()),
+            Positioned(
+                left: kWheelDragRing,
+                right: kWheelDragRing,
+                bottom: 0,
+                height: kWheelDragRing,
+                child: _buildDragHandle()),
+          ],
+        ),
       ),
     );
   }
 
-  void _startScrollTimer(int direction) {
-    _scrollTimer?.cancel();
-    _inputModel.scroll(direction);
-    _scrollTimer = Timer.periodic(
-        Duration(milliseconds: _kInputTimerIntervalMillis), (timer) {
-      _inputModel.scroll(direction);
+  void _roll(DragUpdateDetails details) {
+    final dy = details.delta.dy;
+    _scrollRemainder += dy;
+    final steps = (_scrollRemainder / 12).truncate();
+    _scrollRemainder -= steps * 12;
+    for (var i = 0; i < steps.abs(); i++) {
+      _inputModel.scroll(-steps.sign);
+    }
+    setState(() {
+      _thumbOffset = (_thumbOffset + dy).clamp(-51.0, 51.0).toDouble();
     });
   }
 
-  void _stopScrollTimer() {
-    _scrollTimer?.cancel();
-    _scrollTimer = null;
+  void _releaseWheel() {
+    if (_middleHeld) _inputModel.tapUp(MouseButtons.wheel);
+    setState(() {
+      _middleHeld = false;
+      _thumbOffset = 0;
+      _scrollRemainder = 0;
+    });
+  }
+
+  Widget _buildBody(BuildContext context) {
+    return Semantics(
+      label: '鼠标滚轮',
+      hint: '上下滑动滚动，轻点中键，拖动外圈移位',
+      onIncrease: () => _inputModel.scroll(1),
+      onDecrease: () => _inputModel.scroll(-1),
+      child: GestureDetector(
+        supportedDevices: kTouchBasedDeviceKinds,
+        behavior: HitTestBehavior.opaque,
+        dragStartBehavior: DragStartBehavior.down,
+        onVerticalDragUpdate: _roll,
+        onVerticalDragEnd: (_) => _releaseWheel(),
+        onVerticalDragCancel: _releaseWheel,
+        onTap: () async {
+          final input = _inputModel;
+          await input.tapDown(MouseButtons.wheel);
+          await input.tapUp(MouseButtons.wheel);
+        },
+        onLongPressStart: (_) {
+          setState(() => _middleHeld = true);
+          _inputModel.tapDown(MouseButtons.wheel);
+        },
+        onLongPressEnd: (_) => _releaseWheel(),
+        onLongPressCancel: () {
+          if (_middleHeld) _releaseWheel();
+        },
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: _kDefaultColor,
+            borderRadius: BorderRadius.circular(_wheelWidth / 2),
+          ),
+          child: Center(
+            child: Transform.translate(
+              offset: Offset(0, _thumbOffset),
+              child: Container(
+                width: 40,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: _middleHeld ? _kTapDownColor : const Color(0xffedf1f8),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: const Color(0xff172034), width: 1.5),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    for (final width in [12.0, 20.0, 20.0, 12.0])
+                      Container(
+                        width: width,
+                        height: 3,
+                        margin: const EdgeInsets.symmetric(vertical: 2),
+                        color: _middleHeld ? Colors.white : const Color(0xff397af5),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -392,6 +553,7 @@ class _FloatingLeftRightButtonState extends State<FloatingLeftRightButton> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final currentOrientation = MediaQuery.of(context).orientation;
       _previousOrientation = currentOrientation;
       _resetPosition(currentOrientation);
@@ -417,8 +579,8 @@ class _FloatingLeftRightButtonState extends State<FloatingLeftRightButton> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final currentOrientation = MediaQuery.of(context).orientation;
-    if (_previousOrientation == null ||
-        _previousOrientation != currentOrientation) {
+    if (_previousOrientation != currentOrientation ||
+        !_fitsCanvas(_position, MediaQuery.sizeOf(context))) {
       _resetPosition(currentOrientation);
     }
     _previousOrientation = currentOrientation;
@@ -464,13 +626,19 @@ class _FloatingLeftRightButtonState extends State<FloatingLeftRightButton> {
     _preSavedPos = _position;
   }
 
+  bool _fitsCanvas(Offset pos, Size size) =>
+      pos.dx >= 0 && pos.dy >= 0 &&
+      pos.dx + _kLeftRightButtonWidth <= size.width &&
+      pos.dy + _kLeftRightButtonHeight <= size.height;
+
   void _restorePosition(Orientation ori) {
     final ps = bind.getLocalFlutterOption(k: _getPositionKey(ori));
     final pos = _loadPositionFromString(ps);
-    if (pos == null) {
-      final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
+    if (pos == null || !_fitsCanvas(pos, size)) {
       _position = Offset(_getOffsetX(size.width),
           size.height - _kSpaceToVerticalEdge - _kLeftRightButtonHeight);
+      if (pos != null) _preSavedPos = _position;
     } else {
       _position = pos;
       _preSavedPos = pos;
@@ -522,6 +690,7 @@ class _FloatingLeftRightButtonState extends State<FloatingLeftRightButton> {
   }
 
   void _onBodyPointerMoveUpdate(PointerMoveEvent event) {
+    if (!mounted || !kTouchBasedDeviceKinds.contains(event.kind)) return;
     _cursorModel.blockEvents = true;
     // If move, it's a drag, not a tap.
     _isDragging = true;
@@ -576,6 +745,7 @@ class _FloatingLeftRightButtonState extends State<FloatingLeftRightButton> {
       child: Listener(
         onPointerMove: _onBodyPointerMoveUpdate,
         onPointerDown: (event) async {
+          if (!kTouchBasedDeviceKinds.contains(event.kind)) return;
           final press = Object();
           _activePress = press;
           _isDragging = false;
@@ -597,7 +767,7 @@ class _FloatingLeftRightButtonState extends State<FloatingLeftRightButton> {
           });
         },
         onPointerUp: (event) {
-          if (!mounted) return;
+          if (!mounted || !kTouchBasedDeviceKinds.contains(event.kind)) return;
           _activePress = null;
           _cursorModel.blockEvents = false;
           setState(() {
@@ -630,7 +800,7 @@ class _FloatingLeftRightButtonState extends State<FloatingLeftRightButton> {
           isSpecialHoldDragActive = false;
         },
         onPointerCancel: (event) {
-          if (!mounted) return;
+          if (!mounted || !kTouchBasedDeviceKinds.contains(event.kind)) return;
           _activePress = null;
           _cursorModel.blockEvents = false;
           setState(() {
@@ -738,6 +908,7 @@ class _VirtualJoystickState extends State<VirtualJoystick> {
     super.initState();
     widget.cursorModel.blockEvents = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _lastScreenSize = MediaQuery.of(context).size;
       _resetPosition();
     });
@@ -806,6 +977,7 @@ class _VirtualJoystickState extends State<VirtualJoystick> {
       left: _position.dx - _joystickRadius,
       top: _position.dy - _joystickRadius,
       child: GestureDetector(
+        supportedDevices: kTouchBasedDeviceKinds,
         onPanStart: (details) {
           setState(() {
             _isPressed = true;

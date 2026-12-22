@@ -4,16 +4,22 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync"
+	"sync/atomic"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/tailscale/tailcat"
 	"tailscale.com/tailcfg"
 	"tailscale.com/types/key"
+	"tailscale.com/types/logger"
 )
 
 func failoverTestRegion(id int, code, host string) *tailcfg.DERPRegion {
@@ -287,4 +293,270 @@ func TestRelayFailoverRebuildsServerOnReachableRegion(t *testing.T) {
 		t.Fatalf("TcStopServe after failover = %q", got)
 	}
 	closed = true
+}
+
+func clientTestAddr(t *testing.T, region *tailcfg.DERPRegion) (tailcat.Addr, tailcat.ConnInfo) {
+	t.Helper()
+	orig := tailcat.NewPrivateKey()
+	ci := orig.Public
+	ci.Region = []*tailcfg.DERPRegion{region}
+	addr := ci.Addr()
+	parsed, err := tailcat.ParseAddr(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(parsed.Region) != 1 {
+		t.Fatalf("parsed address has %d regions", len(parsed.Region))
+	}
+	return addr, ci
+}
+
+func TestSelectClientRelayFailsOverFromUnreachablePin(t *testing.T) {
+	dm := failoverTestMap()
+	addr, origCI := clientTestAddr(t, dm.Regions[302])
+	maps := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.Header.Get("Tailcat-Mode"); got != "client" {
+			t.Errorf("Tailcat-Mode = %q, want client", got)
+		}
+		json.NewEncoder(w).Encode(dm)
+	}))
+	defer maps.Close()
+	trustMapServer(t, maps)
+
+	var mu sync.Mutex
+	probed := map[tailcfg.DERPRegionID]bool{}
+	stubRegionProbe(t, func(ctx context.Context, region *tailcfg.DERPRegion, identity key.NodePrivate) (time.Duration, error) {
+		host := regionHostKey(region)
+		mu.Lock()
+		if strings.Contains(host, "tc301a.") {
+			probed[301] = true
+		} else if strings.Contains(host, "tc302a.") {
+			probed[302] = true
+		} else if strings.Contains(host, "tc303a.") {
+			probed[303] = true
+		} else if strings.Contains(host, "tc304a.") {
+			probed[304] = true
+		}
+		mu.Unlock()
+		switch {
+		case strings.Contains(host, "tc302a."):
+			return 0, errors.New("DERP relay/bootstrap: timeout")
+		case strings.Contains(host, "tc303a."):
+			return 90 * time.Millisecond, nil
+		case strings.Contains(host, "tc304a."):
+			return 20 * time.Millisecond, nil
+		default:
+			return 0, errors.New("DERP relay/bootstrap: connection refused")
+		}
+	})
+
+	parsed, err := tailcat.ParseAddr(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	choice, err := selectClientRelay(context.Background(), &parsed, maps.URL+"/map", "client", key.NewNode())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !choice.switched || choice.chosen == nil || choice.chosen.RegionCode != "tok" {
+		t.Fatalf("choice = %+v, want switched to fastest reachable region 304 (tok)", choice)
+	}
+	if choice.pinned == nil || choice.pinned.RegionCode != "sfo" {
+		t.Fatalf("pinned region = %+v, want 302 (sfo)", choice.pinned)
+	}
+	if len(parsed.Region) != 1 || parsed.Region[0].Nodes[0].HostName != "tc304a.ipn.dev" {
+		t.Fatalf("rewritten address region = %+v, want 304 (tok)", parsed.Region)
+	}
+	if parsed.ServerPublic.NodePublic != origCI.ServerPublic.NodePublic ||
+		parsed.PresharedKey != origCI.PresharedKey ||
+		parsed.ServerDiscoPublic != origCI.ServerDiscoPublic {
+		t.Fatal("relay switch changed the peer identity or pre-shared key")
+	}
+	for _, id := range []tailcfg.DERPRegionID{301, 302, 303, 304} {
+		if !probed[id] {
+			t.Fatalf("region %d was not probed", id)
+		}
+	}
+}
+
+func TestPrepareClientRewritesAddressAndKeepsIdentity(t *testing.T) {
+	dm := failoverTestMap()
+	addr, origCI := clientTestAddr(t, dm.Regions[302])
+	maps := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(dm)
+	}))
+	defer maps.Close()
+	trustMapServer(t, maps)
+	stubRegionProbe(t, func(ctx context.Context, region *tailcfg.DERPRegion, identity key.NodePrivate) (time.Duration, error) {
+		host := regionHostKey(region)
+		switch {
+		case strings.Contains(host, "tc302a."):
+			return 0, errors.New("DERP relay/bootstrap: timeout")
+		case strings.Contains(host, "tc304a."):
+			return 15 * time.Millisecond, nil
+		default:
+			return 0, errors.New("DERP relay/bootstrap: connection refused")
+		}
+	})
+
+	client := &configuredClient{Client: &tailcat.Client{
+		Server:     addr,
+		Key:        key.NewNode(),
+		DERPMapURL: maps.URL + "/map",
+		Logf:       logger.Discard,
+	}}
+	if err := client.prepare(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := tailcat.ParseAddr(client.Server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(parsed.Region) != 1 || parsed.Region[0].Nodes[0].HostName != "tc304a.ipn.dev" {
+		t.Fatalf("client server after failover = %+v, want region 304 (tok)", parsed.Region)
+	}
+	if parsed.ServerPublic != origCI.ServerPublic || parsed.PresharedKey != origCI.PresharedKey ||
+		parsed.ServerDiscoPublic != origCI.ServerDiscoPublic {
+		t.Fatal("client failover changed the peer identity or pre-shared key")
+	}
+	pin, fallback := client.failoverLabels()
+	if !strings.Contains(pin, "sfo") || !strings.Contains(fallback, "tok") {
+		t.Fatalf("failover labels = %q -> %q, want sfo -> tok", pin, fallback)
+	}
+}
+
+func TestPrepareClientKeepsReachablePinWithoutMapFetch(t *testing.T) {
+	dm := failoverTestMap()
+	addr, _ := clientTestAddr(t, dm.Regions[302])
+	var fetches atomic.Int32
+	maps := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fetches.Add(1)
+		json.NewEncoder(w).Encode(dm)
+	}))
+	defer maps.Close()
+	trustMapServer(t, maps)
+	stubRegionProbe(t, func(ctx context.Context, region *tailcfg.DERPRegion, identity key.NodePrivate) (time.Duration, error) {
+		if !strings.Contains(regionHostKey(region), "tc302a.") {
+			t.Errorf("alternative region %d probed despite reachable pin", region.RegionID)
+		}
+		return 25 * time.Millisecond, nil
+	})
+	client := &configuredClient{Client: &tailcat.Client{
+		Server:     addr,
+		Key:        key.NewNode(),
+		DERPMapURL: maps.URL + "/map",
+		Logf:       logger.Discard,
+	}}
+	if err := client.prepare(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := tailcat.ParseAddr(client.Server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(parsed.Region) != 1 || parsed.Region[0].Nodes[0].HostName != "tc302a.ipn.dev" {
+		t.Fatalf("client server = %+v, want unchanged pinned region 302", parsed.Region)
+	}
+	if fetches.Load() != 0 {
+		t.Fatalf("map fetched %d times despite reachable pin", fetches.Load())
+	}
+	if pin, fallback := client.failoverLabels(); pin != "" || fallback != "" {
+		t.Fatalf("unexpected failover labels %q -> %q", pin, fallback)
+	}
+}
+
+func TestSelectClientRelayAllUnreachableKeepsPinError(t *testing.T) {
+	dm := failoverTestMap()
+	maps := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(dm)
+	}))
+	defer maps.Close()
+	trustMapServer(t, maps)
+	pinErr := errors.New("DERP relay/bootstrap: timeout")
+	stubRegionProbe(t, func(ctx context.Context, region *tailcfg.DERPRegion, identity key.NodePrivate) (time.Duration, error) {
+		if strings.Contains(regionHostKey(region), "tc302a.") {
+			return 0, pinErr
+		}
+		return 0, errors.New("DERP relay/bootstrap: connection refused")
+	})
+	addr, _ := clientTestAddr(t, dm.Regions[302])
+	parsed, err := tailcat.ParseAddr(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = selectClientRelay(context.Background(), &parsed, maps.URL+"/map", "client", key.NewNode())
+	if err != pinErr {
+		t.Fatalf("all-unreachable error = %v, want pinned error %v", err, pinErr)
+	}
+	if got := parsed.Region[0].Nodes[0].HostName; got != "tc302a.ipn.dev" {
+		t.Fatalf("unreachable failover changed the address region to %q", got)
+	}
+}
+
+func TestConfiguredClientFailoverReachesPeerOnAlternateRegion(t *testing.T) {
+	live := testDERPRegion(t)
+	liveID := tailcfg.DERPRegionID(304)
+	live.RegionID = liveID
+	live.RegionCode = "tok"
+	live.RegionName = "tok"
+	live.Nodes[0].RegionID = liveID
+	live.Nodes[0].Name = "tok-live"
+	dead := failoverTestRegion(302, "sfo", "tc302a.ipn.dev")
+	dm := &tailcfg.DERPMap{Regions: map[tailcfg.DERPRegionID]*tailcfg.DERPRegion{302: dead, 304: live}}
+	maps := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(dm)
+	}))
+	defer maps.Close()
+	trustMapServer(t, maps)
+
+	identity := tailcat.NewPrivateKey()
+	ci := identity.Public
+	ci.Region = []*tailcfg.DERPRegion{dead}
+	oldAddr := ci.Addr()
+
+	host := &tailcat.Server{
+		Key:          identity.Private,
+		PresharedKey: identity.Public.PresharedKey,
+		Region:       live,
+		RegionID:     liveID,
+		Logf:         logger.Discard,
+		OnTCP: func(uint16) func(net.Conn) {
+			return func(conn net.Conn) { defer conn.Close(); io.Copy(conn, conn) }
+		},
+	}
+	stubRegionProbe(t, func(ctx context.Context, region *tailcfg.DERPRegion, identity key.NodePrivate) (time.Duration, error) {
+		if region.Nodes[0].HostName == "127.0.0.1" && region.RegionCode == "tok" {
+			return 20 * time.Millisecond, nil
+		}
+		return 0, errors.New("DERP relay/bootstrap: timeout")
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	if err := host.StartContext(ctx); err != nil {
+		if strings.Contains(err.Error(), "netmon.New") && (errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EACCES)) {
+			t.Skipf("system route inspection unavailable in this sandbox: %v", err)
+		}
+		t.Fatal(err)
+	}
+	defer host.Close()
+
+	client := &configuredClient{Client: &tailcat.Client{
+		Server:     oldAddr,
+		Key:        key.NewNode(),
+		DERPMapURL: maps.URL + "/map",
+		Logf:       logger.Discard,
+	}}
+	conn, err := client.DialTCPPort(ctx, 21118)
+	if err != nil {
+		t.Fatalf("dial through failover relay: %v", err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(3 * time.Second))
+	if _, err := conn.Write([]byte("taildesk")); err != nil {
+		t.Fatal(err)
+	}
+	var reply [8]byte
+	if _, err := io.ReadFull(conn, reply[:]); err != nil || string(reply[:]) != "taildesk" {
+		t.Fatalf("failover relay echo = %q, %v", reply, err)
+	}
 }

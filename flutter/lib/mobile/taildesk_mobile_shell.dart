@@ -226,12 +226,15 @@ class _TailDeskMobileShellState extends State<TailDeskMobileShell>
                         children: [
                           _devicesTab(p),
                           RemotePage(onScan: _openScanner),
-                          HostPage(
-                            onOpenSettings: bind.isDisableSettings()
-                                ? null
-                                : () => _openSettingsTab(SettingsTabId.security),
-                            openSetPassword: setPasswordDialog,
-                          ),
+                          if (isIOS)
+                            const SizedBox.shrink()
+                          else
+                            HostPage(
+                              onOpenSettings: bind.isDisableSettings()
+                                  ? null
+                                  : () => _openSettingsTab(SettingsTabId.security),
+                              openSetPassword: setPasswordDialog,
+                            ),
                           const LanPage(),
                           TailDeskMobileSettingsPage(
                             onOpenSettingsTab: _openSettingsTab,
@@ -355,7 +358,7 @@ class _TailDeskMobileShellState extends State<TailDeskMobileShell>
       child: Row(
         children: [
           for (var i = 0; i < items.length; i++)
-            Expanded(child: _bottomItem(p, i, items[i])),
+            if (!isIOS || i != 2) Expanded(child: _bottomItem(p, i, items[i])),
         ],
       ),
     );
@@ -474,16 +477,17 @@ class _TailDeskMobileShellState extends State<TailDeskMobileShell>
                         },
                       ),
                       const SizedBox(height: 6),
-                      _drawerItem(
-                        p,
-                        Icons.shield_outlined,
-                        '本机被控',
-                        _tab == 2 && !_detailOpen,
-                        () {
-                          close();
-                          _go(2);
-                        },
-                      ),
+                      if (!isIOS)
+                        _drawerItem(
+                          p,
+                          Icons.shield_outlined,
+                          '本机被控',
+                          _tab == 2 && !_detailOpen,
+                          () {
+                            close();
+                            _go(2);
+                          },
+                        ),
                       _drawerItem(
                         p,
                         Icons.wifi_tethering,

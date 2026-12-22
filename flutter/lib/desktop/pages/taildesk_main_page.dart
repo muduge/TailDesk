@@ -609,8 +609,11 @@ class _TailDeskMainPageState extends State<TailDeskMainPage>
                 Text(
                   label,
                   style: TdFont.nav.copyWith(
+                    fontFamily: isWindows ? 'Microsoft YaHei UI' : null,
                     color: active ? p.accentInk : p.text2,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    fontWeight: isWindows
+                        ? (active ? FontWeight.w700 : FontWeight.w400)
+                        : (active ? FontWeight.w600 : FontWeight.w500),
                   ),
                 ),
               ],

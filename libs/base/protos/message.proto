@@ -84,6 +84,7 @@ message LoginRequest {
   string my_platform = 13;
   bytes hwid = 14;
   string avatar = 17;
+  bool request_wallpaper = 18;
 }
 
 message Terminal {
@@ -1032,5 +1033,6 @@ message Message {
     PortForwardChannel port_forward_channel = 33;
     // Auto Login: the peer types the password only if it is at its logon or lock screen.
     OSLogin os_login = 34;
+    bytes wallpaper_preview = 35;
   }
 }

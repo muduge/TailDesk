@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
     <key>CFBundleDisplayName</key>
-    <string>SealDesk</string>
+    <string>TailDesk</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
 	<key>CFBundleName</key>
-	<string>SealDesk</string>
+	<string>TailDesk</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -35,6 +35,7 @@
 			<string>com.runseal.sealdesk</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
+				<string>taildesk</string>
 				<string>sealdesk</string>
 			</array>
 		</dict>
@@ -72,6 +73,8 @@
   <true/>
   <key>NSCameraUsageDescription</key>
   <string>This app needs camera access to scan QR codes</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>TailDesk uses the local network to find and connect to nearby computers.</string>
   <key>NSPhotoLibraryUsageDescription</key>
   <string>This app needs photo library access to get QR codes from image</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

@@ -9,6 +9,8 @@ import 'package:taildesk/desktop/ui/tokens.dart';
 import 'package:taildesk/mobile/widgets/floating_mouse.dart';
 import 'package:taildesk/mobile/widgets/floating_mouse_widgets.dart';
 import 'package:taildesk/mobile/widgets/gesture_help.dart';
+import 'package:taildesk/mobile/widgets/quick_keys.dart';
+import 'package:taildesk/mobile/widgets/session_side_toolbar.dart';
 import 'package:taildesk/models/chat_model.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
 import 'package:flutter_svg/svg.dart';
@@ -21,6 +23,7 @@ import '../../common/session_orientation.dart';
 import '../../common/widgets/overlay.dart';
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/remote_input.dart';
+import '../../common/widgets/session_control_center.dart';
 import '../../models/input_model.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
@@ -28,6 +31,7 @@ import '../../models/shortcut_model.dart';
 import '../../utils/image.dart';
 import '../widgets/dialog.dart';
 import '../widgets/custom_scale_widget.dart';
+import '../widgets/session_top_bar_mobile.dart';
 
 final initText = '1' * 1024;
 
@@ -90,12 +94,18 @@ class RemotePage extends StatefulWidget {
 
 class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   Timer? _timer;
+  final _keyTab = 0.obs;
   bool _showBar = !isWebDesktop;
   bool _showGestureHelp = false;
   String _value = '';
   Orientation? _currentOrientation;
   final _uniqueKey = UniqueKey();
   Timer? _iosKeyboardWorkaroundTimer;
+
+  // ---- 顶部栏 + 控制中心（手机 sheet / 平板浮层）----
+  final Stopwatch _sessionStopwatch = Stopwatch()..start();
+  bool _ccOpen = false;
+  SessionControlGroup _ccGroup = SessionControlGroup.screen;
 
   final _blockableOverlayState = BlockableOverlayState();
 
@@ -190,6 +200,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
 
   @override
   Future<void> dispose() async {
+    final peerId = widget.id;
+    final closingSessionId = sessionId;
     HardwareKeyboard.instance.removeHandler(_handleLocalKeyEvent);
     WidgetsBinding.instance.removeObserver(this);
     // Close the session up-front. `gFFI.close()` below only calls `sessionClose`
@@ -199,22 +211,25 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     // down. The reconnect then re-attaches to the leaked session and is stuck on
     // "Connecting...". Dispatching it here makes teardown happen synchronously on
     // pop; the `sessionClose` in `gFFI.close()` becomes a no-op once removed.
-    unawaited(bind.sessionClose(sessionId: sessionId));
+    unawaited(bind.sessionClose(sessionId: closingSessionId));
     // https://github.com/flutter/flutter/issues/64935
     super.dispose();
+    // 下面有好几个 await；定时器/订阅/FocusNode 必须在这里就同步释放，
+    // 否则 await 期间回调仍会 setState 或访问已 dispose 的 FocusNode。
+    _timer?.cancel();
+    _iosKeyboardWorkaroundTimer?.cancel();
+    unawaited(keyboardSubscription.cancel());
+    _mobileFocusNode.dispose();
+    _physicalFocusNode.dispose();
     gFFI.dialogManager.hideMobileActionsOverlay(store: false);
     gFFI.inputModel.listenToMouse(false);
     gFFI.imageModel.disposeImage();
     gFFI.cursorModel.disposeImages();
     await gFFI.invokeMethod("enable_soft_keyboard", true);
-    _mobileFocusNode.dispose();
-    _physicalFocusNode.dispose();
-    clearWaylandKeyboardPromptSuppressedForConnection(sessionId.toString());
+    clearWaylandKeyboardPromptSuppressedForConnection(closingSessionId.toString());
     _waylandKeyboardGateWorker?.dispose();
     inputModel.keyboardInputAllowed = true;
     await gFFI.close();
-    _timer?.cancel();
-    _iosKeyboardWorkaroundTimer?.cancel();
     gFFI.dialogManager.dismissAll();
     await restoreMobileSystemBars();
     // 退出会话：把方向交还给系统（与进入时的默认横屏成对）。
@@ -222,8 +237,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       await SessionOrientation.restore();
     }
     WakelockManager.disable(_uniqueKey);
-    await keyboardSubscription.cancel();
-    removeSharedStates(widget.id);
+    removeSharedStates(peerId);
     // `on_voice_call_closed` should be called when the connection is ended.
     // The inner logic of `on_voice_call_closed` will check if the voice call is active.
     // Only one client is considered here for now.
@@ -291,6 +305,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       );
 
   void onSoftKeyboardChanged(bool visible) {
+    if (!mounted) return;
     if (!visible) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual, overlays: []);
       // [pi.version.isNotEmpty] -> check ready or not, avoid login without soft-keyboard
@@ -318,6 +333,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       _iosKeyboardWorkaroundTimer = null;
       _timer?.cancel();
       _timer = Timer(kMobileDelaySoftKeyboardFocus, () {
+        if (!mounted) return;
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
             overlays: SystemUiOverlay.values);
         _mobileFocusNode.requestFocus();
@@ -477,16 +493,56 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     setState(() => _showEdit = false);
     _timer?.cancel();
     _timer = Timer(kMobileDelaySoftKeyboard, () {
+      if (!mounted) return;
       // show now, and sleep a while to requestFocus to
       // make sure edit ready, so that keyboard won't show/hide/show/hide happen
       setState(() => _showEdit = true);
       _timer?.cancel();
       _timer = Timer(kMobileDelaySoftKeyboardFocus, () {
+        if (!mounted) return;
         SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
             overlays: SystemUiOverlay.values);
         _mobileFocusNode.requestFocus();
       });
     });
+  }
+
+  void _selectKeys(int tab) {
+    setState(() {
+      _keyTab.value = tab < 0 ? 0 : tab;
+      _showEdit = false;
+    });
+    if (tab == 0) {
+      openKeyboard();
+    } else {
+      _timer?.cancel();
+      _mobileFocusNode.unfocus();
+      _physicalFocusNode.requestFocus();
+      gFFI.invokeMethod("enable_soft_keyboard", false);
+    }
+  }
+
+  void _sendCombo(String combo) {
+    if (!inputModel.keyboardInputAllowed || gFFI.ffiModel.viewOnly) return;
+    final parts = combo.split('+');
+    // 自定义快捷键允许 Shift 与 Backspace（见 mobile/widgets/quick_keys.dart）：
+    // Shift 作为修饰键一并下发；主键名 Backspace 在后端表里叫 VK_BACK。
+    const keyAlias = {'BACKSPACE': 'BACK'};
+    final rawKey = parts.last.toUpperCase();
+    final old = (inputModel.command, inputModel.ctrl, inputModel.alt,
+        inputModel.shift);
+    try {
+      inputModel.command = parts.contains('Win') || parts.contains('Cmd');
+      inputModel.ctrl = parts.contains('Ctrl');
+      inputModel.alt = parts.contains('Alt');
+      inputModel.shift = parts.contains('Shift');
+      inputModel.inputKey('VK_${keyAlias[rawKey] ?? rawKey}');
+    } finally {
+      inputModel.command = old.$1;
+      inputModel.ctrl = old.$2;
+      inputModel.alt = old.$3;
+      inputModel.shift = old.$4;
+    }
   }
 
   Widget _bottomWidget() => _showGestureHelp
@@ -499,10 +555,22 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final keyboardIsVisible =
         keyboardVisibilityController.isVisible && _showEdit;
-    final showActionButton = !_showBar || keyboardIsVisible || _showGestureHelp;
+    final tablet = !isWebDesktop &&
+        MediaQuery.sizeOf(context).shortestSide >= 600;
+    final keysOpen = _phoneLandscape && (keyboardIsVisible || _keyTab.value > 0);
+    final showActionButton = _showGestureHelp ||
+        (!_phoneLandscape && ((!tablet && !_showBar) || keyboardIsVisible));
 
     return WillPopScope(
       onWillPop: () async {
+        if (keysOpen) {
+          _selectKeys(-1);
+          return false;
+        }
+        if (_ccOpen) {
+          setState(() => _ccOpen = false);
+          return false;
+        }
         clientClose(sessionId, gFFI);
         return false;
       },
@@ -546,21 +614,45 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                           gFFI.ffiModel.tryShowAndroidActionsOverlay();
                           return Offstage();
                         }(),
-                  _bottomWidget(),
+                  if ((!_phoneLandscape && !tablet) || _showGestureHelp) _bottomWidget(),
                   gFFI.ffiModel.pi.isSet.isFalse
                       ? emptyOverlay(MyTheme.canvasColor)
                       : Offstage(),
                 ],
               )),
           body: Obx(
-            () => getRawPointerAndKeyBody(Overlay(
+            () => Stack(
+              children: [
+                Column(
+                  children: [
+                    // 手机横屏时顶部栏会吃掉画面高度，改由右侧竖排工具条承担，
+                    // 竖屏与平板（≥600dp）仍用顶部栏。
+                    if (!_phoneLandscape)
+                      SafeArea(
+                        bottom: false,
+                        child: MobileSessionTopBar(
+                          id: widget.id,
+                          ffi: gFFI,
+                          compact:
+                              MediaQuery.of(context).size.shortestSide < 600,
+                          onKeyboard: tablet ? openKeyboard : null,
+                          onActions: tablet ? _showLandscapeActions : null,
+                          controlCenterOpen: _ccOpen,
+                          onOpenControlCenter: _toggleControlCenter,
+                          sessionDuration: () => _sessionStopwatch.elapsed,
+                        ),
+                      ),
+                    Expanded(
+                      child: getRawPointerAndKeyBody(Overlay(
               initialEntries: [
                 OverlayEntry(builder: (context) {
                   return Container(
                     color: kColorCanvas,
                     child: isWebDesktop
                         ? getBodyForDesktopWithListener()
+                        // 顶部安全区已由 MobileSessionTopBar 占掉，画面不再重复留白。
                         : SafeArea(
+                            top: false,
                             child:
                                 OrientationBuilder(builder: (ctx, orientation) {
                               if (_currentOrientation != orientation) {
@@ -585,9 +677,147 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
                   );
                 })
               ],
-            )),
+                      )),
+                    ),
+                  ],
+                ),
+                if (keysOpen)
+                  Positioned.fill(
+                    child: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: LandscapeKeys(
+                        tab: _keyTab.value,
+                        onSelect: _selectKeys,
+                        onKey: _sendCombo,
+                        mac: gFFI.ffiModel.pi.platform == kPeerPlatformMacOS,
+                        quickKeys: tailDeskLoadQuickKeys(
+                            mac:
+                                gFFI.ffiModel.pi.platform == kPeerPlatformMacOS),
+                      ),
+                    ),
+                  ),
+                if (_phoneLandscape && !_ccOpen && !keysOpen && !_showGestureHelp)
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: SessionSideToolbar(actions: _sideActions()),
+                  ),
+                if (_ccOpen)
+                  Positioned.fill(
+                    child: SessionControlCenterResponsive(
+                      ffi: gFFI,
+                      id: widget.id,
+                      onClose: _closeControlCenter,
+                      onDisconnect: _disconnectFromControlCenter,
+                      sessionDuration: () => _sessionStopwatch.elapsed,
+                      topOffset: _phoneLandscape
+                          ? 0
+                          : (MediaQuery.of(context).size.shortestSide < 600
+                              ? 44
+                              : 38),
+                      initialGroup: _ccGroup,
+                    ),
+                  ),
+              ],
+            ),
           )),
     );
+  }
+
+  /// 手机横屏：没有顶部栏，控制按钮走右侧竖排工具条。
+  bool get _phoneLandscape {
+    final size = MediaQuery.of(context).size;
+    return MediaQuery.of(context).orientation == Orientation.landscape &&
+        size.shortestSide < 600;
+  }
+
+  Future<void> _showLandscapeActions() async {
+    final size = MediaQuery.sizeOf(context);
+    final actions = <String, VoidCallback>{
+      '控制中心': _toggleControlCenter,
+      if (gFFI.ffiModel.isPeerAndroid)
+        '安卓操作': () => gFFI.dialogManager.toggleMobileActionsOverlay(ffi: gFFI)
+      else
+        '鼠标与手势': () => setState(() => _showGestureHelp = true),
+      '显示设置': () => showOptions(context, widget.id, gFFI.dialogManager),
+      if (isAndroid) '切换方向': SessionOrientation.toggle,
+      '更多操作': () => showActions(widget.id),
+      '断开连接': _disconnectFromControlCenter,
+    };
+    final selected = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(size.width - 220, 8, 72, 0),
+      color: const Color(0xff28292e),
+      items: [
+        for (final label in actions.keys)
+          PopupMenuItem(
+            value: label,
+            height: 44,
+            child: Text(label, style: const TextStyle(color: Colors.white)),
+          ),
+      ],
+    );
+    if (mounted) actions[selected]?.call();
+  }
+
+  List<SessionSideAction> _sideActions() {
+    final pi = gFFI.ffiModel.pi;
+    final multi = pi.isSet.isTrue && pi.displays.length > 1;
+    return [
+      SessionSideAction(
+        icon: Icons.tune,
+        label: '操作',
+        onTap: _showLandscapeActions,
+      ),
+      SessionSideAction(
+        icon: Icons.keyboard_outlined,
+        label: '键盘',
+        onTap: () => _selectKeys(0),
+      ),
+      if (gFFI.ffiModel.isPeerWindows) ...[
+        SessionSideAction(
+          icon: Icons.desktop_windows_outlined,
+          label: '显示桌面',
+          onTap: () => _sendCombo('Win+D'),
+        ),
+        SessionSideAction(
+          icon: Icons.grid_view_outlined,
+          label: '所有窗口',
+          onTap: () => _sendCombo('Win+Tab'),
+        ),
+      ],
+      if (multi)
+        SessionSideAction(
+          icon: Icons.desktop_windows_outlined,
+          label: '切屏',
+          onTap: _cycleDisplay,
+        ),
+    ];
+  }
+
+  void _cycleDisplay() {
+    final pi = gFFI.ffiModel.pi;
+    if (!pi.isSet.isTrue || pi.displays.length < 2) return;
+    final cur = CurrentDisplayState.find(widget.id).value;
+    final next = (cur < 0 || cur >= pi.displays.length - 1) ? 0 : cur + 1;
+    openMonitorInTheSameTab(next, gFFI, pi);
+  }
+
+  void _toggleControlCenter() {
+    setState(() {
+      _ccOpen = !_ccOpen;
+      if (_ccOpen) _ccGroup = loadLastGroup();
+    });
+  }
+
+  void _closeControlCenter() {
+    if (_ccOpen) setState(() => _ccOpen = false);
+  }
+
+  void _disconnectFromControlCenter() {
+    setState(() => _ccOpen = false);
+    clientClose(sessionId, gFFI);
   }
 
   bool _handleLocalKeyEvent(KeyEvent event) => handleMobileLocalKeyEvent(event,
@@ -763,6 +993,9 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
             Obx(() {
               final chatKeyboardRequested =
                   gFFI.chatModel.softKeyboardRequested.value;
+              if (_phoneLandscape && !chatKeyboardRequested) {
+                return const SizedBox.shrink();
+              }
               return KeyHelpTools(
                   keyboardIsVisible: keyboardVisibilityController.isVisible &&
                       (_showEdit || chatKeyboardRequested),
@@ -802,15 +1035,18 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           if (showCursorPaint) {
             paints.add(CursorPaint(widget.id));
           }
-          if (gFFI.ffiModel.touchMode) {
-            paints.add(FloatingMouse(
-              ffi: gFFI,
-            ));
-          } else {
-            paints.add(FloatingMouseWidgets(
-              ffi: gFFI,
-            ));
-          }
+          paints.add(Obx(() {
+            final hideForKeyboard = _phoneLandscape ||
+                MediaQuery.sizeOf(context).shortestSide >= 600;
+            if (inputModel.isPhysicalMouse.value ||
+                (_phoneLandscape && _keyTab.value > 0) ||
+                (hideForKeyboard && MediaQuery.viewInsetsOf(context).bottom > 0)) {
+              return const SizedBox.shrink();
+            }
+            return gFFI.ffiModel.touchMode
+                ? FloatingMouse(ffi: gFFI)
+                : FloatingMouseWidgets(ffi: gFFI);
+          }));
           return paints;
         }()));
   }

@@ -23,7 +23,7 @@ bool looksLikeTailDeskShortId(String raw) =>
 /// 展示用分组：`541579947` → `541 579 947`。
 /// 不是 9 位数字时原样返回，避免吞掉已有短 ID 或占位文案。
 String formatTailDeskShortId(String shortId) {
-  final digits = shortId.replaceAll(RegExp(r'[^0-9]'), '');
-  if (digits.length != kTailDeskShortIdLength) return shortId;
+  final digits = extractTailDeskShortId(shortId);
+  if (digits == null) return shortId;
   return '${digits.substring(0, 3)} ${digits.substring(3, 6)} ${digits.substring(6, 9)}';
 }

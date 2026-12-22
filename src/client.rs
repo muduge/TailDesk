@@ -1224,6 +1224,7 @@ pub struct LoginConfigHandler {
     id: String,
     pub conn_type: ConnType,
     pub is_terminal_admin: bool,
+    pub(crate) start_view_only: bool,
     hash: Hash,
     password: Vec<u8>, // remember password for reconnect
     pub remember: bool,
@@ -1603,7 +1604,8 @@ impl LoginConfigHandler {
         } else if name == "allow_swap_key" {
             config.allow_swap_key.v = !config.allow_swap_key.v;
         } else if name == "view-only" {
-            config.view_only.v = !config.view_only.v;
+            config.view_only.v = !(self.start_view_only || config.view_only.v);
+            self.start_view_only = false;
             let f = |b: bool| {
                 if b {
                     BoolOption::Yes.into()
@@ -1794,6 +1796,10 @@ impl LoginConfigHandler {
     // It's Ok to check the option empty in this function.
     // `get_toggle_option()` is only called in a session.
     // Custom client advanced settings will not effect this function.
+    pub(crate) fn is_view_only(&self) -> bool {
+        self.start_view_only || self.config.view_only.v
+    }
+
     pub fn get_toggle_option(&self, name: &str) -> bool {
         if name == "show-remote-cursor" {
             self.config.show_remote_cursor.v
@@ -1814,7 +1820,7 @@ impl LoginConfigHandler {
         } else if name == "allow_swap_key" {
             self.config.allow_swap_key.v
         } else if name == "view-only" {
-            self.config.view_only.v
+            self.is_view_only()
         } else if name == "show-my-cursor" {
             self.config.show_my_cursor.v
         } else if name == "follow-remote-cursor" {
@@ -2165,6 +2171,8 @@ impl LoginConfigHandler {
             my_id,
             my_name: display_name,
             my_platform,
+            request_wallpaper: cfg!(all(feature = "flutter", not(any(target_os = "android", target_os = "ios"))))
+                && self.conn_type == ConnType::DEFAULT_CONN,
             option: self.get_option_message(true).into(),
             session_id: self.session_id,
             version: crate::PROTOCOL_VERSION.to_string(),
@@ -3533,6 +3541,20 @@ mod retry_tests {
             "Connection Error",
             "Incoming only mode",
         ));
+    }
+}
+
+#[cfg(test)]
+mod view_only_tests {
+    use super::LoginConfigHandler;
+
+    #[test]
+    fn watch_login_disables_input_and_clipboard() {
+        let mut login = LoginConfigHandler::default();
+        login.start_view_only = true;
+        let options = login.get_option_message(true).unwrap();
+        assert_eq!(options.disable_keyboard.enum_value(), Ok(super::BoolOption::Yes));
+        assert_eq!(options.disable_clipboard.enum_value(), Ok(super::BoolOption::Yes));
     }
 }
 

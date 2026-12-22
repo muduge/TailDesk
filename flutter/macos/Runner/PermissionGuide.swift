@@ -18,7 +18,7 @@ enum PermissionGuideRegistration {
     static func register() {
         guard let raw = dlsym(
             UnsafeMutableRawPointer(bitPattern: -2),
-            "sealdesk_set_permission_guide_handler"
+            "taildesk_set_permission_guide_handler"
         ) else {
             return
         }

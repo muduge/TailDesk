@@ -76,6 +76,7 @@ class _GestureHelpState extends State<GestureHelp> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
+    final joystickAvailable = size.width <= size.height || size.height >= 600;
     final space = 12.0;
     var width = size.width - 2 * space;
     final minWidth = 90;
@@ -200,7 +201,7 @@ class _GestureHelpState extends State<GestureHelp> {
                             ),
                           ),
                         ),
-                      if (!_touchMode && _virtualMouseMode.showVirtualMouse)
+                      if (joystickAvailable && !_touchMode && _virtualMouseMode.showVirtualMouse)
                         Transform.translate(
                           offset: const Offset(-10.0, -12.0),
                           child: Padding(
@@ -240,7 +241,7 @@ class _GestureHelpState extends State<GestureHelp> {
                               )),
                         ),
                       // Relative mouse mode option - only visible when joystick is shown
-                      if (!_touchMode &&
+                      if (joystickAvailable && !_touchMode &&
                           _virtualMouseMode.showVirtualMouse &&
                           _virtualMouseMode.showVirtualJoystick &&
                           widget.inputModel != null)

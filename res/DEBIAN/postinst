@@ -2,5 +2,13 @@
 set -e
 
 if [ "$1" = configure ]; then
-    ln -sf /usr/share/sealdesk/sealdesk /usr/bin/sealdesk
+    target=/usr/share/taildesk/taildesk
+    launcher=/usr/bin/taildesk
+    if [ ! -x "$target" ]; then
+        echo "Missing TailDesk executable: $target" >&2
+        exit 1
+    fi
+    if [ "$(readlink "$launcher" || true)" != "$target" ]; then
+        ln -sT "$target" "$launcher"
+    fi
 fi

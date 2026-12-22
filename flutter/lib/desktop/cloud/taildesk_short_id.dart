@@ -4,7 +4,7 @@
 //     换回 9 位数字短 ID，保存在本地选项 `taildesk-short-id`，供「本机被控」页展示。
 //   * 解析短 ID：GET /api/shortid/resolve?id=xxxx，结果写入本地缓存
 //     `taildesk-shortid-cache`（短 ID → 地址/名称/平台/时间），断网时优先用缓存直连。
-//   * 安全（TOFU）：云端返回的地址与本地缓存不一致时更新缓存并提示用户确认。
+//   * 云端返回的地址与本地缓存不一致时，用户确认后才更新缓存并连接。
 //
 // 云端接口（与 cloud/cf-worker 约定）：
 //   POST {base}/api/shortid/claim   （需 Bearer token）
@@ -17,10 +17,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
-import '../../common.dart' show showToast;
 import '../../common/taildesk_short_id_format.dart';
 import '../../models/platform_model.dart';
 import 'taildesk_cloud_api.dart';
@@ -52,10 +51,10 @@ class TailDeskShortIdResolveResult {
   final String? address;
   final String? error;
 
-  /// 云端返回的地址与本地缓存不同（已更新缓存并提示）。调用方可自行决定是否再提示。
+  /// 云端返回的地址与本地缓存不同，等待用户确认。
   final bool addressChanged;
 
-  /// 本次结果直接来自本地缓存（同时已在后台尝试刷新）。
+  /// 本次结果直接来自本地缓存。
   final bool fromCache;
 
   final String? name;
@@ -96,15 +95,14 @@ class TailDeskShortId extends ChangeNotifier {
   /// 领取成功后，同一组信息刷新 last_seen / 名称等的最小间隔。
   static const Duration _reclaimInterval = Duration(minutes: 5);
 
-  bool _shortIdLoaded = false;
+  String? _owner;
   String _shortId = '';
 
-  bool _cacheLoaded = false;
+  String? _cacheBase;
 
   /// 缓存结构：`{shortId: {address, name, platform, ts}}`。
   final Map<String, Map<String, dynamic>> _cache = {};
   final Map<String, Future<TailDeskShortIdResolveResult>> _inflight = {};
-  final Set<String> _refreshing = {};
 
   bool _claiming = false;
   bool _claimBusy = false;
@@ -119,7 +117,13 @@ class TailDeskShortId extends ChangeNotifier {
 
   /// 本机已保存的 9 位短 ID；尚未分配时为空串。
   String get shortId {
-    _loadShortId();
+    final cloud = TailDeskCloudApi.instance;
+    if (!cloud.isLoggedIn) return '';
+    final owner = _ownerKey;
+    if (_owner != owner) {
+      _owner = owner;
+      _shortId = extractTailDeskShortId(_readOption(owner)) ?? '';
+    }
     return _shortId;
   }
 
@@ -154,17 +158,21 @@ class TailDeskShortId extends ChangeNotifier {
     }
   }
 
-  void _loadShortId() {
-    if (_shortIdLoaded) return;
-    _shortIdLoaded = true;
-    final raw = _readOption(kTailDeskShortIdOption);
-    _shortId = extractTailDeskShortId(raw) ?? '';
+  String get _ownerKey {
+    final cloud = TailDeskCloudApi.instance;
+    final scope = jsonEncode([cloud.baseUrlSync, cloud.usernameSync]);
+    return '$kTailDeskShortIdOption-${base64Url.encode(utf8.encode(scope))}';
   }
 
+  String _cacheKey(String base) =>
+      '$kTailDeskShortIdCacheOption-${base64Url.encode(utf8.encode(base))}';
+
   void _loadCache() {
-    if (_cacheLoaded) return;
-    _cacheLoaded = true;
-    final raw = _readOption(kTailDeskShortIdCacheOption).trim();
+    final base = TailDeskCloudApi.instance.baseUrlSync;
+    if (_cacheBase == base) return;
+    _cacheBase = base;
+    _cache.clear();
+    final raw = _readOption(_cacheKey(base)).trim();
     if (raw.isEmpty) return;
     try {
       final decoded = jsonDecode(raw);
@@ -189,9 +197,9 @@ class TailDeskShortId extends ChangeNotifier {
 
   Future<void> _saveShortId(String shortId) async {
     _shortId = shortId;
-    _shortIdLoaded = true;
+    _owner = _ownerKey;
     try {
-      await bind.mainSetLocalOption(key: kTailDeskShortIdOption, value: shortId);
+      await bind.mainSetLocalOption(key: _owner!, value: shortId);
     } catch (_) {
       // 本地写入失败时至少保留内存值。
     }
@@ -200,7 +208,7 @@ class TailDeskShortId extends ChangeNotifier {
   Future<void> _persistCache() async {
     try {
       await bind.mainSetLocalOption(
-          key: kTailDeskShortIdCacheOption, value: jsonEncode(_cache));
+          key: _cacheKey(_cacheBase!), value: jsonEncode(_cache));
     } catch (_) {
       // 本地写入失败不影响本次解析结果。
     }
@@ -212,7 +220,7 @@ class TailDeskShortId extends ChangeNotifier {
     required String name,
     required String platform,
   }) {
-    _cacheLoaded = true;
+    _loadCache();
     _cache[id] = <String, dynamic>{
       'address': address,
       'name': name,
@@ -265,6 +273,7 @@ class TailDeskShortId extends ChangeNotifier {
     final cloud = TailDeskCloudApi.instance;
     if (!cloud.isLoggedIn) return;
     if (_claimBusy) return;
+    final owner = _ownerKey;
     final token = cloud.tokenSync ?? '';
     if (token.isEmpty) return;
     var base = cloud.baseUrlSync;
@@ -292,7 +301,7 @@ class TailDeskShortId extends ChangeNotifier {
       if (!force && !changed) {
         if (_lastClaimSucceeded) {
           // 信息没变：成功领取后 5 分钟内不重复请求（避免每秒轮询刷云端）。
-          if (_shortId.isNotEmpty &&
+          if (shortId.isNotEmpty &&
               now - _lastClaimOkAtMs < _reclaimInterval.inMilliseconds) {
             return;
           }
@@ -338,7 +347,9 @@ class TailDeskShortId extends ChangeNotifier {
         final remoteAddress = _asString(data['address']).trim();
         final effectiveAddress =
             remoteAddress.isNotEmpty ? remoteAddress : address;
+        if (owner != _ownerKey || token != cloud.tokenSync) return;
         await _saveShortId(sid);
+        if (owner != _ownerKey || token != cloud.tokenSync) return;
         _putCache(
           sid,
           address: effectiveAddress,
@@ -367,11 +378,7 @@ class TailDeskShortId extends ChangeNotifier {
 
   // ------------------------------------------------------------ 解析短 ID
 
-  /// 把 9 位短 ID 解析为完整 tailcat 地址。
-  ///
-  /// * 本地缓存命中且 [forceRefresh] 为 false：立即返回缓存地址，同时后台静默
-  ///   向云端刷新（云端地址变化时更新缓存并提示，断网则保留缓存）。
-  /// * 无缓存 / 强制刷新：请求云端；404 → 短 ID 不存在，网络失败 → 中文原因。
+  /// 在线核对地址。仅在服务器不可达时使用同一服务器的缓存。
   Future<TailDeskShortIdResolveResult> resolve(
     String rawId, {
     bool forceRefresh = false,
@@ -385,85 +392,67 @@ class TailDeskShortId extends ChangeNotifier {
     _loadCache();
     final cached = _cache[id];
     final cachedAddress = cached == null ? '' : _asString(cached['address']).trim();
-    if (!forceRefresh && cachedAddress.isNotEmpty) {
-      // 解析过一次后断网也能用：先用缓存直连，后台刷新失败不打扰。
-      unawaited(_refreshInBackground(id, cachedAddress));
-      return Future<TailDeskShortIdResolveResult>.value(
-        TailDeskShortIdResolveResult(
-          address: cachedAddress,
-          fromCache: true,
-          name: cached == null ? null : _asString(cached['name']),
-          platform: cached == null ? null : _asString(cached['platform']),
-        ),
-      );
-    }
-    // 并发去重：同一短 ID 同时被触发多次只发一个在线请求。
-    final existing = _inflight[id];
+    final base = _cacheBase;
+    final request = jsonEncode([base, id, forceRefresh]);
+    final existing = _inflight[request];
     if (existing != null) return existing;
     final future = () async {
       final remote = await _fetchRemote(id);
+      if (base != TailDeskCloudApi.instance.baseUrlSync) {
+        return const TailDeskShortIdResolveResult.failure('云服务器已切换，请重新连接');
+      }
+      if (!forceRefresh && cachedAddress.isNotEmpty &&
+          remote.error == kTailDeskShortIdUnreachable) {
+        return TailDeskShortIdResolveResult(
+          address: cachedAddress, fromCache: true,
+          name: _asString(cached?['name']), platform: _asString(cached?['platform']),
+        );
+      }
       if (!remote.ok || remote.address == null) return remote;
-      return _storeResolved(id, remote, cachedAddress);
+      if (cachedAddress.isNotEmpty && cachedAddress != remote.address) {
+        return TailDeskShortIdResolveResult(
+          address: remote.address, addressChanged: true,
+          name: remote.name, platform: remote.platform,
+        );
+      }
+      if (cachedAddress.isEmpty) await _storeResolved(id, remote);
+      return remote;
     }();
-    _inflight[id] = future;
+    _inflight[request] = future;
     return future.whenComplete(() {
-      _inflight.remove(id);
+      _inflight.remove(request);
     });
   }
 
-  /// 便捷入口：返回解析到的完整地址；失败返回 null。
-  Future<String?> resolveToAddress(String input, {bool showErrors = false}) async {
-    final result = await resolve(input);
-    if (!result.ok && showErrors && result.error != null) {
-      showToast(result.error!);
-    }
-    return result.address;
-  }
-
-  /// 后台刷新缓存：成功且地址变化时更新并提示；任何失败都静默保留旧缓存。
-  Future<void> _refreshInBackground(String id, String cachedAddress) async {
-    if (_refreshing.contains(id)) return;
-    _refreshing.add(id);
-    try {
-      final remote = await _fetchRemote(id);
-      if (!remote.ok || remote.address == null) return;
-      final old = _cache[id];
-      final oldAddress =
-          old == null ? '' : _asString(old['address']).trim();
-      final previous = oldAddress.isNotEmpty ? oldAddress : cachedAddress;
-      if (previous.isNotEmpty && previous != remote.address) {
-        await _storeResolved(id, remote, previous);
-      }
-      // 地址没变：不重复落盘 / 不打扰界面。
-    } finally {
-      _refreshing.remove(id);
-    }
-  }
-
-  Future<TailDeskShortIdResolveResult> _storeResolved(
-    String id,
-    TailDeskShortIdResolveResult remote,
-    String previousAddress,
-  ) async {
-    final address = remote.address!;
-    _loadCache();
-    final old = _cache[id];
-    final oldAddress = previousAddress.isNotEmpty
-        ? previousAddress
-        : (old == null ? '' : _asString(old['address']).trim());
-    final name = remote.name ?? (old == null ? '' : _asString(old['name']));
-    final platform =
-        remote.platform ?? (old == null ? '' : _asString(old['platform']));
-    _putCache(id, address: address, name: name, platform: platform);
-    await _persistCache();
-    final changed = oldAddress.isNotEmpty && oldAddress != address;
-    if (changed) showToast(kTailDeskShortIdChanged);
-    return TailDeskShortIdResolveResult(
-      address: address,
-      addressChanged: changed,
-      name: name,
-      platform: platform,
+  Future<TailDeskShortIdResolveResult?> resolveForConnection(
+      BuildContext context, String id) async {
+    final base = TailDeskCloudApi.instance.baseUrlSync;
+    final result = await resolve(id);
+    if (!context.mounted || base != TailDeskCloudApi.instance.baseUrlSync) return null;
+    if (!result.addressChanged) return result;
+    final previous = cachedAddress(id);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(kTailDeskShortIdChanged),
+        scrollable: true,
+        content: SelectableText('请与对方核对短 ID $id 对应的新地址。\n\n原地址：$previous\n\n新地址：${result.address}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('取消')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('确认并连接')),
+        ],
+      ),
     );
+    if (confirmed != true || base != TailDeskCloudApi.instance.baseUrlSync ||
+        previous != cachedAddress(id)) return null;
+    await _storeResolved(id, result);
+    return base == TailDeskCloudApi.instance.baseUrlSync ? result : null;
+  }
+
+  Future<void> _storeResolved(String id, TailDeskShortIdResolveResult result) async {
+    _putCache(id, address: result.address!, name: result.name ?? '',
+        platform: result.platform ?? '');
+    await _persistCache();
   }
 
   Future<TailDeskShortIdResolveResult> _fetchRemote(String id) async {
@@ -527,12 +516,11 @@ class TailDeskShortId extends ChangeNotifier {
   /// 仅测试用：清空内存态（模拟重新启动后从本地选项加载）。
   @visibleForTesting
   void resetForTesting() {
-    _shortIdLoaded = false;
+    _owner = null;
     _shortId = '';
-    _cacheLoaded = false;
+    _cacheBase = null;
     _cache.clear();
     _inflight.clear();
-    _refreshing.clear();
     _lastClaimAttemptKey = '';
     _lastClaimAttemptAtMs = 0;
     _lastClaimSucceeded = false;

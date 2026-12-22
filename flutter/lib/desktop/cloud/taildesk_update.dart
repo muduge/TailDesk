@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:pub_semver/pub_semver.dart';
 import 'package:taildesk/common.dart';
 import 'package:taildesk/desktop/cloud/taildesk_cloud_api.dart';
 import 'package:taildesk/models/platform_model.dart';
@@ -32,19 +33,18 @@ class TailDeskUpdate extends ChangeNotifier {
   bool get hasUpdate =>
       latestVersion != null && latestVersion!.isNotEmpty && downloadUrl != null;
 
-  /// 只比较 x.y.z 的数字段：0.5.10 > 0.5.9，忽略 v 前缀与 -beta 后缀。
+  /// 预发布版本按语义版本排序，忽略构建号。
   static bool isNewer(String a, String b) {
-    int parse(String v) {
-      final s = v.trim().replaceFirst(RegExp(r'^[vV]'), '');
-      final main = s.split(RegExp(r'[-+]')).first;
-      final parts = main.split('.').map((e) => int.tryParse(e) ?? 0).toList();
-      while (parts.length < 3) {
-        parts.add(0);
-      }
-      return parts[0] * 1000000 + parts[1] * 1000 + parts[2];
+    Version parse(String raw) {
+      final value = raw.trim().replaceFirst(RegExp(r'^[vV]'), '').split('+').first;
+      return Version.parse(value);
     }
 
-    return parse(a) > parse(b);
+    try {
+      return parse(a) > parse(b);
+    } on FormatException {
+      return false;
+    }
   }
 
   /// 当前平台名，与云端 /api/update/latest?platform= 的取值一致。

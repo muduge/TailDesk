@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -130,28 +131,130 @@ func fetchDERPMap(ctx context.Context, source, mode string) (*tailcfg.DERPMap, e
 	return &dm, nil
 }
 
-func resolveDERP(ctx context.Context, ci *tailcat.ConnInfo, source, mode string) error {
+// clientStartupTimeout bounds one controller-side forward attempt (probe,
+// failover selection and the tunnel handshake). Rust passes the 18s connect
+// timeout, which must cover probing a dead home region plus a fallback relay.
+const clientStartupTimeout = 2 * startupTimeout
+
+type clientRelayChoice struct {
+	pinned   *tailcfg.DERPRegion
+	chosen   *tailcfg.DERPRegion
+	pinErr   error
+	switched bool
+}
+
+// selectClientRelay picks the relay region for the controlling side. The
+// region embedded in the peer address is probed first. If it does not answer,
+// every other region in the DERP map is probed concurrently and the fastest
+// reachable region replaces the embedded one, keeping the peer's identity and
+// pre-shared key. Tailcat relays through the single home region a peer is
+// attached to, so the peer must also be served on the chosen region (for
+// example after its own relay failover); DialTCPPort reports when it is not.
+func selectClientRelay(ctx context.Context, ci *tailcat.ConnInfo, source, mode string, identity key.NodePrivate) (clientRelayChoice, error) {
+	var choice clientRelayChoice
+	var dm *tailcfg.DERPMap
 	if len(ci.Region) == 0 {
-		dm, err := fetchDERPMap(ctx, source, mode)
+		var err error
+		dm, err = fetchDERPMap(ctx, source, mode)
 		if err != nil {
-			return err
+			return choice, err
 		}
 		if ci.RegionID != -1 && dm.Regions[ci.RegionID] == nil {
-			return errors.New("DERP map fetch: requested region is missing")
+			return choice, errors.New("DERP map fetch: requested region is missing")
 		}
 		if err := ci.Expand(ctx, dm); err != nil {
-			return transportError(ctx, "DERP relay selection", err)
+			return choice, transportError(ctx, "DERP relay selection", err)
 		}
 	}
 	if len(ci.Region) == 0 {
-		return errors.New("DERP relay/bootstrap: no relay in address")
+		return choice, errors.New("DERP relay/bootstrap: no relay in address")
 	}
 	for _, region := range ci.Region {
 		if !validDERPRegion(region) {
-			return errors.New("DERP relay/bootstrap: invalid or insecure relay configuration")
+			return choice, errors.New("DERP relay/bootstrap: invalid or insecure relay configuration")
 		}
 	}
-	return nil
+	pinned := ci.Region[0]
+	if canonical := canonicalDERPRegion(dm, pinned); canonical != nil {
+		pinned = canonical
+	}
+	choice.pinned = pinned
+
+	// Keep the previous behavior and latency when the peer's embedded region
+	// answers, and only fetch the map when a fallback is actually needed.
+	pctx, cancel := context.WithTimeout(ctx, regionProbeTimeout)
+	latency, err := probeRegionFn(pctx, pinned, identity)
+	cancel()
+	if err == nil {
+		logf("client relay region %s selected (pinned, latency %v)", regionLabel(pinned), latency.Round(time.Millisecond))
+		ci.Region = []*tailcfg.DERPRegion{pinned}
+		choice.chosen = pinned
+		return choice, nil
+	}
+	choice.pinErr = err
+	logf("client pinned relay region %s unreachable: %v; probing other regions", regionLabel(pinned), err)
+	if ctx.Err() != nil {
+		return choice, err
+	}
+
+	if dm == nil {
+		mctx, mcancel := context.WithTimeout(ctx, startupTimeout)
+		var mapErr error
+		dm, mapErr = fetchDERPMap(mctx, source, mode)
+		mcancel()
+		if mapErr != nil {
+			logf("client relay failover: DERP map fetch failed: %v", mapErr)
+			return choice, err
+		}
+	}
+	if canonical := canonicalDERPRegion(dm, pinned); canonical != nil {
+		pinned = canonical
+		choice.pinned = pinned
+	}
+	candidates := make([]*tailcfg.DERPRegion, 0, len(dm.Regions))
+	for id, region := range dm.Regions {
+		if region == nil {
+			continue
+		}
+		if id == pinned.RegionID || sameRegionHosts([]*tailcfg.DERPRegion{region}, []*tailcfg.DERPRegion{pinned}) {
+			continue
+		}
+		candidates = append(candidates, region)
+	}
+	sort.Slice(candidates, func(i, j int) bool { return candidates[i].RegionID < candidates[j].RegionID })
+	if len(candidates) == 0 {
+		logf("client relay failover: no alternative region in DERP map")
+		return choice, err
+	}
+	results := probeRegions(ctx, candidates, identity)
+	if ctx.Err() != nil {
+		return choice, err
+	}
+	reachable := make([]regionProbeResult, 0, len(results))
+	for _, res := range results {
+		if res.err != nil {
+			logf("client relay failover: region %s unreachable: %v", regionLabel(res.region), res.err)
+			continue
+		}
+		logf("client relay failover: region %s reachable in %v", regionLabel(res.region), res.latency.Round(time.Millisecond))
+		reachable = append(reachable, res)
+	}
+	if len(reachable) == 0 {
+		logf("client relay failover: no reachable alternative region")
+		return choice, err
+	}
+	sort.Slice(reachable, func(i, j int) bool {
+		if reachable[i].latency != reachable[j].latency {
+			return reachable[i].latency < reachable[j].latency
+		}
+		return reachable[i].region.RegionID < reachable[j].region.RegionID
+	})
+	best := reachable[0].region
+	ci.Region = []*tailcfg.DERPRegion{best}
+	choice.chosen = best
+	choice.switched = true
+	logf("client relay failover: switched relay region %s -> %s (latency %v)", regionLabel(pinned), regionLabel(best), reachable[0].latency.Round(time.Millisecond))
+	return choice, nil
 }
 
 func probeDERP(ctx context.Context, region *tailcfg.DERPRegion, identity key.NodePrivate) error {
@@ -214,8 +317,10 @@ func prepareServer(ctx context.Context, server *tailcat.Server, source string) e
 // cached tunnel so another session can reuse its established direct path.
 type configuredClient struct {
 	*tailcat.Client
-	mu    sync.Mutex
-	ready bool
+	mu       sync.Mutex
+	ready    bool
+	relayPin string
+	relayTo  string
 }
 
 func (client *configuredClient) prepare(ctx context.Context) error {
@@ -228,26 +333,39 @@ func (client *configuredClient) prepare(ctx context.Context) error {
 	if err != nil {
 		return errors.New("peer tunnel: invalid address")
 	}
-	if err := resolveDERP(ctx, &ci, client.DERPMapURL, "client"); err != nil {
-		return err
-	}
 	if client.Key.IsZero() {
 		client.Key = key.NewNode()
 	}
-	if err := probeDERP(ctx, ci.Region[0], client.Key); err != nil {
+	choice, err := selectClientRelay(ctx, &ci, client.DERPMapURL, "client", client.Key)
+	if err != nil {
 		return err
 	}
 	client.Server = ci.Addr()
+	client.relayPin, client.relayTo = "", ""
+	if choice.switched {
+		client.relayPin = regionLabel(choice.pinned)
+		client.relayTo = regionLabel(choice.chosen)
+	}
 	client.ready = true
 	return nil
+}
+
+func (client *configuredClient) failoverLabels() (string, string) {
+	client.mu.Lock()
+	defer client.mu.Unlock()
+	return client.relayPin, client.relayTo
 }
 
 func (client *configuredClient) DialTCPPort(ctx context.Context, port uint16) (net.Conn, error) {
 	if err := client.prepare(ctx); err != nil {
 		return nil, err
 	}
+	pin, fallback := client.failoverLabels()
 	conn, err := client.Client.DialTCPPort(ctx, port)
 	if err != nil {
+		if fallback != "" {
+			return nil, fmt.Errorf("DERP relay/bootstrap: home relay region %s is unreachable; switched to reachable relay region %s, but the peer did not answer there (the peer must also be served on %s): %v", pin, fallback, fallback, transportError(ctx, "peer tunnel", err))
+		}
 		return nil, transportError(ctx, "peer tunnel", err)
 	}
 	return conn, nil

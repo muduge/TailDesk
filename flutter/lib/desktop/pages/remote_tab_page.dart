@@ -4,14 +4,18 @@ import 'dart:ui' as ui;
 
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:taildesk/common.dart';
 import 'package:taildesk/common/shared_state.dart';
+import 'package:taildesk/common/widgets/session_control_center.dart';
+import 'package:taildesk/common/widgets/toolbar.dart';
 import 'package:taildesk/consts.dart';
 import 'package:taildesk/models/input_model.dart';
 import 'package:taildesk/models/state_model.dart';
 import 'package:taildesk/desktop/pages/remote_page.dart';
 import 'package:taildesk/desktop/ui/tokens.dart';
 import 'package:taildesk/desktop/widgets/remote_toolbar.dart';
+import 'package:taildesk/desktop/widgets/session_top_bar.dart';
 import 'package:taildesk/desktop/widgets/tabbar_widget.dart';
 import 'package:taildesk/desktop/widgets/material_mod_popup_menu.dart'
     as mod_menu;
@@ -55,6 +59,13 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
   String? peerId;
   bool _isScreenRectSet = false;
   int? _display;
+
+  // ---- 顶部一体化栏 + 控制中心浮层（会话窗口 chrome）----
+  final Stopwatch _sessionStopwatch = Stopwatch();
+  bool _ccOpen = false;
+  bool _barCollapsed = false;
+  bool _legacyToolbarVisible = false;
+  SessionControlGroup _ccGroup = SessionControlGroup.screen;
 
   var connectionMap = RxList<Widget>.empty(growable: true);
 
@@ -109,6 +120,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
           switchUuid: params['switch_uuid'],
           forceRelay: params['forceRelay'],
           isSharedPassword: params['isSharedPassword'],
+          viewOnly: params['viewOnly'] == true,
         ),
       ));
       _update_remote_count();
@@ -120,6 +132,9 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
   @override
   void initState() {
     super.initState();
+    _sessionStopwatch.start();
+    HardwareKeyboard.instance.addHandler(_handleSessionKeyEvent);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _initSessionChrome());
 
     if (!_isScreenRectSet) {
       Future.delayed(Duration.zero, () {
@@ -136,16 +151,113 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
   }
 
   @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleSessionKeyEvent);
+    _sessionStopwatch.stop();
+    super.dispose();
+  }
+
+  /// 读取本窗口会话的 chrome 状态：经典工具栏是否显示、顶部栏是否折叠。
+  Future<void> _initSessionChrome() async {
+    _legacyToolbarVisible = loadLegacyToolbarVisible();
+    stateGlobal.setLegacyToolbar(_legacyToolbarVisible);
+    final page = _selectedRemotePage;
+    final ffi = page?.ffiOrNull;
+    if (page != null && ffi != null) {
+      // 旧浮动工具条不再常驻渲染，这里补一次工具动作注册，保证
+      // Ctrl+Alt+Del / 截图 / 重启等会话快捷键在连接后立刻可用。
+      try {
+        toolbarControls(context, page.id, ffi);
+      } catch (e) {
+        debugPrint('register session toolbar actions failed: $e');
+      }
+      final collapse = await bind.sessionGetToggleOption(
+          sessionId: ffi.sessionId, arg: kOptionCollapseToolbar);
+      if (mounted && collapse != null && collapse != _barCollapsed) {
+        setState(() => _barCollapsed = collapse);
+      }
+    }
+    final group = loadLastGroup();
+    if (mounted && group != _ccGroup) setState(() => _ccGroup = group);
+  }
+
+  RemotePage? get _selectedRemotePage {
+    final tabs = tabController.state.value.tabs;
+    final i = tabController.state.value.selected;
+    if (i < 0 || i >= tabs.length) return null;
+    final page = tabs[i].page;
+    return page is RemotePage ? page : null;
+  }
+
+  void _toggleControlCenter() {
+    setState(() {
+      _ccOpen = !_ccOpen;
+      if (_ccOpen) _ccGroup = loadLastGroup();
+    });
+  }
+
+  void _closeControlCenter() {
+    if (_ccOpen) setState(() => _ccOpen = false);
+  }
+
+  /// Ctrl+Alt+Shift+C 开关控制中心；Esc 关闭（先于远端按键转发）。
+  bool _handleSessionKeyEvent(KeyEvent event) {
+    if (event is KeyUpEvent) return false;
+    final hk = HardwareKeyboard.instance;
+    final ctrl = hk.isControlPressed;
+    final alt = hk.isAltPressed;
+    final shift = hk.isShiftPressed;
+    if (ctrl && alt && shift && event.logicalKey == LogicalKeyboardKey.keyC) {
+      _toggleControlCenter();
+      return true;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape && _ccOpen) {
+      _closeControlCenter();
+      return true;
+    }
+    return false;
+  }
+
+  void _setBarCollapsed(bool v) {
+    final page = _selectedRemotePage;
+    setState(() => _barCollapsed = v);
+    if (page != null) {
+      bind.sessionToggleOption(
+          sessionId: page.ffi.sessionId, value: kOptionCollapseToolbar);
+    }
+  }
+
+  void _toggleLegacyToolbar() {
+    setState(() {
+      _legacyToolbarVisible = !_legacyToolbarVisible;
+      stateGlobal.setLegacyToolbar(_legacyToolbarVisible);
+      saveLegacyToolbarVisible(_legacyToolbarVisible);
+    });
+  }
+
+  void _disconnectSelected() {
+    _closeControlCenter();
+    final tabs = tabController.state.value.tabs;
+    final i = tabController.state.value.selected;
+    if (i < 0 || i >= tabs.length) return;
+    final tab = tabs[i];
+    if (tab.onTabCloseButton != null) {
+      tab.onTabCloseButton!();
+    } else {
+      tabController.closeBy(tab.key);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final child = Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
-      body: DesktopTab(
+    final tabBody = DesktopTab(
+        // 顶部一体化栏由 SessionTopBar 提供，内置标签栏不再渲染。
+        topBar: const SizedBox.shrink(),
         controller: tabController,
         onWindowCloseButton: handleWindowCloseButton,
         tail: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _RelativeMouseModeHint(tabController: tabController),
             const AddButton(),
           ],
         ),
@@ -230,7 +342,10 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
             );
           }
         }),
-      ),
+    );
+    final child = Scaffold(
+      backgroundColor: Theme.of(context).colorScheme.background,
+      body: _buildSessionChrome(tabBody),
     );
     final tabWidget = isLinux
         ? buildVirtualWindowFrame(context, child)
@@ -255,6 +370,73 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
               enableResizeEdges: subWindowManagerEnableResizeEdges,
               windowId: stateGlobal.windowId,
             ));
+  }
+
+  /// 会话窗口 chrome：顶部一体化栏 + 画面；全屏时栏改为覆盖在画面上（鼠标
+  /// 移到屏幕顶部才淡出显示）。
+  Widget _buildSessionChrome(Widget tabBody) {
+    final bar = SessionTopBar(
+      controller: tabController,
+      onOpenControlCenter: _toggleControlCenter,
+      controlCenterOpen: _ccOpen,
+      collapsed: _barCollapsed,
+      onWindowCloseButton: handleWindowCloseButton,
+      tabMenuBuilder: _tabMenuBuilder,
+    );
+    // Scaffold 给 body 的是松约束（0..max）。这个 Stack 里常驻的
+    // Positioned.fill 和「控制中心关闭时的 SizedBox.shrink()」都不会把
+    // Stack 撑开，fit 默认 loose 时 Stack 会收缩到 0x0（0.7.0 会话窗口
+    // 整窗只剩 Scaffold 底色）。必须显式撑满父级可用空间。
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: Obx(() => stateGlobal.fullscreen.value
+              ? Stack(
+                  children: [
+                    Positioned.fill(child: tabBody),
+                    Positioned(top: 0, left: 0, right: 0, child: bar),
+                  ],
+                )
+              : Column(
+                  children: [
+                    bar,
+                    Expanded(child: tabBody),
+                  ],
+                )),
+        ),
+        Obx(() {
+          final remote = _selectedRemotePage;
+          if (!_ccOpen || remote == null) return const SizedBox.shrink();
+          return Positioned.fill(
+            child: SessionControlCenterOverlay(
+              ffi: remote.ffi,
+              id: remote.id,
+              onClose: _closeControlCenter,
+              onDisconnect: _disconnectSelected,
+              onCollapseBar: _setBarCollapsed,
+              barCollapsed: _barCollapsed,
+              onToggleLegacyToolbar: _toggleLegacyToolbar,
+              legacyToolbarVisible: _legacyToolbarVisible,
+              sessionDuration: () => _sessionStopwatch.elapsed,
+              initialGroup: _ccGroup,
+            ),
+          );
+        }),
+        // 相对鼠标模式提示：0.7.0 换成自定义顶栏后，原挂在标签栏 tail
+        // 上的提示条不再渲染，这里以画面底部居中的浮层形式补回。
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 12,
+          child: IgnorePointer(
+            child: Center(
+              child: _RelativeMouseModeHint(tabController: tabController),
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   // Note: Some dup code to ../widgets/remote_toolbar
@@ -482,6 +664,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
           switchUuid: switchUuid,
           forceRelay: args['forceRelay'],
           isSharedPassword: args['isSharedPassword'],
+          viewOnly: args['viewOnly'] == true,
         ),
       ));
     } else if (call.method == kWindowDisableGrabKeyboard) {

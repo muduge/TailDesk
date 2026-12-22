@@ -728,6 +728,11 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
       if (hide.value) {
         return const SizedBox.shrink();
       }
+      // 顶部一体化栏模式：经典浮动工具栏默认不显示，功能入口在控制中心。
+      // 仍可通过控制中心「窗口 → 经典浮动工具栏」打开。
+      if (!stateGlobal.legacyToolbar.value) {
+        return const SizedBox.shrink();
+      }
       final edge = _edge.value;
       final isHorizontal = _isHorizontalEdge(edge);
 

@@ -16,6 +16,8 @@ class StateGlobal {
   final RxDouble _resizeEdgeSize = RxDouble(windowResizeEdgeSize);
   final RxDouble _windowBorderWidth = RxDouble(kWindowBorderWidth);
   final RxBool showRemoteToolBar = false.obs;
+  // 会话窗口是否显示经典浮动工具栏（默认 false：顶部一体化栏取代它）。
+  final RxBool legacyToolbar = false.obs;
   final svcStatus = SvcStatus.notReady.obs;
   final RxString updateUrl = ''.obs;
   final RxInt videoConnCount = 0.obs;
@@ -74,6 +76,8 @@ class StateGlobal {
   }
 
   setMinimized(bool v) => _isMinimized = v;
+
+  setLegacyToolbar(bool v) => legacyToolbar.value = v;
 
   setFullscreen(bool v, {bool procWnd = true}) {
     if (_fullscreen.value != v) {

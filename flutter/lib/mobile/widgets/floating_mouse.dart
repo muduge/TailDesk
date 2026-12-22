@@ -4,13 +4,12 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:taildesk/common.dart';
+import 'package:taildesk/consts.dart' show kTouchBasedDeviceKinds;
 import 'package:taildesk/models/input_model.dart';
 import 'package:taildesk/models/model.dart';
 import 'package:taildesk/utils/image.dart';
 import 'package:provider/provider.dart';
 
-const int _kDotCount = 60;
-const double _kDotAngle = 2 * pi / _kDotCount;
 final Color _kDefaultColor = Colors.grey.withOpacity(0.7);
 final Color _kDefaultHighlightColor = Colors.white24.withOpacity(0.7);
 final Color _kTapDownColor = Colors.blue.withOpacity(0.7);
@@ -191,8 +190,6 @@ class _CanvasScrollState {
 
 class _FloatingMouseState extends State<FloatingMouse> {
   Rect? _lastBlockedRect;
-  final GlobalKey _scrollWheelUpKey = GlobalKey();
-  final GlobalKey _scrollWheelDownKey = GlobalKey();
   final GlobalKey _mouseWidgetKey = GlobalKey();
   final GlobalKey _cursorPaintKey = GlobalKey();
 
@@ -201,10 +198,6 @@ class _FloatingMouseState extends State<FloatingMouse> {
   double _baseMouseScale = 1.0;
   double _mouseScale = 1.0;
   bool _isExpanded = true;
-  bool _isScrolling = false;
-  Offset? _scrollCenter;
-  double _snappedPointerAngle = 0.0;
-  double? _lastSnappedAngle;
   late final _CanvasScrollState _canvasScrollState;
   Orientation? _previousOrientation;
   Timer? _collapseTimer;
@@ -245,6 +238,7 @@ class _FloatingMouseState extends State<FloatingMouse> {
         _CanvasScrollState(inputModel: _inputModel, canvasModel: _canvasModel);
     _cursorModel.blockEvents = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       _resetPosition();
       _resetCollapseTimer();
     });
@@ -361,13 +355,12 @@ class _FloatingMouseState extends State<FloatingMouse> {
 
   void _onMoveUpdateDelta(Offset delta) {
     _resetCollapseTimer();
-    final context = this.context;
-    final size = MediaQuery.of(context).size;
+    final size = context.size ?? MediaQuery.sizeOf(context);
     Offset newPosition = _position + delta;
     double minX = 0;
     double minY = 0;
-    double maxX = size.width - mouseWidth;
-    double maxY = size.height - mouseHeight;
+    double maxX = max(0.0, size.width - mouseWidth);
+    double maxY = max(0.0, size.height - mouseHeight);
     newPosition = Offset(
       newPosition.dx.clamp(minX, maxX),
       newPosition.dy.clamp(minY, maxY),
@@ -498,90 +491,6 @@ class _FloatingMouseState extends State<FloatingMouse> {
   void _onBodyPointerMoveUpdate(PointerMoveEvent event) =>
       _onMoveUpdateDelta(event.delta);
 
-  bool _containsPosition(GlobalKey key, Offset pos) {
-    final contextScroll = key.currentContext;
-    if (contextScroll == null) return false;
-    final RenderBox? scrollWheelBox =
-        contextScroll.findRenderObject() as RenderBox?;
-    if (scrollWheelBox == null || !scrollWheelBox.attached) return false;
-    Rect rect = scrollWheelBox.localToGlobal(Offset.zero) & scrollWheelBox.size;
-    return rect.contains(pos);
-  }
-
-  void _handlePointerDown(PointerDownEvent event) {
-    _resetCollapseTimer();
-    if (_isScrolling) return;
-    if (_containsPosition(_scrollWheelUpKey, event.position) ||
-        _containsPosition(_scrollWheelDownKey, event.position)) {
-      final contextMouse = _mouseWidgetKey.currentContext;
-      if (contextMouse == null) return;
-      final RenderBox? mouseBox = contextMouse.findRenderObject() as RenderBox?;
-      if (mouseBox == null || !mouseBox.attached) return;
-
-      // Only enter scroll mode when all RenderObjects are available.
-      final Offset mouseTopLeft = mouseBox.localToGlobal(Offset.zero);
-      final Size mouseSize = mouseBox.size;
-      final Offset center =
-          mouseTopLeft + Offset(mouseSize.width / 2, mouseSize.height / 2);
-
-      final vector = event.position - center;
-      final rawAngle = atan2(vector.dy, vector.dx);
-
-      final closestDotIndex = (rawAngle / _kDotAngle).round();
-      _lastSnappedAngle = closestDotIndex * _kDotAngle;
-
-      setState(() {
-        _isScrolling = true;
-        _cursorModel.blockEvents = true;
-        _scrollCenter = center;
-        _snappedPointerAngle = _lastSnappedAngle!;
-      });
-    }
-  }
-
-  void _handlePointerMove(PointerMoveEvent event) {
-    _resetCollapseTimer();
-    if (!_isScrolling || _scrollCenter == null || _lastSnappedAngle == null) {
-      return;
-    }
-
-    final touchPosition = event.position;
-    final vector = touchPosition - _scrollCenter!;
-    final rawCurrentAngle = atan2(vector.dy, vector.dx);
-
-    final closestDotIndex = (rawCurrentAngle / _kDotAngle).round();
-    final snappedCurrentAngle = closestDotIndex * _kDotAngle;
-
-    if (snappedCurrentAngle == _lastSnappedAngle) return;
-
-    double deltaAngle = snappedCurrentAngle - _lastSnappedAngle!;
-
-    if (deltaAngle.abs() > pi) {
-      deltaAngle = (deltaAngle > 0) ? deltaAngle - 2 * pi : deltaAngle + 2 * pi;
-    }
-
-    _lastSnappedAngle = snappedCurrentAngle;
-
-    setState(() {
-      _snappedPointerAngle = snappedCurrentAngle;
-      _inputModel.scroll(deltaAngle > 0 ? -1 : 1);
-    });
-  }
-
-  void _tryCancelScrolling() {
-    _resetCollapseTimer();
-    if (!_isScrolling) return;
-    setState(() {
-      _isScrolling = false;
-      _cursorModel.blockEvents = false;
-      _lastSnappedAngle = null;
-      _scrollCenter = null;
-    });
-  }
-
-  void _handlePointerUp(PointerUpEvent event) => _tryCancelScrolling();
-  void _handlePointerCancel(PointerCancelEvent event) => _tryCancelScrolling();
-
   @override
   Widget build(BuildContext context) {
     if (!_isInitialized) {
@@ -598,49 +507,26 @@ class _FloatingMouseState extends State<FloatingMouse> {
       final minMouseScale = (_baseMouseScale * 0.3);
       _mouseScale = minMouseScale;
     }
-    return Listener(
-      onPointerDown: _isExpanded ? _handlePointerDown : null,
-      onPointerMove: _handlePointerMove,
-      onPointerUp: _handlePointerUp,
-      onPointerCancel: _handlePointerCancel,
-      behavior: HitTestBehavior.translucent,
-      child: Stack(
-        children: [
-          if (!_isScrolling)
-            Positioned(
-              left: _position.dx,
-              top: _position.dy,
-              child: _buildMouseWithHide(),
-            ),
-          if (_isScrolling && _scrollCenter != null)
-            Positioned.fill(
-              child: Builder(
-                builder: (context) {
-                  final RenderBox? customPaintBox =
-                      context.findRenderObject() as RenderBox?;
-                  if (customPaintBox == null || !customPaintBox.attached) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted && _isScrolling) setState(() {});
-                    });
-                    return const SizedBox.expand();
-                  }
-                  final Offset customPaintTopLeft =
-                      customPaintBox.localToGlobal(Offset.zero);
-                  final Offset localCenter =
-                      _scrollCenter! - customPaintTopLeft;
-                  return CustomPaint(
-                    painter: DottedCirclePainter(
-                      center: localCenter,
-                      pointerAngle: _snappedPointerAngle,
-                      scale: _mouseScale,
-                    ),
-                  );
-                },
-              ),
-            ),
-        ],
-      ),
-    );
+    return LayoutBuilder(builder: (context, constraints) {
+      final size = constraints.biggest;
+      final bounded = Offset(
+        _position.dx.clamp(0.0, max(0.0, size.width - mouseWidth)),
+        _position.dy.clamp(0.0, max(0.0, size.height - mouseHeight)),
+      );
+      if (bounded != _position) {
+        _position = bounded;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _updateBlockedRect();
+        });
+      }
+      return Stack(children: [
+        Positioned(
+          left: _position.dx,
+          top: _position.dy,
+          child: _buildMouseWithHide(),
+        ),
+      ]);
+    });
   }
 
   Widget _buildMouseWithHide() {
@@ -650,6 +536,7 @@ class _FloatingMouseState extends State<FloatingMouse> {
           width: mouseWidth,
           height: mouseHeight,
           child: GestureDetector(
+            supportedDevices: kTouchBasedDeviceKinds,
             onPanUpdate: _onDragHandleUpdate,
             onTap: () {
               setState(() {
@@ -660,8 +547,6 @@ class _FloatingMouseState extends State<FloatingMouse> {
               _resetCollapseTimer();
             },
             child: MouseBody(
-              scrollWheelUpKey: _scrollWheelUpKey,
-              scrollWheelDownKey: _scrollWheelDownKey,
               mouseWidgetKey: _mouseWidgetKey,
               inputModel: _isExpanded ? _inputModel : null,
               scale: _mouseScale,
@@ -683,6 +568,7 @@ class _FloatingMouseState extends State<FloatingMouse> {
                 ),
                 const Spacer(),
                 GestureDetector(
+                  supportedDevices: kTouchBasedDeviceKinds,
                   onTap: () {
                     _collapseTimer?.cancel();
                     setState(() {
@@ -714,9 +600,15 @@ class _FloatingMouseState extends State<FloatingMouse> {
             Padding(
                 padding: EdgeInsets.only(left: 14 * _mouseScale),
                 child: MouseBody(
-                  scrollWheelUpKey: _scrollWheelUpKey,
-                  scrollWheelDownKey: _scrollWheelDownKey,
                   mouseWidgetKey: _mouseWidgetKey,
+                  onWheelActive: (active) {
+                    _cursorModel.blockEvents = active;
+                    if (active) {
+                      _collapseTimer?.cancel();
+                    } else if (mounted) {
+                      _resetCollapseTimer();
+                    }
+                  },
                   onPointerMoveUpdate: _onBodyPointerMoveUpdate,
                   cancelCanvasScroll: _canvasScrollState.tryCancel,
                   setCanvasScrollPressed: _canvasScrollState.setPressedSpeed,
@@ -733,9 +625,8 @@ class _FloatingMouseState extends State<FloatingMouse> {
 }
 
 class MouseBody extends StatefulWidget {
-  final GlobalKey scrollWheelUpKey;
-  final GlobalKey scrollWheelDownKey;
   final GlobalKey mouseWidgetKey;
+  final ValueChanged<bool>? onWheelActive;
   final Function(PointerMoveEvent)? onPointerMoveUpdate;
   final Function()? cancelCanvasScroll;
   final Function()? setCanvasScrollPressed;
@@ -745,9 +636,8 @@ class MouseBody extends StatefulWidget {
   final Function()? resetCollapseTimer;
   const MouseBody({
     super.key,
-    required this.scrollWheelUpKey,
-    required this.scrollWheelDownKey,
     required this.mouseWidgetKey,
+    this.onWheelActive,
     required this.scale,
     this.inputModel,
     this.onPointerMoveUpdate,
@@ -784,76 +674,116 @@ class _MouseBodyState extends State<MouseBody> {
   bool _midDown = false;
   bool _dragDown = false;
 
-  Widget _buildScrollUpDown(GlobalKey key, IconData iconData, double s) {
-    return Container(
-      key: key,
-      height: 17 * s,
-      child: Icon(
-        iconData,
-        color: _kDefaultHighlightColor,
-        size: 14 * s,
-      ),
+  int? _wheelPointer;
+  Timer? _middleTimer;
+  double _wheelDistance = 0;
+
+  // A physical mouse may click before its first hover hides the virtual mouse.
+  Widget _touchListener({
+    required Widget child,
+    HitTestBehavior behavior = HitTestBehavior.deferToChild,
+    PointerDownEventListener? onPointerDown,
+    PointerMoveEventListener? onPointerMove,
+    PointerUpEventListener? onPointerUp,
+    PointerCancelEventListener? onPointerCancel,
+  }) {
+    return Listener(
+      behavior: behavior,
+      onPointerDown: (e) {
+        if (kTouchBasedDeviceKinds.contains(e.kind)) onPointerDown?.call(e);
+      },
+      onPointerMove: (e) {
+        if (mounted && kTouchBasedDeviceKinds.contains(e.kind)) onPointerMove?.call(e);
+      },
+      onPointerUp: (e) {
+        if (mounted && kTouchBasedDeviceKinds.contains(e.kind)) onPointerUp?.call(e);
+      },
+      onPointerCancel: (e) {
+        if (mounted && kTouchBasedDeviceKinds.contains(e.kind)) onPointerCancel?.call(e);
+      },
+      child: child,
     );
   }
 
-  Widget _buildScrollMidButton(double s) {
-    return Listener(
-      onPointerDown: widget.inputModel != null
-          ? (event) {
-              widget.resetCollapseTimer?.call();
-              setState(() {
-                _midDown = true;
-                widget.inputModel?.tapDown(MouseButtons.wheel);
-              });
-            }
-          : null,
-      onPointerUp: widget.inputModel != null
-          ? (event) {
-              setState(() {
-                _midDown = false;
-                widget.inputModel?.tapUp(MouseButtons.wheel);
-                widget.cancelCanvasScroll?.call();
-              });
-            }
-          : null,
-      onPointerCancel: widget.inputModel != null
-          ? (event) {
-              setState(() {
-                _midDown = false;
-                widget.inputModel?.tapUp(MouseButtons.wheel);
-                widget.cancelCanvasScroll?.call();
-              });
-            }
-          : null,
-      onPointerMove: widget.onPointerMoveUpdate,
-      behavior: HitTestBehavior.opaque,
+  void _finishWheel(PointerEvent event) {
+    if (event.pointer != _wheelPointer) return;
+    final tap = _middleTimer != null && event is PointerUpEvent;
+    _middleTimer?.cancel();
+    _middleTimer = null;
+    _wheelPointer = null;
+    if (tap) widget.inputModel?.tapDown(MouseButtons.wheel);
+    if (tap || _midDown) widget.inputModel?.tapUp(MouseButtons.wheel);
+    if (_midDown) widget.cancelCanvasScroll?.call();
+    widget.onWheelActive?.call(false);
+    setState(() => _midDown = false);
+  }
+
+  @override
+  void dispose() {
+    _middleTimer?.cancel();
+    if (_leftDown) widget.inputModel?.tapUp(MouseButtons.left);
+    if (_rightDown) widget.inputModel?.tapUp(MouseButtons.right);
+    if (_midDown) widget.inputModel?.tapUp(MouseButtons.wheel);
+    if (_wheelPointer != null) widget.onWheelActive?.call(false);
+    super.dispose();
+  }
+
+  Widget _buildWheel(double s) {
+    final grip = Center(
       child: Container(
-        height: 28 * s,
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
+        width: 18 * s,
+        height: 32 * s,
+        decoration: BoxDecoration(
+          color: _midDown ? _kTapDownColor : const Color(0xffedf1f8),
+          borderRadius: BorderRadius.circular(7 * s),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final width in [7, 11, 11, 7])
               Container(
-                width: 6 * s,
+                width: width * s,
                 height: 2 * s,
-                color: _kDefaultHighlightColor,
+                margin: EdgeInsets.symmetric(vertical: s),
+                color: _midDown ? Colors.white : const Color(0xff397af5),
               ),
-              SizedBox(height: 3 * s),
-              Container(
-                width: 8 * s,
-                height: 2 * s,
-                color: _kDefaultHighlightColor,
-              ),
-              SizedBox(height: 3 * s),
-              Container(
-                width: 6 * s,
-                height: 2 * s,
-                color: _kDefaultHighlightColor,
-              ),
-            ],
-          ),
+          ],
         ),
       ),
+    );
+    if (widget.inputModel == null) return grip;
+    return _touchListener(
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (event) {
+        if (_wheelPointer != null) return;
+        _wheelPointer = event.pointer;
+        _wheelDistance = 0;
+        widget.onWheelActive?.call(true);
+        _middleTimer = Timer(const Duration(milliseconds: 350), () {
+          _middleTimer = null;
+          setState(() => _midDown = true);
+          widget.inputModel?.tapDown(MouseButtons.wheel);
+        });
+      },
+      onPointerMove: (event) {
+        if (event.pointer != _wheelPointer) return;
+        if (_midDown) {
+          widget.onPointerMoveUpdate?.call(event);
+          return;
+        }
+        _wheelDistance += event.delta.dy;
+        final steps = (_wheelDistance / 12).truncate();
+        if (steps == 0) return;
+        _middleTimer?.cancel();
+        _middleTimer = null;
+        _wheelDistance -= steps * 12;
+        for (var i = 0; i < steps.abs(); i++) {
+          widget.inputModel?.scroll(-steps.sign);
+        }
+      },
+      onPointerUp: _finishWheel,
+      onPointerCancel: _finishWheel,
+      child: grip,
     );
   }
 
@@ -862,7 +792,6 @@ class _MouseBodyState extends State<MouseBody> {
     final s = widget.scale;
     final leftScale = WidgetScale.getScale(_leftDown, s);
     final rightScale = WidgetScale.getScale(_rightDown, s);
-    final midScale = WidgetScale.getScale(_midDown, s);
     return Row(
       children: [
         SizedBox(
@@ -886,7 +815,7 @@ class _MouseBodyState extends State<MouseBody> {
                               -32 * leftScale.translateScale),
                           child: SizedBox(
                             width: (80 - 24) * 0.5 * leftScale.scale,
-                            child: Listener(
+                            child: _touchListener(
                               onPointerMove: widget.onPointerMoveUpdate,
                               onPointerDown: widget.inputModel != null
                                   ? (event) {
@@ -934,7 +863,7 @@ class _MouseBodyState extends State<MouseBody> {
                               -32 * rightScale.translateScale),
                           child: SizedBox(
                             width: (80 - 24) * 0.5 * rightScale.scale,
-                            child: Listener(
+                            child: _touchListener(
                               onPointerMove: widget.onPointerMoveUpdate,
                               onPointerDown: widget.inputModel != null
                                   ? (event) {
@@ -994,16 +923,7 @@ class _MouseBodyState extends State<MouseBody> {
                             ),
                           ),
                           padding: EdgeInsets.symmetric(vertical: 2 * s),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                            children: [
-                              _buildScrollUpDown(widget.scrollWheelUpKey,
-                                  Icons.keyboard_arrow_up, midScale.scale),
-                              _buildScrollMidButton(midScale.scale),
-                              _buildScrollUpDown(widget.scrollWheelDownKey,
-                                  Icons.keyboard_arrow_down, midScale.scale),
-                            ],
-                          ),
+                          child: _buildWheel(s),
                         ),
                       ),
                     ),
@@ -1014,7 +934,7 @@ class _MouseBodyState extends State<MouseBody> {
               SizedBox(height: 1 * s),
               // Bottom part: drag area (top middle indentation)
               Expanded(
-                child: Listener(
+                child: _touchListener(
                   onPointerMove: widget.onPointerMoveUpdate,
                   onPointerDown: widget.inputModel != null
                       ? (event) {
@@ -1064,50 +984,6 @@ class _MouseBodyState extends State<MouseBody> {
         const Spacer()
       ],
     );
-  }
-}
-
-class DottedCirclePainter extends CustomPainter {
-  final Offset center;
-  final double pointerAngle;
-  final double scale;
-  final Offset? scrollWheelCenter;
-
-  DottedCirclePainter(
-      {required this.center,
-      required this.pointerAngle,
-      required this.scale,
-      this.scrollWheelCenter});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final radius = 48.0 * scale;
-    final circlePaint = Paint()
-      ..color = Colors.grey.shade400
-      ..style = PaintingStyle.fill;
-    final pointerPaint = Paint()
-      ..color = Colors.blue
-      ..style = PaintingStyle.fill;
-
-    const dotRadius = 2.5;
-    for (int i = 0; i < _kDotCount; i += 3) {
-      final angle = i * _kDotAngle;
-      final dotX = center.dx + radius * cos(angle);
-      final dotY = center.dy + radius * sin(angle);
-      canvas.drawCircle(Offset(dotX, dotY), dotRadius, circlePaint);
-    }
-
-    final pointerX = center.dx + radius * cos(pointerAngle);
-    final pointerY = center.dy + radius * sin(pointerAngle);
-    final pointerPosition = Offset(pointerX, pointerY);
-    canvas.drawCircle(pointerPosition, 8.0, pointerPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant DottedCirclePainter oldDelegate) {
-    return oldDelegate.pointerAngle != pointerAngle ||
-        oldDelegate.center != center ||
-        oldDelegate.scrollWheelCenter != scrollWheelCenter;
   }
 }
 

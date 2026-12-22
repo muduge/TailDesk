@@ -9,10 +9,11 @@ import '../common.dart';
 import '../consts.dart';
 import '../desktop/cloud/taildesk_short_id.dart';
 import '../models/platform_model.dart';
+import '../utils/multi_window_manager.dart';
 import 'taildesk_connect_target.dart';
+import 'taildesk_device_bg.dart';
 export 'taildesk_connect_target.dart' show kTailDeskCompatEnableWarning;
 import 'taildesk_connection_record.dart';
-import 'taildesk_device_bg.dart';
 import 'taildesk_pairing.dart';
 import 'taildesk_qr_file.dart';
 import 'taildesk_qr_image.dart';
@@ -177,6 +178,7 @@ Future<void> connectTailDeskTarget(
   bool isViewCamera = false,
   bool isTerminal = false,
   bool isTcpTunneling = false,
+  bool viewOnly = false,
 }) async {
   if (target.error != null || target.id.isEmpty) {
     _showConnectError(context, translate(target.error ?? kTailDeskInvalidInput));
@@ -188,8 +190,8 @@ Future<void> connectTailDeskTarget(
   // tc… 地址、TAILDESK: 配对码、IP、lan: 都不会命中这里，不经过云端。
   final shortId = extractTailDeskShortId(target.id);
   if (shortId != null) {
-    final result = await TailDeskShortId.instance.resolve(shortId);
-    if (!context.mounted) return;
+    final result = await TailDeskShortId.instance.resolveForConnection(context, shortId);
+    if (!context.mounted || result == null) return;
     if (!result.ok || result.address == null || result.address!.isEmpty) {
       _showConnectError(context, result.error ?? kTailDeskInvalidInput);
       return;
@@ -200,13 +202,15 @@ Future<void> connectTailDeskTarget(
       alias: target.alias,
       kind: 'shortid',
     );
-    // 记下「9 位短 ID → 完整地址」：会话窗口抓的设备背景是按完整地址存的，
-    // 设备详情页手里还是短 ID，靠这条映射才能找到同一张背景图。
-    await TailDeskDeviceBg.instance
-        .rememberAddressAlias(shortId, result.address!);
+    await TailDeskDeviceBg.instance.rememberAddressAlias(shortId, result.address!);
   }
   await prepareTailDeskRecord(resolved);
   if (!context.mounted) return;
+  if (viewOnly) {
+    await rustDeskWinManager.newRemoteDesktop(resolved.id,
+        password: resolved.password, viewOnly: true);
+    return;
+  }
   await connect(
     context,
     resolved.id,

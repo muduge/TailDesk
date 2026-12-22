@@ -26,6 +26,9 @@ import 'package:taildesk/desktop/ui/pages/settings/tab_security.dart';
 import 'package:taildesk/desktop/ui/tokens.dart';
 import 'package:taildesk/desktop/ui/widgets/common.dart';
 import 'package:taildesk/mobile/pages/settings_page.dart' as legacy;
+import 'package:taildesk/mobile/pages/mobile_quick_keys_page.dart'
+    show openMobileQuickKeysPage;
+import 'package:taildesk/mobile/widgets/quick_keys.dart';
 import 'package:taildesk/models/platform_model.dart';
 import 'package:taildesk/models/server_model.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -101,8 +104,8 @@ class _TailDeskMobileSettingsPageState
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-                TdSpace.page, 4, TdSpace.page, 28),
+            padding:
+                const EdgeInsets.fromLTRB(TdSpace.page, 4, TdSpace.page, 28),
             children: [
               _accountCard(p),
               const SizedBox(height: 14),
@@ -141,9 +144,7 @@ class _TailDeskMobileSettingsPageState
                 ),
                 alignment: Alignment.center,
                 child: Icon(
-                  loggedIn
-                      ? Icons.cloud_done_rounded
-                      : Icons.cloud_outlined,
+                  loggedIn ? Icons.cloud_done_rounded : Icons.cloud_outlined,
                   size: 18,
                   color: p.accentInk,
                 ),
@@ -165,9 +166,7 @@ class _TailDeskMobileSettingsPageState
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      loggedIn
-                          ? '设备与地址簿会在账号下同步'
-                          : '登录后同步账号设备与地址簿',
+                      loggedIn ? '设备与地址簿会在账号下同步' : '登录后同步账号设备与地址簿',
                       style: TdFont.small.copyWith(color: p.muted),
                     ),
                   ],
@@ -295,20 +294,13 @@ class _TailDeskMobileSettingsPageState
   Widget _desktopSettingsCard(TdPalette p) {
     final rows = <(SettingsTabId, IconData, String, String)>[];
     if (bind.mainGetBuildinOption(key: kOptionHideGeneralSetting) != 'Y') {
-      rows.add((
-        SettingsTabId.general,
-        Icons.tune_rounded,
-        '通用',
-        '主题、语言、启动与界面行为'
-      ));
+      rows.add(
+          (SettingsTabId.general, Icons.tune_rounded, '通用', '主题、语言、启动与界面行为'));
     }
-    rows.add((
-      SettingsTabId.connection,
-      Icons.lan_outlined,
-      '连接',
-      '中继、网络与连接选项'
-    ));
+    rows.add(
+        (SettingsTabId.connection, Icons.lan_outlined, '连接', '中继、网络与连接选项'));
     if (!isWeb &&
+        !isIOS &&
         !bind.isOutgoingOnly() &&
         !bind.isDisableSettings() &&
         bind.mainGetBuildinOption(key: kOptionHideSecuritySetting) != 'Y') {
@@ -328,23 +320,14 @@ class _TailDeskMobileSettingsPageState
       ));
     }
     if (!isWeb) {
-      rows.add((
-        SettingsTabId.audio,
-        Icons.mic_none_rounded,
-        '音频捕获',
-        '麦克风与音频设备'
-      ));
+      rows.add(
+          (SettingsTabId.audio, Icons.mic_none_rounded, '音频捕获', '麦克风与音频设备'));
     }
     if (isWindows &&
         !bind.isDisableSettings() &&
         bind.mainGetBuildinOption(key: kOptionHideRemotePrinterSetting) !=
             'Y') {
-      rows.add((
-        SettingsTabId.printer,
-        Icons.print_outlined,
-        '打印机',
-        '远程打印选项'
-      ));
+      rows.add((SettingsTabId.printer, Icons.print_outlined, '打印机', '远程打印选项'));
     }
     rows.add((
       SettingsTabId.about,
@@ -378,6 +361,8 @@ class _TailDeskMobileSettingsPageState
   // ------------------------------------------------------------ 安卓专属
 
   Widget _androidCard(TdPalette p) {
+    final quickKeys = tailDeskLoadQuickKeys(
+        mac: gFFI.ffiModel.pi.platform == kPeerPlatformMacOS);
     return TdCard(
       title: '安卓专属',
       padding: EdgeInsets.zero,
@@ -385,6 +370,18 @@ class _TailDeskMobileSettingsPageState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          _navTile(
+            p,
+            icon: Icons.keyboard_alt_outlined,
+            title: '横屏快捷键',
+            description: '横屏会话键盘面板的快捷键，当前 ${quickKeys.length} 条',
+            onTap: () async {
+              await openMobileQuickKeysPage(context);
+              // 编辑页返回后刷新这里的「当前 N 条」。
+              if (mounted) setState(() {});
+            },
+          ),
+          const TdDivider(),
           _navTile(
             p,
             icon: Icons.android_rounded,
@@ -396,18 +393,20 @@ class _TailDeskMobileSettingsPageState
               ),
             ),
           ),
-          const TdDivider(),
-          _navTile(
-            p,
-            icon: Icons.lock_outline_rounded,
-            title: '被控权限与当前连接',
-            description: '屏幕采集、输入控制、文件传输、音频与剪贴板，以及接入请求',
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const _MobileHostAccessRoute(),
+          if (!isIOS) ...[
+            const TdDivider(),
+            _navTile(
+              p,
+              icon: Icons.lock_outline_rounded,
+              title: '被控权限与当前连接',
+              description: '屏幕采集、输入控制、文件传输、音频与剪贴板，以及接入请求',
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const _MobileHostAccessRoute(),
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -493,7 +492,8 @@ class _MobilePageHeader extends StatelessWidget {
 
 class _MobileSettingsTabRoute extends StatefulWidget {
   final SettingsTabId tab;
-  const _MobileSettingsTabRoute({Key? key, required this.tab}) : super(key: key);
+  const _MobileSettingsTabRoute({Key? key, required this.tab})
+      : super(key: key);
 
   @override
   State<_MobileSettingsTabRoute> createState() =>
@@ -707,8 +707,8 @@ class _MobileHostAccessRoute extends StatelessWidget {
         children: [
           if (clients.isEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  TdSpace.rowL, 8, TdSpace.rowL, 16),
+              padding:
+                  const EdgeInsets.fromLTRB(TdSpace.rowL, 8, TdSpace.rowL, 16),
               child: Text(
                 '还没有设备连接这台设备',
                 style: TdFont.desc.copyWith(color: p.muted),
@@ -724,9 +724,8 @@ class _MobileHostAccessRoute extends StatelessWidget {
   }
 
   Widget _clientRow(TdPalette p, ServerModel model, dynamic client) {
-    final kind = client.isFileTransfer
-        ? '文件传输'
-        : (client.isViewCamera ? '摄像头' : '远程协助');
+    final kind =
+        client.isFileTransfer ? '文件传输' : (client.isViewCamera ? '摄像头' : '远程协助');
     final title = client.name.isNotEmpty
         ? client.name
         : (client.peerId.isNotEmpty ? client.peerId : '未知设备');

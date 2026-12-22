@@ -261,6 +261,10 @@ class DesktopTab extends StatefulWidget {
   final Color? unSelectedTabBackgroundColor;
   final Color? selectedBorderColor;
 
+  /// 自定义顶部一体化栏。给了它就不再渲染内置标签栏（会话窗口的
+  /// 「顶部一体化栏」模式），由调用方自行提供整条 36px 栏。
+  final Widget? topBar;
+
   final DesktopTabController controller;
 
   final _scrollDebounce = Debouncer(delay: Duration(milliseconds: 50));
@@ -285,6 +289,7 @@ class DesktopTab extends StatefulWidget {
     this.selectedTabBackgroundColor,
     this.unSelectedTabBackgroundColor,
     this.selectedBorderColor,
+    this.topBar,
   }) : super(key: key);
 
   static RxString tablabelGetter(String peerId) {
@@ -544,6 +549,10 @@ class _DesktopTabState extends State<DesktopTab>
       Obx(() {
         if (stateGlobal.showTabBar.isTrue &&
             !(kUseCompatibleUiMode && isHideSingleItem())) {
+          final customTopBar = widget.topBar;
+          if (customTopBar != null) {
+            return customTopBar;
+          }
           final showBottomDivider = _showTabBarBottomDivider(tabType);
           return SizedBox(
             height: _kTabBarHeight,

@@ -70,5 +70,6 @@ void main() {
     expect(extractTailDeskShortId('tc${'a' * 46}'), isNull);
     expect(formatTailDeskShortId('541579947'), '541 579 947');
     expect(formatTailDeskShortId('未分配'), '未分配');
+    expect(formatTailDeskShortId('tc541579947'), 'tc541579947');
   });
 }

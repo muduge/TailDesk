@@ -10,6 +10,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:taildesk/common/taildesk_device_bg.dart';
 import 'package:taildesk/common/widgets/peers_view.dart';
 import 'package:taildesk/consts.dart';
 import 'package:taildesk/models/chat_model.dart';
@@ -1612,6 +1613,11 @@ class FfiModel with ChangeNotifier {
     } else {
       try {
         final updateJson = json.decode(updateData) as Map<String, dynamic>;
+        final wallpaper = updateJson['taildesk_wallpaper'];
+        if (wallpaper is String && updateJson.length == 1) {
+          if (isDesktop) await TailDeskDeviceBg.instance.saveWallpaper(peerId, wallpaper);
+          return;
+        }
         for (final key in updateJson.keys) {
           _pi.platformAdditions[key] = updateJson[key];
         }
@@ -3977,8 +3983,19 @@ class FFI {
   }
 
   /// Start with the given [id]. Only transfer file if [isFileTransfer], only view camera if [isViewCamera], only port forward if [isPortForward].
+  Stream<EventToUI> _startViewOnly(String id) async* {
+    await bind.sessionSetCommon(sessionId: sessionId, key: 'start-view-only', value: 'Y');
+    if (closed) return;
+    if (!bind.sessionGetToggleOptionSync(sessionId: sessionId, arg: kOptionToggleViewOnly)) {
+      showToast('无法启用只读模式，已取消连接');
+      return;
+    }
+    yield* bind.sessionStart(sessionId: sessionId, id: id);
+  }
+
   void start(
     String id, {
+    bool viewOnly = false,
     bool isFileTransfer = false,
     bool isViewCamera = false,
     bool isPortForward = false,
@@ -4073,7 +4090,7 @@ class FFI {
     // Any operations that depend on the stream should be carefully handled.
     late final Stream<EventToUI> stream;
     if (isNewPeer || display == null || displays == null) {
-      stream = bind.sessionStart(sessionId: sessionId, id: id);
+      stream = viewOnly ? _startViewOnly(id) : bind.sessionStart(sessionId: sessionId, id: id);
     } else {
       // We have to put displays in `sessionStart()` to make sure the stream is ready
       // and then the displays' capturing requests can be sent.

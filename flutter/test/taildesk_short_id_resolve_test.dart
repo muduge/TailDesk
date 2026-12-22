@@ -100,8 +100,6 @@ void main() {
     expect(first.address, _tcAddress);
     expect(first.fromCache, isFalse);
     expect(TailDeskShortId.instance.cachedAddress(_sid), _tcAddress);
-    // 缓存已持久化到本地选项。
-    expect(binding.local[kTailDeskShortIdCacheOption], contains(_tcAddress));
 
     // 模拟 App 重启：清内存，只保留本地选项；随后云端失败也应回退缓存。
     TailDeskShortId.instance.resetForTesting();
@@ -137,7 +135,7 @@ void main() {
     expect(result.error, kTailDeskShortIdUnreachable);
   });
 
-  test('云端地址与缓存不同：强刷更新缓存并标记 addressChanged（TOFU）', () async {
+  test('云端地址与缓存不同：未确认前保留原地址', () async {
     var address = _tcAddress;
     respondResolve((id) => {
           'short_id': id,
@@ -155,32 +153,36 @@ void main() {
     expect(forced.ok, isTrue);
     expect(forced.address, _tcAddress2);
     expect(forced.addressChanged, isTrue);
-    expect(TailDeskShortId.instance.cachedAddress('555666777'), _tcAddress2);
+    expect(TailDeskShortId.instance.cachedAddress('555666777'), _tcAddress);
   });
 
-  test('缓存命中先返回旧地址，后台刷新发现变化后更新缓存', () async {
-    var address = _tcAddress;
-    respondResolve((id) => {
-          'short_id': id,
-          'address': address,
-          'name': 'PC-A',
-          'platform': 'windows',
-        });
-    await TailDeskShortId.instance.resolve('666777888');
-    expect(TailDeskShortId.instance.cachedAddress('666777888'), _tcAddress);
+  test('切换服务器后不得使用旧地址，包括重启和断网时', () async {
+    respondResolve((id) => {'address': _tcAddress});
+    final service = TailDeskShortId.instance;
+    await service.resolve(_sid);
+    final original = binding.local['taildesk-cloud-url']!;
+    binding.local['taildesk-cloud-url'] = '${original}other';
+    expect(service.cachedAddress(_sid), isEmpty);
+    service.resetForTesting();
+    expect(service.cachedAddress(_sid), isEmpty);
+    onRequest = (request) async {
+      json(request, 200, {'address': _tcAddress2});
+      await request.response.close();
+    };
+    expect((await service.resolve(_sid)).address, _tcAddress2);
+    binding.local['taildesk-cloud-url'] = original;
+    expect(service.cachedAddress(_sid), _tcAddress);
+  });
 
-    address = _tcAddress2;
-    final hit = await TailDeskShortId.instance.resolve('666777888');
-    expect(hit.fromCache, isTrue);
-    expect(hit.address, _tcAddress);
-    // 等待后台刷新落盘。
-    for (var i = 0; i < 30; i++) {
-      if (TailDeskShortId.instance.cachedAddress('666777888') == _tcAddress2) {
-        break;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-    }
-    expect(TailDeskShortId.instance.cachedAddress('666777888'), _tcAddress2);
+  test('正常连接也必须在使用新地址前确认', () async {
+    respondResolve((id) => {'address': _tcAddress});
+    final service = TailDeskShortId.instance;
+    await service.resolve(_sid);
+    respondResolve((id) => {'address': _tcAddress2});
+    final hit = await service.resolve(_sid);
+    expect(hit.addressChanged, isTrue);
+    expect(hit.address, _tcAddress2);
+    expect(service.cachedAddress(_sid), _tcAddress);
   });
 
   test('未登录不 claim；登录后 claim 使用 Bearer 并保存短 ID，重复调用节流', () async {
@@ -222,7 +224,6 @@ void main() {
     expect(TailDeskShortId.instance.shortId, _sid);
     expect(TailDeskShortId.format(_sid), '541 579 947');
     expect(TailDeskShortId.instance.cachedAddress(_sid), _tcAddress);
-    expect(binding.local[kTailDeskShortIdOption], _sid);
 
     // 信息没变：节流，不重复请求。
     await TailDeskShortId.instance.ensureClaimed();
@@ -236,9 +237,14 @@ void main() {
   });
 
   test('claim 云端失败静默保留旧短 ID，不影响后续 resolve', () async {
-    binding.local[kTailDeskShortIdOption] = _sid;
+    onRequest = (request) async {
+      json(request, 200, {'short_id': _sid, 'address': _tcAddress});
+      await request.response.close();
+    };
+    binding.local['taildesk-cloud-user'] = 'user-a';
     binding.local['taildesk-cloud-token'] = 'tok_test_123';
     binding.options['tailcat-addr'] = _tcAddress;
+    await TailDeskShortId.instance.ensureClaimed();
     TailDeskShortId.instance.resetForTesting();
     expect(TailDeskShortId.instance.shortId, _sid);
 
@@ -250,6 +256,10 @@ void main() {
     };
     await TailDeskShortId.instance.ensureClaimed();
     expect(TailDeskShortId.instance.shortId, _sid);
-    expect(TailDeskShortId.instance.cachedAddress(_sid), isEmpty);
+    binding.local['taildesk-cloud-user'] = 'user-b';
+    binding.local['taildesk-cloud-token'] = 'second';
+    expect(TailDeskShortId.instance.shortId, isEmpty);
+    await TailDeskShortId.instance.ensureClaimed();
+    expect(TailDeskShortId.instance.shortId, isEmpty);
   });
 }

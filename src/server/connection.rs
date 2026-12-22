@@ -1931,6 +1931,17 @@ impl Connection {
         let mut msg_out = Message::new();
         msg_out.set_login_response(res);
         self.send(msg_out).await;
+        #[cfg(windows)]
+        if sub_service && self.is_remote() && self.lr.request_wallpaper {
+            let mut sender = self.inner.clone();
+            tokio::spawn(async move {
+                if let Some(preview) = crate::platform::desktop_wallpaper_preview().await {
+                    let mut msg = Message::new();
+                    msg.set_wallpaper_preview(preview.into());
+                    sender.send(msg.into());
+                }
+            });
+        }
         self.update_scoped_login_options().await;
         if let Some((dir, show_hidden)) = self.file_transfer.clone() {
             self.keyboard = false;

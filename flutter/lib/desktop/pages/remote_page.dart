@@ -12,6 +12,7 @@ import '../../consts.dart';
 import '../../common/widgets/overlay.dart';
 import '../../common/widgets/remote_input.dart';
 import '../../common.dart';
+import '../../common/taildesk_device_bg.dart';
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/toolbar.dart';
 import '../../models/model.dart';
@@ -19,7 +20,6 @@ import '../../models/input_model.dart';
 import '../../models/platform_model.dart';
 import '../../models/shortcut_model.dart';
 import '../../common/shared_state.dart';
-import '../../common/taildesk_device_bg.dart';
 import '../../utils/image.dart';
 import '../widgets/remote_toolbar.dart';
 import '../widgets/kb_layout_type_chooser.dart';
@@ -48,6 +48,7 @@ class RemotePage extends StatefulWidget {
     this.switchUuid,
     this.forceRelay,
     this.isSharedPassword,
+    this.viewOnly = false,
   }) : super(key: key) {
     initSharedStates(id);
   }
@@ -62,10 +63,24 @@ class RemotePage extends StatefulWidget {
   final String? switchUuid;
   final bool? forceRelay;
   final bool? isSharedPassword;
+  final bool viewOnly;
   final SimpleWrapper<State<RemotePage>?> _lastState = SimpleWrapper(null);
   final DesktopTabController? tabController;
 
   FFI get ffi => (_lastState.value! as _RemotePageState)._ffi;
+
+  /// FFI is only available after the page's State has been created and
+  /// initialized (which happens when the tab's PageView builds its child).
+  /// Widgets in the window chrome (e.g. SessionTopBar) can be built in the
+  /// same frame before that, so they must use this nullable accessor instead
+  /// of calling [ffi] and throwing during the first build.
+  FFI? get ffiOrNull {
+    final state = _lastState.value;
+    if (state is _RemotePageState && state._ffiReady) {
+      return state._ffi;
+    }
+    return null;
+  }
 
   void releaseMacOSInputForTabTransfer() {
     if (!isMacOS) return;
@@ -114,9 +129,6 @@ class _RemotePageState extends State<RemotePage>
   late RxBool _remoteCursorMoved;
   late RxBool _keyboardEnabled;
   final _uniqueKey = UniqueKey();
-  // 包住远端画面（Texture）的边界：首次连接成功后从这里抓一帧，
-  // 作为「设备详情」页的背景图（见 TailDeskDeviceBg）。
-  final GlobalKey _deviceBgCaptureKey = GlobalKey();
 
   var _blockableOverlayState = BlockableOverlayState();
 
@@ -132,6 +144,7 @@ class _RemotePageState extends State<RemotePage>
   Function(bool)? _onEnterOrLeaveImage4Toolbar;
 
   late FFI _ffi;
+  bool _ffiReady = false;
   Worker? _waylandKeyboardModeWorker;
   bool _waylandKeyboardModeNormalized = false;
   bool _waylandKeyboardModeNormalizing = false;
@@ -153,6 +166,7 @@ class _RemotePageState extends State<RemotePage>
   void initState() {
     super.initState();
     _ffi = FFI(widget.sessionId);
+    _ffiReady = true;
     if (isMacOS) {
       // SchedulerBinding.instance.lifecycleState is null in the first connection in a new window.
       _macOSLifecycleState = SchedulerBinding.instance.lifecycleState;
@@ -167,12 +181,10 @@ class _RemotePageState extends State<RemotePage>
           _ffi.ffiModel.pi.platform, _ffi.dialogManager);
       _ffi.recordingModel
           .updateStatus(bind.sessionGetIsRecording(sessionId: _ffi.sessionId));
-      // 首次连接成功（收到首帧）后，给这台设备抓一张桌面缩略图当背景：
-      // 只在该设备还没有缓存时抓，之后不会覆盖。
-      TailDeskDeviceBg.instance.captureFirstFrame(
-        id: widget.id,
-        boundaryKey: _deviceBgCaptureKey,
-      );
+      final preview = _ffi.ffiModel.pi.platformAdditions['taildesk_wallpaper'];
+      if (preview is String) {
+        unawaited(TailDeskDeviceBg.instance.saveWallpaper(widget.id, preview));
+      }
       // Seed shortcut action callbacks once the session is ready, so that
       // global keyboard shortcuts work even if the user never opens the
       // toolbar menu. The returned list is intentionally discarded — the
@@ -191,6 +203,7 @@ class _RemotePageState extends State<RemotePage>
       widget.id,
       password: widget.password,
       isSharedPassword: widget.isSharedPassword,
+      viewOnly: widget.viewOnly,
       switchUuid: widget.switchUuid,
       forceRelay: widget.forceRelay,
       tabWindowId: widget.tabWindowId,
@@ -994,7 +1007,6 @@ class _RemotePageState extends State<RemotePage>
                             _buildRawTouchAndPointerRegion(
                                 child, enterView, leaveView),
                         ffi: _ffi,
-                        bgCaptureKey: _deviceBgCaptureKey,
                       );
                     }),
             );
@@ -1097,8 +1109,6 @@ class ImagePaint extends StatefulWidget {
   final RxBool keyboardEnabled;
   final RxBool remoteCursorMoved;
   final Widget Function(Widget)? listenerBuilder;
-  // 包住首块屏幕画面的边界，供「设备背景」首次截图用（可为空）。
-  final GlobalKey? bgCaptureKey;
 
   ImagePaint(
       {Key? key,
@@ -1108,7 +1118,6 @@ class ImagePaint extends StatefulWidget {
       required this.cursorOverImage,
       required this.keyboardEnabled,
       required this.remoteCursorMoved,
-      this.bgCaptureKey,
       this.listenerBuilder})
       : super(key: key);
 
@@ -1327,16 +1336,12 @@ class _ImagePaintState extends State<ImagePaint> {
           width: displays[i].width * sizeScale,
           height: displays[i].height * sizeScale,
           child: _trackCursorDisplay(
-            // 首块屏幕包一层边界，供「设备背景」截图用（不影响渲染）。
-            RepaintBoundary(
-              key: i == 0 ? widget.bgCaptureKey : null,
-              child: Obx(() => Texture(
+            Obx(() => Texture(
                     textureId: textureId.value,
                     filterQuality: isViewOriginal
                         ? FilterQuality.none
                         : FilterQuality.low,
                   )),
-            ),
             displays[i],
           ),
         ));

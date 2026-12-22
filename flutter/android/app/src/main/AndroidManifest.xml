@@ -47,8 +47,6 @@
             <intent-filter android:priority="1000">
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
-                <!--ACTION_BOOT_COMPLETED for debug test on no root device-->
-                <action android:name="com.muduge.taildesk.DEBUG_BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
 
@@ -90,6 +88,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="taildesk" />
                 <data android:scheme="sealdesk" />
             </intent-filter>
         </activity>

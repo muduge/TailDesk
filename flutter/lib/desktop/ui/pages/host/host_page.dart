@@ -972,7 +972,7 @@ class _HostPageState extends State<HostPage> {
                 ? '网页版不能作为被控端'
                 : (_outgoingOnly
                     ? '当前版本不提供被控功能'
-                    : (serviceOn ? '共享中，其他人可以用 ID + 密码连接' : '已停止共享，任何人都连不进来')),
+                    : (serviceOn ? '连接时需按下方授权方式验证' : '开启后可接收远程连接')),
             value: serviceOn,
             enabled: !_busy && !isWeb && canControl,
             onChanged: (!isWeb && canControl) ? _setService : null,
@@ -993,7 +993,7 @@ class _HostPageState extends State<HostPage> {
           TdDivider(),
           SettingRow(
             label: '局域网共享',
-            description: '同网段的设备可以直接连接，不经过服务器',
+            description: '同一局域网内的设备可直接连接',
             control: Text(
               _lanReady ? '已就绪' : '未就绪',
               style: TdFont.body.copyWith(
@@ -1037,7 +1037,7 @@ class _HostPageState extends State<HostPage> {
     }
     return SettingRow(
       label: '中继服务',
-      description: 'P2P 失败时走中继',
+      description: '无法直连时自动通过中继连接',
       control: StatusPill(label: label, tone: tone),
     );
   }
@@ -1047,7 +1047,7 @@ class _HostPageState extends State<HostPage> {
     final display = address.isEmpty ? '—' : _shortAddress(address);
     return SettingRow(
       label: '连接地址',
-      description: '完整 tc 地址默认折叠为前 14 位…后 6 位；可查看/复制完整地址，也可以直接发短 ID 或配对二维码',
+      description: '点击眼睛图标查看完整地址，或直接复制地址',
       control: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1117,7 +1117,7 @@ class _HostPageState extends State<HostPage> {
                         key: const ValueKey('host-short-id'),
                         style: TdFont.idNum.copyWith(
                           color: p.text,
-                          fontSize: 30,
+                          fontSize: TdFont.pageTitle.fontSize,
                           fontWeight: FontWeight.w700,
                           letterSpacing: 1.2,
                           height: 1.15,
@@ -1521,13 +1521,13 @@ class _HostPageState extends State<HostPage> {
     if (widget.compact) {
       return TailDeskProbeScope(child: _compactBody(p));
     }
-    return TailDeskProbeScope(
+    final page = TailDeskProbeScope(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PageHeader(
             title: '本机被控',
-            subtitle: '让别人来控制这台电脑',
+            subtitle: '只向信任的人提供连接信息',
             trailing: _statusPill(),
           ),
           Expanded(
@@ -1607,6 +1607,11 @@ class _HostPageState extends State<HostPage> {
           ),
         ],
       ),
+    );
+    if (!isWindows) return page;
+    return DefaultTextStyle.merge(
+      style: const TextStyle(fontFamily: 'Microsoft YaHei UI'),
+      child: page,
     );
   }
 }

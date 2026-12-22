@@ -389,7 +389,6 @@ void _runApp(
         BotToastNavigatorObserver(),
       ],
       builder: (context, child) {
-        child = _keepScaleBuilder(context, child);
         child = botToastBuilder(context, child);
         return child;
       },
@@ -523,7 +522,7 @@ class _AppState extends State<App> with WidgetsBindingObserver {
               ? const DesktopTabPage()
               : isWeb
                   ? WebHomePage()
-                  : isAndroid
+                  : isAndroid || (isIOS && !bind.isIncomingOnly())
                       ? const TailDeskMobileShell()
                       : HomePage(),
           localizationsDelegates: const [
@@ -537,17 +536,11 @@ class _AppState extends State<App> with WidgetsBindingObserver {
           ],
           builder: isAndroid
               ? (context, child) => AccessibilityListener(
-                    child: MediaQuery(
-                      data: MediaQuery.of(context).copyWith(
-                        textScaler: TextScaler.linear(1.0),
-                      ),
-                      child: EdgeToEdgeSystemUi(
-                        child: child ?? const SizedBox.shrink(),
-                      ),
+                    child: EdgeToEdgeSystemUi(
+                      child: child ?? const SizedBox.shrink(),
                     ),
                   )
               : (context, child) {
-                  child = _keepScaleBuilder(context, child);
                   child = botToastBuilder(context, child);
                   if ((isDesktop && desktopType == DesktopType.main) ||
                       isWebDesktop) {
@@ -563,15 +556,6 @@ class _AppState extends State<App> with WidgetsBindingObserver {
       );
     });
   }
-}
-
-Widget _keepScaleBuilder(BuildContext context, Widget? child) {
-  return MediaQuery(
-    data: MediaQuery.of(context).copyWith(
-      textScaler: TextScaler.linear(1.0),
-    ),
-    child: child ?? Container(),
-  );
 }
 
 _registerEventHandler() {
