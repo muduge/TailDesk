@@ -606,6 +606,21 @@ class TailDeskCloudApi extends ChangeNotifier {
         }
       }
     }
+    // 同一台设备换 tailcat 地址后会留下多条（device_id 不同、名称和平台相同），
+    // 这里按「名称+平台」只保留 last_seen 最新的一条作为兜底（服务端也会去重）。
+    final seenNames = <String>{};
+    final deduped = <CloudDevice>[];
+    for (final d in items) {
+      final name = d.name.trim().toLowerCase();
+      if (name.isNotEmpty) {
+        final key = '$name\u0000${d.platform.toLowerCase()}';
+        if (!seenNames.add(key)) continue;
+      }
+      deduped.add(d);
+    }
+    items
+      ..clear()
+      ..addAll(deduped);
     final changed = items.length != _deviceCache.length ||
         List.generate(items.length, (i) {
           final a = items[i];
