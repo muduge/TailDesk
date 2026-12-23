@@ -183,7 +183,39 @@ class _AllDevicesPageState extends State<AllDevicesPage> {
     for (final d in map.values) {
       if (d.name.isEmpty) d.name = formatID(d.id);
     }
-    return map.values.toList();
+    // 按 id 合并之后，再按「名称（忽略大小写）+ 平台」合并一次：
+    // 同一台机器在「最近」里存的是上次连接时的旧 tailcat 地址，云端的 device_id 是
+    // 心跳上报的新地址 —— 地址变了 id 就不同，但主机名相同；不合并的话「全部设备」
+    // 里同一台电脑会出现两条（最近一条 + 云端一条）。合并时优先保留云端那份 id。
+    final cloudIds = <String>{for (final d in _cloud) d.deviceId};
+    final merged = <String, _AllDevices>{};
+    final nameKeys = <String, String>{}; // nameKey -> merged 里的 id
+    for (final d in map.values) {
+      final nameKey = d.name.trim().toLowerCase();
+      final platKey = d.platform.trim().toLowerCase();
+      final key = nameKey.isEmpty ? null : '$nameKey|$platKey';
+      final existingId = key == null ? null : nameKeys[key];
+      if (existingId == null) {
+        merged[d.id] = d;
+        if (key != null) nameKeys[key] = d.id;
+        continue;
+      }
+      final cur = merged[existingId]!;
+      final preferNew = cloudIds.contains(d.id) && !cloudIds.contains(cur.id);
+      final target = preferNew ? d : cur;
+      final other = preferNew ? cur : d;
+      if (preferNew) merged.remove(existingId);
+      target.online = target.online || other.online;
+      target.isSelf = target.isSelf || other.isSelf;
+      if (target.platform.isEmpty) target.platform = other.platform;
+      if (target.name.isEmpty) target.name = other.name;
+      for (final t in other.tags) {
+        if (!target.tags.contains(t)) target.tags.add(t);
+      }
+      merged[target.id] = target;
+      if (key != null) nameKeys[key] = target.id;
+    }
+    return merged.values.toList();
   }
 
   static bool _isMobile(String platform) {
