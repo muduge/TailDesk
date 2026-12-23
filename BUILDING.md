@@ -1,139 +1,108 @@
-# Building SealDesk
+# 构建 TailDesk
 
-Run commands from the repository root unless a section says otherwise.
-Builds require network access to fetch dependencies; offline LAN operation does
-not imply that a fresh source build can run offline.
+除非特别说明，命令都在仓库根目录执行。首次构建需要联网拉依赖。
 
-## Toolchains and native dependencies
+## 工具链
 
-- Rust and Cargo: use the target platform's configured toolchain in
-  [.github/workflows/flutter-build.yml](.github/workflows/flutter-build.yml).
-  The manifest's `rust-version` is not a guarantee that every locked dependency
-  builds on that oldest compiler.
-- Go: the version in [libs/tailcat-ffi/go.mod](libs/tailcat-ffi/go.mod), currently
-  1.27.1. Set `GO=/path/to/go` if the required executable is not on `PATH`.
-- Flutter: the default native workflow uses 3.24.5. Its Windows ARM64 variant
-  uses a different SDK and patches; do not mix those bridge artifacts.
-- C/C++ compiler, CMake, Ninja, pkg-config, Clang/libclang, and Python 3.
-- Linux: GTK3, X11/XCB, audio/PulseAudio/ALSA, GStreamer development packages,
-  plus the native codec libraries in [vcpkg.json](vcpkg.json). Set `VCPKG_ROOT`
-  to a prepared vcpkg checkout. Follow the workflow's platform-specific packages,
-  pinned vcpkg revision, and triplet rather than an old upstream README.
-- Android: Android SDK, NDK r28c, Java 21, `cargo-ndk`, and the matching Rust
-  Android target. Set `ANDROID_HOME` and `ANDROID_NDK_HOME`.
+- **Rust**：stable（`rustup target add aarch64-linux-android` 供 Android 用）。
+- **Flutter**：**3.24.5**（本仓库的 flutter_rust_bridge 生成物与这个 SDK 对齐，换大版本可能编译不过）。
+- **Go**：版本见 [libs/tailcat-ffi/go.mod](libs/tailcat-ffi/go.mod)（当前 1.27.x）。
+- **vcpkg**：编解码依赖（aom / libvpx / libyuv / opus / ffmpeg 等），见 [vcpkg.json](vcpkg.json)。Windows 上装 `x64-windows-static` 三元组，Android 装 `arm64-android`。⚠️ vcpkg manifest 模式一次只能装一个三元组：切平台前要先把另一套装回来（有缓存时很快）。
+- **Windows**：Visual Studio Build Tools（MSVC）、Windows SDK、Inno Setup 6（`ISCC.exe`）。
+- **Android**：Android SDK（compileSdk 36）、NDK 28.2、Java 17、Git Bash。
+- **Linux**：GTK3、X11/XCB、音频、GStreamer 等，按 `build.py` 的要求安装。
 
-`libs/hbb_common` is vendored. There are no Git submodules to initialize in the
-current checkout. The Go transport build details are in
-[libs/tailcat-ffi/README.md](libs/tailcat-ffi/README.md).
+本仓库不依赖 git submodule；`libs/hbb_common` 是 vendored 的。
 
-## Generated bridge files
+## 生成的 bridge 文件
 
-The fresh checkout intentionally excludes generated bridge artifacts, including:
+Flutter ↔ Rust 的 flutter_rust_bridge 生成物（`src/bridge_generated.rs`、`src/bridge_generated.io.rs`、`flutter/lib/generated_bridge.dart` 等）**已经提交在仓库里**，直接构建即可，不需要重新生成。不要因为无关改动去重跑 codegen。改了 `#[frb]` 接口才需要按上游配方重新生成。
 
-- `src/bridge_generated.rs` and `src/bridge_generated.io.rs`
-- `flutter/lib/generated_bridge.dart` and its Freezed companion
-- the generated platform bridge headers
+## Windows x64
 
-Use artifacts matching the source interfaces and target Flutter SDK.
-[bridge.yml](.github/workflows/bridge.yml) records the pinned generation recipe
-(`flutter_rust_bridge_codegen` 1.80.1). It is a reusable workflow called by the
-application workflows; it is not a standalone manual-dispatch job. Do not use
-an arbitrary current code generator or silently reuse an upstream interface.
+```powershell
+# 完整流程：Rust 核心 → Go tailcat → flutter build windows → Inno Setup 安装包
+pwsh -NoProfile -File tools\build-clean.ps1
 
-`src/main.rs` is a retained native diagnostic entry, not the Flutter desktop
-application. `cargo build --bin sealdesk` alone does not produce the GUI described
-in the README.
+# 原生单文件被控端（TailDesk-Host-Native.exe）
+pwsh -NoProfile -File tools\build-native-host.ps1
 
-## Linux x64 desktop / Debian package
+# 便携仅被控版
+pwsh -NoProfile -File tools\build-host-portable-exe.ps1
+```
 
-With native dependencies and matching generated bridge files already prepared:
+`build-clean.ps1` 会先 `. tools\msvc-env.ps1` 注入 MSVC 环境，再 `cargo build --release --lib --features flutter`、`go build` tailcat、`flutter clean` + `pub get` + `flutter build windows`，最后用 `tools\taildesk.iss` 调 ISCC。产物在 `dist\`（仓库外）。
+
+注意：
+- 如果 `flutter clean` 报 Access denied，是有旧的 `taildesk.exe` 进程占着 `flutter\build\windows\...\Release` 下的 DLL，先退出那个调试进程（**不要**动 `C:\Program Files\TailDesk\taildesk.exe` 里安装运行的那个）。
+- Windows 包**没有代码签名证书，产物是未签名的**。拿到证书后用 `tools\sign-windows-setup.ps1`（设置 `CERT_PFX`+`CERT_PASSWORD` 或 `CERT_THUMBPRINT`）。签名会改文件字节，签完要重新上传 R2 并回填官网哈希。
+
+## Android arm64
+
+Windows 主机（本仓库实际使用的流程）：
+
+```powershell
+. tools\env-android-build.ps1          # NDK / clang / perl / libclang 等环境
+cargo +stable-x86_64-pc-windows-msvc build --lib --target aarch64-linux-android `
+    --locked --release --features flutter
+# 把 target\aarch64-linux-android\release\libtaildesk.so、libtailcat.so 和 NDK 的
+# libc++_shared.so 复制进 flutter\android\app\src\main\jniLibs\arm64-v8a，并 strip
+bash flutter/prepare_android_jni.sh arm64-v8a aarch64-linux-android
+python tools\check_android_libs.py --version <版本>   # 校验 .so 内嵌版本串
+pwsh -NoProfile -File tools\build_apk_local.ps1        # 打 APK + aapt 校验 + 归档到 dist
+```
+
+Linux 主机：`cargo ndk --platform 21 --target aarch64-linux-android build --locked --release --lib --features flutter` 后同样 stage，再 `flutter build apk --release --target-platform android-arm64 --split-per-abi`。细节见 [libs/tailcat-ffi/README.md](libs/tailcat-ffi/README.md)。
+
+> ⚠️ `libtaildesk.so` 必须是从**当前源码**编出来的。`tools/check_android_libs.py` 会检查 `.so` 里的版本串；`build_apk_local.ps1` 也会校验 `aapt` 的 versionName 与 APK 内 `.so` 的版本串。
+
+Android 签名：keystore 放仓库外（默认 `~/.sealdesk/key.properties`，可用 `SEALDESK_KEY_PROPERTIES` 改；**环境变量是历史名，Gradle 里仍叫 `SEALDESK_*`**）。没有签名配置时设置 `SEALDESK_ANDROID_ALLOW_UNSIGNED=1` 可打未签名包。
+
+## Linux x64
 
 ```bash
 cargo build --locked --release --lib --features flutter,linux-pkg-config,inline
 python3 build.py --flutter --skip-cargo
 ```
 
-This is the software-codec Linux path; `linux-pkg-config` uses system libraries
-where supported, while the remaining native dependencies still require the
-configured vcpkg installation. Hardware codecs are a separate build choice.
-`--skip-cargo` packages the just-built library; do not use it with stale native
-output or after changing build features.
+`--skip-cargo` 只打包刚编好的库，不要在改了 feature 或 native 产物过期时用。Debian/Ubuntu 下在仓库根生成 `taildesk-<version>.deb`。
 
-On Debian/Ubuntu the wrapper writes `sealdesk-<version>.deb` in the repository
-root. The Flutter bundle is under `flutter/build/linux/x64/release/bundle/`.
-The package does not enable a background daemon or autostart.
-
-## Android arm64
-
-The commands below use a Linux x64 build host.
-With the same source-matched bridge files, native dependencies, SDK/NDK, Java,
-and external signing configuration prepared:
+## 云端（cloud/cf-worker）
 
 ```bash
-rustup target add aarch64-linux-android
-export BINDGEN_EXTRA_CLANG_ARGS="--target=aarch64-linux-android21 --sysroot=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
-TAILCAT_CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android21-clang" \
-cargo ndk --platform 21 --target aarch64-linux-android build --locked --release --lib --features flutter
-bash flutter/prepare_android_jni.sh arm64-v8a aarch64-linux-android
-cd flutter
-flutter build apk --release --target-platform android-arm64 --split-per-abi
+cd cloud/cf-worker
+npm install
+npm test                       # 本地 smoke（需 wrangler dev）
+npx wrangler d1 execute taildesk-db --remote --file=./schema.sql
+npx wrangler r2 object put taildesk-downloads/<文件名> --file <本地路径> --remote
+npx wrangler deploy
 ```
 
-For cgo cross-compilation, select the NDK compiler and sysroot as described in the
-[transport build guide](libs/tailcat-ffi/README.md#交叉编译); the selected compiler
-must target Android API 21. Native bindgen also needs the target NDK sysroot.
-The JNI staging script includes `libsealdesk.so`, `libtailcat.so`, and the NDK C++
-runtime. Building only one ABI and then requesting a multi-ABI package is not
-supported by this recipe.
+- 绑定：D1 `DB`（`taildesk-db`）、R2 `DOWNLOADS`（`taildesk-downloads`）、静态资源 `public/`。
+- 线上账号/令牌不要写进仓库；`wrangler` 登录态在用户目录。
+- 接口约定见 `cloud/cf-worker/CONTRACT.md`、`README.md`、`OPERATOR.md`。
 
-The APK is written to
-`flutter/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk`.
-From the repository root, check its native contents:
+## 发版清单
 
-```bash
-python3 tests/check_sealdesk_android_package.py flutter/build/app/outputs/flutter-apk/app-arm64-v8a-release.apk --abi arm64-v8a
+```powershell
+python tools\bump_version.py 1.0.0-beta.5   # 同步 Cargo.toml/lock、version.rs、lib.rs、pubspec、iss、site
+# 重编原生库（版本串会进 .so）→ APK → Windows setup → Host-Native
+python tools\update_site_hashes.py --version 1.0.0-beta.5   # 回填官网 SHA-256 / 大小，并同步 public/
+# 上传 R2（setup / apk / Host-Native）→ wrangler deploy → 核对线上接口与官网
 ```
 
-## Android release signing
+详见 [tools/VERSION-BUMP-CHECKLIST.md](tools/VERSION-BUMP-CHECKLIST.md)。`bump_version.py` 支持 `x.y.z` 和 `x.y.z-beta.N` 预发布版本号；`taildesk.iss` 里 `MyAppVersion`（带后缀，进文件名）与 `MyAppVersionNumeric`（给 VersionInfoVersion，只接受数字）要一起改。
 
-Keep the keystore and properties file outside the checkout. The default is
-`~/.sealdesk/key.properties`; `SEALDESK_KEY_PROPERTIES` can override it.
-Create a protected directory and generate your own key, retaining a safe backup:
+## 本地检查（提交前）
 
-```bash
-mkdir -p ~/.sealdesk
-chmod 700 ~/.sealdesk
-keytool -genkeypair -v \
-  -keystore ~/.sealdesk/release.jks \
-  -alias sealdesk \
-  -keyalg RSA -keysize 2048 -validity 10000
-chmod 600 ~/.sealdesk/release.jks
+```powershell
+cd flutter; flutter analyze lib; flutter test --no-pub
+cargo check --lib --features flutter
+cd libs\tailcat-ffi; go vet ./...; go test -count=1 ./...
 ```
 
-Write `key.properties` with your own values:
+`flutter analyze` 会有一些既有的 info/warning，**error 必须为 0**；测试应全过（`~1 skipped` 是平台条件跳过）。CI 会跑 analyze 与各平台构建，见 [.github/workflows/taildesk-ci.yml](.github/workflows/taildesk-ci.yml)。
 
-```properties
-storeFile=/absolute/path/outside/checkout/release.jks
-storePassword=<keystore-password>
-keyAlias=sealdesk
-keyPassword=<key-password>
-```
+## 验证范围
 
-Protect it with `chmod 600 ~/.sealdesk/key.properties`. Do not commit signing
-keys, passwords, local SDK configuration, or build outputs. Release Gradle tasks
-reject missing signing configuration; debug tasks do not require release keys.
-Set `SEALDESK_ANDROID_ALLOW_UNSIGNED=1` (environment variable or Gradle property)
-to build an unsigned release APK when signing is absent. CI sets that opt-in
-only when `ANDROID_SIGNING_KEY` is empty. Flutter still copies the unsigned
-APK to `app-<abi>-release.apk` or `app-release.apk`.
-
-## Validation scope
-
-Linux x64 and Android arm64 have been built during development. The source
-contains additional platform recipes, not a promise that all of them currently
-produce validated SealDesk packages. In particular, a transport-library test
-does not establish full Windows, macOS, or iOS application support.
-
-A binary release must identify its source revision, preserve the project and
-dependency notices, and provide the corresponding build sources. See
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+一次成功的库编译不代表 GUI / 手机真机 / 跨 NAT 都可用。Windows、Android arm64 是当前主要验证平台；Linux 包仍为早期版本（0.5.10）；macOS 未发布。发布给用户的包要带上对应的 SHA-256 与源码版本，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

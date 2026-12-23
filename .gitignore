@@ -108,3 +108,7 @@ GoogleService-Info.plist
 !/libs/portable/src/res/**
 
 /logs/
+
+# 官网 / 云端 public 里的图标与 og 图也是源文件
+!/site/*.png
+!/cloud/cf-worker/public/*.png

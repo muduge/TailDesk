@@ -1,34 +1,49 @@
-> **Inherited RustDesk contribution guide.** This file is retained as an upstream reference, not a current SealDesk guide. Use [SealDesk English](../README.md), [简体中文](../README.zh-CN.md), and [fork maintenance](../FORK.md).
+# 为 TailDesk 做贡献
 
-# 为RustDesk做贡献
+感谢你愿意一起维护 TailDesk！问题和 PR 都提交在
+[muduge/TailDesk](https://github.com/muduge/TailDesk)，默认分支是 `master`。
+中文、英文都欢迎。
 
-Rust欢迎每一位贡献者，如果您有意向为我们做出贡献，请遵循以下指南：
+安全问题请走 [安全策略](SECURITY.md)，不要带着凭据或漏洞细节发公开 issue。
 
-## 贡献方式
+## 动手之前
 
-对 RustDesk 或其依赖项的贡献需要通过 GitHub 的 Pull Request (PR) 的形式提交。每个 PR 都会由核心贡献者（即有权限合并代码的人）进行审核，审核通过后代码会合并到主分支，或者您会收到需要修改的反馈。所有贡献者，包括核心贡献者，提交的代码都应遵循此流程。
+- 先读 [BUILDING.md](../BUILDING.md)（工具链、构建和测试的命令）和
+  [FORK.md](../FORK.md)（这个 fork 的产品边界、各模块归属）。
+- 看看已有的 issue / PR，避免重复劳动。
 
-如果您希望处理某个问题，请先在对应的 GitHub issue 下发表评论，声明您将处理该问题，以避免该问题被多位贡献者重复处理。
+## 提交 PR
 
-## PR 注意事项
+- 目标分支 `master`；改动尽量小而聚焦；提交前 rebase 到最新的 `master`。
+- 推荐用 Conventional Commit 风格的提交信息，并加上 `Signed-off-by`
+  （开发者原创证书 DCO，<https://developercertificate.org>），例如 `git commit -s`。
+- 保留上游的版权、作者署名和组件许可证。
+- 改了用户能看到的行为或构建步骤时，把 `README.md`、`README.zh-CN.md`、
+  `BUILDING.md` 一起更新。
+- 不要提交：签名密钥、配对码、`tc…` 地址、云端 token、本地配置、生成的安装包，
+  以及含你本机 SDK/工具链路径的文件。
+- 修 bug 时补上对应的测试或行为检查；只编过库不代表运行时就能用。
 
-- 从 master 分支创建一个新的分支，并在提交PR之前，如果需要，将您的分支 变基(rebase) 到最新的 master 分支。如果您的分支无法顺利合并到 master 分支，您可能会被要求更新您的代码。
+## 提交前的检查
 
-- 每次提交的改动应该尽可能少，并且要保证每次提交的代码都是正确的（即每个 commit 都应能成功编译并通过测试）。
+在仓库根目录跑相关的那几条（环境准备见 [BUILDING.md](../BUILDING.md)）：
 
-- 每个提交都应附有开发者证书签名(http://developercertificate.org), 表明您（以及您的雇主，若适用）同意遵守项目[许可证条款](../LICENCE)。在使用 git 提交代码时，可以通过在 `git commit` 时使用 `-s` 选项加入签名
+```powershell
+cd flutter; flutter analyze lib; flutter test --no-pub
+cargo check --lib --features flutter
+cd libs\tailcat-ffi; go vet ./...; go test -count=1 ./...
+```
 
-- 如果您的 PR 未被及时审核，或需要指定的人员进行审核，您可以通过在 PR 或评论中 @ 提到相关审核者，以及发送[电子邮件](mailto:info@rustdesk.com)的方式请求审核。
+`flutter analyze lib` 必须 **0 error**（既有的 info/warning 可以不管）；测试应全部通过
+（有 1 条在非 web 平台会按设计跳过）。
 
-- 请为修复的 bug 或新增的功能添加相应的测试用例。
+涉及 GUI、手机相机/权限、重连、生命周期的改动，还要在对应平台上实际开应用验证。
+测试可能会打扰已有会话时，用隔离的配置和网络。
 
-有关具体的 git 使用说明，请参考[GitHub workflow 101](https://github.com/servo/servo/wiki/GitHub-workflow).
+`src/bridge_generated*.rs` 和 `flutter/lib/generated_bridge.dart` 已经提交在仓库里，
+不要因为无关改动去重新生成。
 
-## 行为准则
+## 许可证
 
-请遵守项目的[贡献者公约行为准则](./CODE_OF_CONDUCT-ZH.md)。
-
-
-## 沟通渠道
-
-RustDesk 的贡献者主要通过 [Discord](https://discord.gg/nDceKgxnkV) 进行交流。
+贡献按现有的 [AGPL-3.0 许可证](../LICENCE) 发布；有单独许可证的组件保留其声明。
+另见 [第三方声明](../THIRD_PARTY_NOTICES.md)。

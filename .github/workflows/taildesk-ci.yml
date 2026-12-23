@@ -10,6 +10,8 @@ name: TailDesk CI
 on:
   push:
     branches: [master]
+  pull_request:
+    branches: [master]
   workflow_dispatch:
     inputs:
       platforms:
@@ -35,7 +37,7 @@ concurrency:
 jobs:
   flutter-analyze:
     name: Flutter analyze
-    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'analyze')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'analyze')
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
@@ -59,7 +61,7 @@ jobs:
 
   build-windows:
     name: Build Windows x64
-    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'windows')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'windows')
     # windows-latest now resolves to the VS 18 (2026) image, which Flutter 3.24.5's
     # Windows tooling cannot detect (it only probes VS 2019/2022 and fails with
     # "could not find any instance of Visual Studio"). Pin windows-2022 as upstream does.
@@ -173,7 +175,7 @@ jobs:
 
   build-linux:
     name: Build Linux x64
-    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'linux')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'linux')
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
@@ -261,7 +263,7 @@ jobs:
 
   build-android:
     name: Build Android arm64
-    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'android')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'android')
     runs-on: ubuntu-22.04
     timeout-minutes: 100
     steps:
@@ -395,7 +397,7 @@ jobs:
 
   build-macos:
     name: Build macOS x64
-    if: github.event_name == 'push' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'macos')
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || inputs.platforms == 'all' || inputs.platforms == '' || contains(inputs.platforms, 'macos')
     # x86_64 macOS runner (same as upstream's x64 job). The arm64 macos-15 runner
     # was capacity-constrained on the first run and the queued job was cancelled
     # without ever acquiring a runner, so CI targets Intel macOS instead.

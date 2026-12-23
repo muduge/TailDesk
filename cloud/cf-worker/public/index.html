@@ -1,0 +1,1737 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TailDesk — 自研远程桌面与协助工具</title>
+  <meta name="description" content="TailDesk 是自研的远程桌面与协助工具（Rust + Flutter），支持 Windows / Android / Linux：远程控制、文件传输、终端、本机被控、9 位短 ID、扫码连接、便携仅被控单文件版；不装 VPN、不配端口，一个地址发给对方就能连。官网直接下载。">
+  <meta name="theme-color" content="#050506">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="canonical" href="https://taildesk.muduge.cc.cd/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:site_name" content="TailDesk">
+  <meta property="og:title" content="TailDesk — 远程桌面，不装 VPN">
+  <meta property="og:description" content="不装 VPN、不配端口、不需要 ID 服务器。一个 tc 地址，发给对方就能连。P2P 直连优先，DERP 中继兜底。">
+  <meta property="og:url" content="https://taildesk.muduge.cc.cd/">
+  <meta property="og:image" content="https://taildesk.muduge.cc.cd/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="TailDesk — 远程桌面，不装 VPN">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="TailDesk — 远程桌面，不装 VPN">
+  <meta name="twitter:description" content="不装 VPN、不配端口、不需要 ID 服务器。一个 tc 地址，发给对方就能连。">
+  <meta name="twitter:image" content="https://taildesk.muduge.cc.cd/og-image.png">
+
+  <script>document.documentElement.classList.add('js');</script>
+  <style>
+    /* ---------- Tokens ---------- */
+    :root {
+      color-scheme: dark;
+      --bg: #050506;
+      --bg-soft: #08090c;
+      --surface: #0d0f13;
+      --surface-2: #11141a;
+      --border: rgba(255, 255, 255, .08);
+      --border-strong: rgba(255, 255, 255, .14);
+      --text: #f6f7f9;
+      --text-2: #b0b6c1;
+      --text-3: #7c8492;
+      --blue: #5ea2ff;
+      --blue-2: #3c7dff;
+      --blue-soft: rgba(94, 162, 255, .12);
+      --green: #4ade80;
+      --font-sans: "Inter", "Inter var", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "Cascadia Code", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+      --radius: 20px;
+      --max: 1160px;
+      --ease: cubic-bezier(.2, .7, .2, 1);
+    }
+
+    /* ---------- Base ---------- */
+    *, *::before, *::after { box-sizing: border-box; }
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 96px;
+      -webkit-text-size-adjust: 100%;
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
+      overflow-x: clip;
+    }
+    img { display: block; max-width: 100%; height: auto; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; }
+    ul { margin: 0; padding: 0; list-style: none; }
+    p { margin: 0; }
+    h1, h2, h3, h4 { margin: 0; }
+    code {
+      font-family: var(--font-mono);
+      font-size: .92em;
+      color: #dbe9ff;
+      background: rgba(94, 162, 255, .1);
+      border: 1px solid rgba(94, 162, 255, .16);
+      border-radius: 6px;
+      padding: 1px 6px;
+    }
+    ::selection { background: rgba(94, 162, 255, .34); color: #fff; }
+    :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 6px; }
+    .container { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+    .svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .icon {
+      width: 20px; height: 20px; flex: none;
+      fill: none; stroke: currentColor; stroke-width: 1.8;
+      stroke-linecap: round; stroke-linejoin: round;
+    }
+    .icon--fill { fill: currentColor; stroke: none; }
+    .skip-link {
+      position: fixed; left: 16px; top: -70px; z-index: 100;
+      padding: 10px 16px; border-radius: 9px;
+      background: #fff; color: #09090b; font-weight: 600; font-size: .9rem;
+      transition: top .2s var(--ease);
+    }
+    .skip-link:focus { top: 16px; }
+    .br-desktop { display: inline; }
+    .nowrap { white-space: nowrap; }
+
+    /* ---------- Buttons & links ---------- */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+      border-radius: 999px; border: 1px solid transparent;
+      font-weight: 600; font-size: .95rem; line-height: 1; letter-spacing: -.01em;
+      padding: 13px 22px; white-space: nowrap; cursor: pointer;
+      transition: transform .25s var(--ease), background .25s var(--ease), border-color .25s var(--ease), color .25s var(--ease), box-shadow .25s var(--ease);
+    }
+    .btn .icon { width: 18px; height: 18px; }
+    .btn-primary {
+      background: #fff; color: #09090b;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 14px 34px -14px rgba(94, 162, 255, .55);
+    }
+    .btn-primary:hover {
+      background: #e9f2ff; transform: translateY(-1px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 18px 42px -14px rgba(94, 162, 255, .72);
+    }
+    .btn-ghost {
+      background: rgba(255, 255, 255, .04); border-color: var(--border-strong); color: var(--text);
+    }
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .24); transform: translateY(-1px);
+    }
+    .btn:active { transform: translateY(0) scale(.99); }
+    .btn-sm { padding: 10px 16px; font-size: .84rem; gap: 7px; }
+    .btn-sm .icon { width: 15px; height: 15px; }
+    .btn-lg { padding: 15px 26px; font-size: 1rem; }
+    .link-quiet {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: .9rem; font-weight: 550; color: var(--text-2);
+      padding: 10px 6px; transition: color .2s var(--ease);
+    }
+    .link-quiet .icon { width: 15px; height: 15px; transition: transform .2s var(--ease); }
+    .link-quiet:hover { color: #fff; }
+    .link-quiet:hover .icon { transform: translateX(3px); }
+    .link-arrow {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: .88rem; font-weight: 550; color: #b9d4ff;
+      transition: color .2s var(--ease);
+    }
+    .link-arrow .icon { width: 15px; height: 15px; transition: transform .2s var(--ease); }
+    .link-arrow:hover { color: #fff; }
+    .link-arrow:hover .icon { transform: translate(2px, -2px); }
+
+    /* ---------- Header ---------- */
+    .site-header {
+      position: fixed; inset: 0 0 auto 0; z-index: 50;
+      border-bottom: 1px solid transparent;
+      transition: background .3s var(--ease), border-color .3s var(--ease), backdrop-filter .3s var(--ease);
+    }
+    .site-header.scrolled, .site-header:focus-within {
+      background: rgba(5, 5, 6, .78);
+      -webkit-backdrop-filter: blur(18px) saturate(1.4);
+      backdrop-filter: blur(18px) saturate(1.4);
+      border-bottom-color: var(--border);
+    }
+    .nav { height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-size: 1.12rem; font-weight: 650; letter-spacing: -.02em; color: #fff;
+      flex: none;
+    }
+    .brand img {
+      width: 30px; height: 30px; border-radius: 8px;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 8px 20px -10px rgba(94, 162, 255, .5);
+    }
+    .nav-links { display: flex; align-items: center; gap: 30px; font-size: .88rem; color: var(--text-2); }
+    .nav-links a { position: relative; padding: 6px 0; transition: color .2s var(--ease); }
+    .nav-links a::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+      background: var(--blue); transform: scaleX(0); transform-origin: center;
+      transition: transform .25s var(--ease);
+    }
+    .nav-links a:hover, .nav-links a.is-active { color: #fff; }
+    .nav-links a:hover::after, .nav-links a.is-active::after { transform: scaleX(1); }
+    .nav-cta { flex: none; }
+
+    /* ---------- Hero ---------- */
+    .hero { position: relative; padding: 148px 0 68px; overflow: hidden; isolation: isolate; }
+    .hero-bg { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+    .hero-grid {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, .055) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, .055) 1px, transparent 1px);
+      background-size: 64px 64px;
+      -webkit-mask-image: radial-gradient(ellipse 85% 68% at 56% 30%, #000 18%, transparent 72%);
+      mask-image: radial-gradient(ellipse 85% 68% at 56% 30%, #000 18%, transparent 72%);
+    }
+    .hero-glow {
+      position: absolute; left: 50%; top: -410px; width: 1150px; height: 800px;
+      transform: translateX(-50%);
+      background: radial-gradient(ellipse at center, rgba(64, 124, 255, .23) 0%, rgba(64, 124, 255, .08) 36%, transparent 69%);
+      filter: blur(12px);
+    }
+    .hero-glow-2 {
+      left: auto; right: -170px; top: 110px; width: 560px; height: 560px;
+      transform: none; filter: blur(24px);
+      background: radial-gradient(circle, rgba(94, 162, 255, .16), transparent 66%);
+    }
+    .hero-inner {
+      display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr);
+      gap: 56px; align-items: center;
+    }
+    .hero-copy { min-width: 0; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 9px;
+      padding: 7px 12px 7px 11px;
+      border: 1px solid var(--border); border-radius: 999px;
+      background: rgba(255, 255, 255, .035);
+      font-size: .78rem; color: var(--text-2); letter-spacing: .01em;
+      transition: border-color .2s var(--ease), background .2s var(--ease), color .2s var(--ease);
+    }
+    .eyebrow:hover { border-color: var(--border-strong); background: rgba(255, 255, 255, .06); color: #fff; }
+    .eyebrow-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--blue);
+      box-shadow: 0 0 0 3px rgba(94, 162, 255, .16);
+    }
+    .eyebrow-sep { width: 3px; height: 3px; border-radius: 50%; background: var(--text-3); }
+    .eyebrow .icon { width: 13px; height: 13px; opacity: .7; }
+    .hero h1 {
+      margin: 22px 0 0;
+      font-size: clamp(2.65rem, 6.4vw, 5rem);
+      line-height: 1.06; font-weight: 650; letter-spacing: -.04em;
+      text-wrap: balance;
+    }
+    .grad { color: #a9c8ff; }
+    @supports ((-webkit-background-clip: text) or (background-clip: text)) {
+      .grad {
+        background: linear-gradient(96deg, #ffffff 4%, #d2e2ff 38%, #5e9dff 98%);
+        -webkit-background-clip: text; background-clip: text;
+        color: transparent; -webkit-text-fill-color: transparent;
+      }
+    }
+    .hero-lead {
+      margin: 24px 0 0; max-width: 35em;
+      font-size: 1.08rem; line-height: 1.86; color: var(--text-2);
+    }
+    .tc-inline {
+      display: inline-block; margin: 0 1px; padding: 0 6px;
+      font-family: var(--font-mono); font-size: .88em; line-height: 1.55; color: #d6e6ff;
+      background: rgba(94, 162, 255, .11); border: 1px solid rgba(94, 162, 255, .18); border-radius: 6px;
+    }
+    .hero-points {
+      display: flex; flex-wrap: wrap; gap: 8px 20px;
+      margin-top: 22px; font-size: .88rem; color: var(--text-2);
+    }
+    .hero-points li { display: inline-flex; align-items: center; gap: 7px; }
+    .hero-points .icon { width: 15px; height: 15px; color: var(--blue); stroke-width: 2.2; }
+    .hero-actions {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px;
+      margin-top: 30px;
+    }
+    .hero-meta {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0;
+      margin-top: 22px; font-size: .78rem; color: var(--text-3);
+    }
+    .hero-meta li { display: inline-flex; align-items: center; }
+    .hero-meta li + li::before {
+      content: ""; width: 3px; height: 3px; border-radius: 50%;
+      background: rgba(255, 255, 255, .22); margin: 0 11px;
+    }
+
+    /* Hero app mock */
+    .hero-visual {
+      position: relative; width: 100%; max-width: 600px; margin-left: auto;
+      padding: 16px 0 26px;
+    }
+    .mock {
+      position: relative; z-index: 2; overflow: hidden;
+      border-radius: 20px; border: 1px solid rgba(255, 255, 255, .12);
+      background: linear-gradient(180deg, rgba(22, 24, 31, .95), rgba(9, 10, 13, .97));
+      box-shadow:
+        0 44px 110px -34px rgba(0, 0, 0, .92),
+        inset 0 1px 0 rgba(255, 255, 255, .06),
+        0 0 95px -34px rgba(72, 131, 255, .45);
+      transform: rotateY(-2.2deg) rotateX(1deg);
+      transition: transform .7s var(--ease);
+    }
+    .mock-bar {
+      display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, .07);
+      background: rgba(255, 255, 255, .025);
+    }
+    .mock-dots { display: flex; gap: 6px; flex: 1; }
+    .mock-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, .16); }
+    .mock-title { display: inline-flex; align-items: center; gap: 7px; font-size: .74rem; font-weight: 600; color: var(--text-2); }
+    .mock-title img { width: 16px; height: 16px; border-radius: 4px; }
+    .mock-ver { flex: 1; text-align: right; font-family: var(--font-mono); font-size: .64rem; color: var(--text-3); }
+    .mock-body { display: grid; grid-template-columns: 160px minmax(0, 1fr); min-height: 366px; }
+    .mock-side {
+      display: flex; flex-direction: column; gap: 14px;
+      padding: 16px 12px 14px;
+      border-right: 1px solid rgba(255, 255, 255, .07);
+      background: rgba(255, 255, 255, .018);
+    }
+    .side-label {
+      padding: 0 8px; font-size: .6rem; letter-spacing: .12em; text-transform: uppercase; color: var(--text-3);
+    }
+    .side-nav { display: flex; flex-direction: column; gap: 2px; }
+    .side-nav span {
+      display: flex; align-items: center; gap: 8px; padding: 8px 9px;
+      border-radius: 8px; font-size: .76rem; color: var(--text-2);
+    }
+    .side-nav .icon { width: 14px; height: 14px; }
+    .side-nav .on {
+      background: rgba(94, 162, 255, .13); color: #dbe9ff; font-weight: 600;
+      box-shadow: inset 0 0 0 1px rgba(94, 162, 255, .18);
+    }
+    .side-devices {
+      margin-top: auto; padding-top: 13px;
+      border-top: 1px solid rgba(255, 255, 255, .06);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .side-device { display: flex; align-items: flex-start; gap: 8px; padding: 0 4px; }
+    .side-device .sdot {
+      width: 6px; height: 6px; border-radius: 50%; margin-top: 5px; flex: none;
+      background: var(--green); box-shadow: 0 0 8px rgba(74, 222, 128, .55);
+    }
+    .side-device.off .sdot { background: #545b67; box-shadow: none; }
+    .side-device b { display: block; font-size: .71rem; font-weight: 550; color: #e8eaee; line-height: 1.4; }
+    .side-device small { display: block; margin-top: 1px; font-size: .62rem; color: var(--text-3); line-height: 1.4; }
+    .mock-main { display: flex; flex-direction: column; gap: 13px; min-width: 0; padding: 20px 20px 18px; }
+    .share-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .share-head h3 { font-size: .94rem; font-weight: 600; letter-spacing: -.01em; }
+    .mock-pill {
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+      padding: 5px 9px; border-radius: 999px;
+      background: rgba(74, 222, 128, .1); border: 1px solid rgba(74, 222, 128, .18);
+      color: #93f0b7; font-size: .64rem;
+    }
+    .mock-pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--green); }
+    .tc-box {
+      position: relative; overflow: hidden;
+      padding: 13px 14px 13px; border-radius: 14px;
+      border: 1px solid rgba(94, 162, 255, .22);
+      background: linear-gradient(180deg, rgba(94, 162, 255, .12), rgba(94, 162, 255, .035));
+    }
+    .tc-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .64rem; color: #9db9e8; letter-spacing: .04em; }
+    .tc-label .icon { width: 13px; height: 13px; opacity: .8; }
+    .tc-code {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 5px; font-family: var(--font-mono); font-size: 1.08rem; font-weight: 600;
+      letter-spacing: -.02em; color: #fff; white-space: nowrap;
+    }
+    .tc-code .icon { width: 15px; height: 15px; color: #b9d4ff; }
+    .tc-hint { display: flex; align-items: center; gap: 6px; margin-top: 7px; font-size: .65rem; color: var(--text-3); }
+    .tc-hint .icon { width: 12px; height: 12px; flex: none; color: #8ab6ff; }
+    .tc-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .tc-actions span {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 7px 11px; border-radius: 8px;
+      background: #fff; color: #0a0a0c; font-size: .69rem; font-weight: 600;
+    }
+    .tc-actions .ghost {
+      background: rgba(255, 255, 255, .06); color: #e6e9ef;
+      border: 1px solid rgba(255, 255, 255, .1); font-weight: 500;
+    }
+    .tc-actions .icon { width: 12px; height: 12px; }
+    .mock-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .mock-stat {
+      min-width: 0; padding: 9px 10px; border-radius: 10px;
+      background: rgba(255, 255, 255, .035); border: 1px solid rgba(255, 255, 255, .06);
+    }
+    .mock-stat span { display: block; font-size: .59rem; color: var(--text-3); white-space: nowrap; }
+    .mock-stat b {
+      display: flex; align-items: center; gap: 5px; margin-top: 4px;
+      font-size: .68rem; font-weight: 550; color: #e7eaf0; white-space: nowrap;
+    }
+    .mock-stat b i { width: 5px; height: 5px; border-radius: 50%; background: var(--green); flex: none; }
+    .mock-route {
+      display: flex; align-items: center; gap: 8px; margin-top: auto;
+      padding: 10px 12px; border-radius: 10px;
+      background: rgba(255, 255, 255, .02); border: 1px dashed rgba(255, 255, 255, .09);
+    }
+    .mock-route .node { display: inline-flex; align-items: center; gap: 5px; font-size: .64rem; color: var(--text-2); white-space: nowrap; }
+    .mock-route .node .icon { width: 13px; height: 13px; color: var(--text-3); }
+    .mock-route .line {
+      position: relative; flex: 1; height: 1px; min-width: 40px;
+      background: linear-gradient(90deg, rgba(94, 162, 255, .2), rgba(94, 162, 255, .8), rgba(94, 162, 255, .2));
+    }
+    .mock-route .line span {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      padding: 2px 7px; border-radius: 99px; white-space: nowrap;
+      background: #0c1017; border: 1px solid rgba(94, 162, 255, .26);
+      color: #a9c8ff; font-size: .56rem;
+    }
+    .float-card {
+      position: absolute; z-index: 3;
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 13px; border-radius: 14px;
+      background: rgba(13, 15, 20, .86);
+      border: 1px solid rgba(255, 255, 255, .12);
+      -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+      box-shadow: 0 20px 44px -16px rgba(0, 0, 0, .85);
+      animation: floaty 7s ease-in-out infinite;
+    }
+    .float-card .ficon {
+      display: grid; place-items: center; flex: none;
+      width: 30px; height: 30px; border-radius: 9px;
+      background: rgba(94, 162, 255, .16); color: #a9c8ff;
+    }
+    .float-card .ficon .icon { width: 16px; height: 16px; }
+    .float-card b { display: block; font-size: .71rem; font-weight: 600; color: #f2f4f8; line-height: 1.35; white-space: nowrap; }
+    .float-card small { display: block; margin-top: 2px; font-size: .61rem; color: var(--text-3); line-height: 1.4; white-space: nowrap; }
+    .float-a { top: -4px; right: -18px; }
+    .float-b { left: -40px; bottom: -18px; animation-delay: -3.5s; }
+    @keyframes floaty {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
+    }
+
+    .stack-strip {
+      display: flex; align-items: center; flex-wrap: wrap; gap: 12px 22px;
+      margin-top: 62px; padding-top: 26px; border-top: 1px solid var(--border);
+    }
+    .stack-label { flex: none; font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; color: var(--text-3); }
+    .stack-items { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: .82rem; color: var(--text-3); }
+    .stack-items li { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+    .stack-items li::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--blue); opacity: .8; }
+    .stack-items b { color: #e9ecf2; font-weight: 600; }
+
+    /* ---------- Sections ---------- */
+    .section { position: relative; padding: 104px 0; border-top: 1px solid var(--border); }
+    .section-head { max-width: 760px; margin-bottom: 46px; }
+    .section-head.center { margin-left: auto; margin-right: auto; text-align: center; }
+    .kicker {
+      display: inline-flex; align-items: center; gap: 9px;
+      margin-bottom: 16px; font-size: .74rem; font-weight: 600;
+      letter-spacing: .18em; text-transform: uppercase; color: #8ab6ff;
+    }
+    .kicker::before { content: ""; width: 18px; height: 1px; background: currentColor; opacity: .75; }
+    .section-head.center .kicker::after { content: ""; width: 18px; height: 1px; background: currentColor; opacity: .75; }
+    .section-title {
+      font-size: clamp(2rem, 3.6vw, 3rem); line-height: 1.15;
+      font-weight: 650; letter-spacing: -.035em; text-wrap: balance;
+    }
+    .section-sub { margin-top: 18px; max-width: 46em; color: var(--text-2); font-size: 1.01rem; line-height: 1.82; text-wrap: pretty; }
+    .section-head.center .section-sub { margin-left: auto; margin-right: auto; text-wrap: balance; }
+
+    /* ---------- Features ---------- */
+    .features-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+    .features-grid > [data-reveal] { display: flex; grid-column: span 4; min-width: 0; }
+    .features-grid > .cell--wide { grid-column: span 6; }
+    .feature-card {
+      position: relative; display: flex; flex: 1; flex-direction: column; min-width: 0;
+      padding: 25px 24px 24px; border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255, 255, 255, .036), rgba(255, 255, 255, .014));
+      overflow: hidden;
+      transition: border-color .3s var(--ease), background .3s var(--ease);
+    }
+    .feature-card::before {
+      content: ""; position: absolute; inset: 0 0 auto 0; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(94, 162, 255, .65), transparent);
+      opacity: 0; transition: opacity .3s var(--ease);
+    }
+    .feature-card:hover { border-color: rgba(255, 255, 255, .17); background: linear-gradient(180deg, rgba(255, 255, 255, .052), rgba(255, 255, 255, .018)); }
+    .feature-card:hover::before { opacity: 1; }
+    .feature-card--wide { padding: 28px 28px 26px; background: linear-gradient(160deg, rgba(94, 162, 255, .075), rgba(255, 255, 255, .02) 52%, rgba(255, 255, 255, .012)); }
+    .feature-card--wide:hover { background: linear-gradient(160deg, rgba(94, 162, 255, .1), rgba(255, 255, 255, .028) 52%, rgba(255, 255, 255, .016)); }
+    .feature-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .feature-icon {
+      display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+      border: 1px solid rgba(94, 162, 255, .2); background: rgba(94, 162, 255, .11); color: #b3d0ff;
+    }
+    .feature-icon .icon { width: 21px; height: 21px; }
+    .feature-tag { font-family: var(--font-mono); font-size: .61rem; letter-spacing: .1em; color: var(--text-3); text-transform: uppercase; white-space: nowrap; }
+    .feature-card h3 { margin-bottom: 8px; font-size: 1.07rem; font-weight: 600; letter-spacing: -.015em; }
+    .feature-card p { color: var(--text-2); font-size: .91rem; line-height: 1.78; }
+    .feature-card--wide h3 { font-size: 1.2rem; }
+    .feature-card--wide p { margin-bottom: 20px; font-size: .93rem; }
+    .route-mini {
+      display: flex; align-items: center; gap: 10px; margin-top: auto;
+      padding: 12px 14px; border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, .07); background: rgba(5, 6, 8, .42);
+    }
+    .route-node { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: .74rem; color: #e9ebf0; }
+    .route-node .icon { width: 15px; height: 15px; color: var(--text-3); }
+    .route-line {
+      position: relative; flex: 1; height: 1px; min-width: 50px;
+      background: linear-gradient(90deg, rgba(94, 162, 255, .22), rgba(94, 162, 255, .85), rgba(94, 162, 255, .22));
+    }
+    .route-line span {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      padding: 3px 8px; border-radius: 99px; white-space: nowrap;
+      background: #0c1017; border: 1px solid rgba(94, 162, 255, .28);
+      color: #a9c8ff; font-size: .59rem;
+    }
+    .route-fallback { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-left: 2px; font-size: .67rem; color: var(--text-3); }
+    .route-fallback .icon { width: 12px; height: 12px; color: #8ab6ff; }
+    .addr-mini {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: auto;
+      padding: 12px 14px; border-radius: 12px;
+      border: 1px solid rgba(94, 162, 255, .2); background: rgba(94, 162, 255, .07);
+    }
+    .addr-code { font-family: var(--font-mono); font-size: .8rem; font-weight: 600; color: #e4efff; letter-spacing: -.01em; overflow-wrap: anywhere; }
+    .addr-mini .icon { width: 14px; height: 14px; color: #8ab6ff; }
+    .addr-result { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: .67rem; color: var(--text-2); white-space: nowrap; }
+    .addr-result i { width: 5px; height: 5px; border-radius: 50%; background: var(--green); box-shadow: 0 0 7px rgba(74, 222, 128, .55); }
+
+    /* ---------- Steps ---------- */
+    .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .steps > [data-reveal] { display: flex; min-width: 0; }
+    .step {
+      display: flex; flex: 1; flex-direction: column; min-width: 0;
+      padding: 24px 24px 22px; border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012));
+    }
+    .step-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 34px; }
+    .step-num {
+      padding: 5px 9px; border-radius: 8px;
+      border: 1px solid rgba(94, 162, 255, .22); background: rgba(94, 162, 255, .08);
+      font-family: var(--font-mono); font-size: .72rem; letter-spacing: .08em; color: #a9c8ff;
+    }
+    .step-ico {
+      display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, .04); color: #dbe9ff;
+    }
+    .step-ico .icon { width: 19px; height: 19px; }
+    .step h3 { margin-bottom: 9px; font-size: 1.16rem; font-weight: 600; letter-spacing: -.02em; }
+    .step p { margin-bottom: 22px; color: var(--text-2); font-size: .92rem; line-height: 1.78; }
+    .step-chip {
+      display: flex; align-items: center; gap: 8px; min-width: 0; margin-top: auto;
+      padding: 10px 12px; border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, .07); background: rgba(5, 6, 8, .48);
+      font-size: .72rem; color: #dfe3ea;
+    }
+    .step-chip > .icon { width: 15px; height: 15px; color: #a9c8ff; }
+    .step-chip .mono { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: .7rem; color: #dbe9ff; }
+    .step-chip .chip-note { margin-left: auto; flex: none; font-size: .64rem; color: var(--text-3); white-space: nowrap; }
+    .step-chip .chip-note.up { color: #93f0b7; }
+    .steps-note {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 26px;
+      margin-top: 30px; font-size: .82rem; color: var(--text-3);
+    }
+    .steps-note li { display: inline-flex; align-items: center; gap: 7px; }
+    .steps-note .icon { width: 14px; height: 14px; color: var(--blue); stroke-width: 2.2; }
+
+    /* ---------- Connection paths ---------- */
+    .paths { display: flex; flex-direction: column; gap: 16px; }
+    .paths > [data-reveal] { min-width: 0; }
+    .path-card {
+      display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr);
+      gap: 34px; align-items: center;
+      padding: 30px; border-radius: 22px;
+      border: 1px solid var(--border);
+      background: linear-gradient(160deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .012));
+    }
+    .path-card--p2p {
+      border-color: rgba(94, 162, 255, .22);
+      background: linear-gradient(120deg, rgba(94, 162, 255, .1), rgba(255, 255, 255, .022) 46%, rgba(255, 255, 255, .012));
+    }
+    .path-kicker { font-family: var(--font-mono); font-size: .66rem; letter-spacing: .1em; text-transform: uppercase; color: #8ab6ff; }
+    .path-card h3 {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 9px;
+      margin: 10px 0 10px; font-size: 1.42rem; font-weight: 600; letter-spacing: -.025em;
+    }
+    .badge {
+      display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 999px;
+      border: 1px solid rgba(94, 162, 255, .24); background: rgba(94, 162, 255, .14);
+      font-family: var(--font-sans); font-size: .62rem; font-weight: 600; letter-spacing: .04em; color: #b9d4ff;
+    }
+    .badge--muted { border-color: var(--border); background: rgba(255, 255, 255, .05); color: var(--text-2); }
+    .path-copy p { max-width: 37em; color: var(--text-2); font-size: .92rem; line-height: 1.8; }
+    .path-diagram {
+      display: flex; align-items: center; gap: 12px; min-width: 0;
+      padding: 20px 18px; border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, .07); background: rgba(5, 6, 8, .45);
+    }
+    .path-node { display: flex; flex-direction: column; align-items: center; gap: 6px; flex: none; }
+    .path-node-icon {
+      display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, .045); color: #e7ebf2;
+    }
+    .path-node-icon .icon { width: 19px; height: 19px; }
+    .path-node b { font-size: .68rem; font-weight: 550; color: var(--text-2); white-space: nowrap; }
+    .path-link { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 7px; min-width: 0; }
+    .pl-label { font-family: var(--font-mono); font-size: .59rem; letter-spacing: .01em; color: #a9c8ff; text-align: center; white-space: nowrap; }
+    .pl-track { position: relative; display: flex; align-items: center; width: 100%; height: 26px; }
+    .pl-line { width: 100%; height: 1px; }
+    .pl-line--solid { background: linear-gradient(90deg, rgba(94, 162, 255, .18), #5ea2ff 55%, rgba(94, 162, 255, .3)); }
+    .pl-line--dashed { background: repeating-linear-gradient(90deg, rgba(138, 182, 255, .62) 0 5px, transparent 5px 11px); }
+    .pl-track::after {
+      content: ""; position: absolute; right: 0; top: 50%; width: 7px; height: 7px;
+      border-top: 1.5px solid var(--blue); border-right: 1.5px solid var(--blue);
+      transform: translateY(-50%) rotate(45deg);
+    }
+    .relay-chip {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+      padding: 3px 8px; border-radius: 7px; white-space: nowrap;
+      background: #0c1220; border: 1px solid rgba(94, 162, 255, .3);
+      font-family: var(--font-mono); font-size: .6rem; color: #c6ddff;
+    }
+    .path-note {
+      display: flex; align-items: flex-start; gap: 13px;
+      margin-top: 18px; padding: 18px 20px; border-radius: 16px;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, .02);
+    }
+    .path-note-icon {
+      display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px;
+      background: rgba(94, 162, 255, .1); border: 1px solid rgba(94, 162, 255, .18); color: #a9c8ff;
+    }
+    .path-note-icon .icon { width: 17px; height: 17px; }
+    .path-note p { color: var(--text-2); font-size: .88rem; line-height: 1.75; }
+    .path-note b { color: #eef1f6; font-weight: 600; }
+
+    /* ---------- Security ---------- */
+    .security-panel {
+      position: relative; overflow: hidden;
+      padding: 52px; border-radius: 28px;
+      border: 1px solid rgba(94, 162, 255, .16);
+      background:
+        radial-gradient(900px 480px at 0% 0%, rgba(52, 104, 255, .16), transparent 62%),
+        linear-gradient(180deg, rgba(255, 255, 255, .038), rgba(255, 255, 255, .01));
+    }
+    .security-panel::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, .04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, .04) 1px, transparent 1px);
+      background-size: 56px 56px;
+      -webkit-mask-image: radial-gradient(ellipse 80% 80% at 0% 0%, #000, transparent 72%);
+      mask-image: radial-gradient(ellipse 80% 80% at 0% 0%, #000, transparent 72%);
+    }
+    .security-grid {
+      position: relative; display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+      gap: 46px; align-items: start;
+    }
+    .security-copy .section-title { font-size: clamp(1.85rem, 3.1vw, 2.6rem); }
+    .security-copy > p { margin-top: 18px; max-width: 30em; color: var(--text-2); font-size: .98rem; line-height: 1.82; }
+    .security-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+    .sec-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, .03);
+      font-family: var(--font-mono); font-size: .7rem; color: var(--text-2);
+    }
+    .sec-chip .icon { width: 12px; height: 12px; color: #8ab6ff; }
+    .security-copy .link-arrow { margin-top: 24px; }
+    .sec-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .sec-list > [data-reveal] { display: flex; min-width: 0; }
+    .sec-item {
+      flex: 1; min-width: 0; padding: 22px 20px 21px; border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, .08);
+      background: rgba(6, 8, 12, .5);
+      -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    }
+    .sec-icon {
+      display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 15px;
+      border-radius: 10px; border: 1px solid rgba(94, 162, 255, .18);
+      background: rgba(94, 162, 255, .12); color: #b9d4ff;
+    }
+    .sec-icon .icon { width: 18px; height: 18px; }
+    .sec-item h3 { margin-bottom: 7px; font-size: .99rem; font-weight: 600; letter-spacing: -.01em; }
+    .sec-item p { color: var(--text-2); font-size: .85rem; line-height: 1.75; }
+
+    /* ---------- Download ---------- */
+    .download-panel {
+      position: relative; overflow: hidden;
+      display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
+      gap: 44px; align-items: center; padding: 48px;
+      border-radius: 28px; border: 1px solid rgba(255, 255, 255, .1);
+      background:
+        radial-gradient(720px 420px at 0% 0%, rgba(64, 124, 255, .2), transparent 64%),
+        linear-gradient(115deg, rgba(18, 20, 27, .96), rgba(8, 9, 12, .98));
+    }
+    .download-panel::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, .035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, .035) 1px, transparent 1px);
+      background-size: 56px 56px;
+      -webkit-mask-image: radial-gradient(ellipse 60% 100% at 100% 100%, #000, transparent 70%);
+      mask-image: radial-gradient(ellipse 60% 100% at 100% 100%, #000, transparent 70%);
+    }
+    .download-copy, .file-card { position: relative; z-index: 1; min-width: 0; }
+    .download-copy .section-title { font-size: clamp(1.95rem, 3.3vw, 2.75rem); }
+    .download-copy > p { margin-top: 18px; max-width: 34em; color: var(--text-2); font-size: .98rem; line-height: 1.82; }
+    .download-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 28px; }
+    .download-meta {
+      display: flex; flex-wrap: wrap; gap: 8px 0;
+      margin-top: 22px; font-size: .79rem; color: var(--text-3);
+    }
+    .download-meta li { display: inline-flex; align-items: center; gap: 6px; }
+    .download-meta li + li::before {
+      content: ""; width: 3px; height: 3px; border-radius: 50%;
+      background: rgba(255, 255, 255, .22); margin: 0 11px;
+    }
+    .download-meta .icon { width: 13px; height: 13px; color: #8ab6ff; stroke-width: 2.2; }
+    .file-card {
+      padding: 18px; border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, .09); background: rgba(5, 6, 8, .58);
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    }
+    .file-head { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .file-ico {
+      display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 11px;
+      border: 1px solid rgba(94, 162, 255, .2); background: rgba(94, 162, 255, .12); color: #bfd8ff;
+    }
+    .file-ico .icon { width: 20px; height: 20px; }
+    .file-head > div { min-width: 0; }
+    .file-head b { display: block; font-family: var(--font-mono); font-size: .78rem; font-weight: 550; color: #f1f4f9; overflow-wrap: anywhere; }
+    .file-head small { display: block; margin-top: 2px; font-size: .69rem; color: var(--text-3); }
+    .file-divider { height: 1px; margin: 16px 0 14px; background: rgba(255, 255, 255, .07); }
+    .hash-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .66rem; letter-spacing: .04em; color: var(--text-3); }
+    .copy-btn {
+      display: inline-flex; align-items: center; gap: 6px; flex: none;
+      padding: 5px 9px; border-radius: 7px; cursor: pointer;
+      border: 1px solid var(--border); background: rgba(255, 255, 255, .05);
+      color: var(--text-2); font-family: var(--font-sans); font-size: .65rem;
+      transition: background .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease);
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, .09); border-color: var(--border-strong); color: #fff; }
+    .copy-btn.is-copied { color: #93f0b7; border-color: rgba(74, 222, 128, .28); background: rgba(74, 222, 128, .08); }
+    .copy-btn .icon { width: 12px; height: 12px; }
+    .hash-code {
+      display: block; margin-top: 10px; padding: 0; border: 0; border-radius: 0;
+      background: none; color: #c7d2e4;
+      font-family: var(--font-mono); font-size: .68rem; line-height: 1.75;
+      overflow-wrap: anywhere; word-break: break-all; user-select: all;
+    }
+    .file-note { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; color: var(--text-3); font-size: .71rem; line-height: 1.65; }
+    .file-note .icon { width: 14px; height: 14px; margin-top: 2px; color: #8ab6ff; }
+
+    /* ---------- About ---------- */
+    .about-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .about-grid > [data-reveal] { display: flex; min-width: 0; }
+    .about-card {
+      flex: 1; min-width: 0; padding: 26px 24px; border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, rgba(255, 255, 255, .032), rgba(255, 255, 255, .012));
+    }
+    .about-k { font-family: var(--font-mono); font-size: .66rem; letter-spacing: .08em; color: #8ab6ff; text-transform: uppercase; }
+    .about-card h3 { margin: 12px 0 9px; font-size: 1.14rem; font-weight: 600; letter-spacing: -.02em; }
+    .about-card p { color: var(--text-2); font-size: .91rem; line-height: 1.78; }
+    .selfhost {
+      display: flex; align-items: center; justify-content: space-between; gap: 28px;
+      margin-top: 16px; padding: 28px 30px; border-radius: 22px;
+      border: 1px solid rgba(94, 162, 255, .18);
+      background: linear-gradient(100deg, rgba(94, 162, 255, .1), rgba(255, 255, 255, .02) 60%);
+    }
+    .selfhost > div { min-width: 0; }
+    .selfhost h3 { margin-bottom: 7px; font-size: 1.14rem; font-weight: 600; letter-spacing: -.02em; }
+    .selfhost p { max-width: 64ch; color: var(--text-2); font-size: .9rem; line-height: 1.78; }
+    .selfhost .btn { flex: none; }
+
+    /* ---------- Footer ---------- */
+    .site-footer { padding: 62px 0 30px; border-top: 1px solid var(--border); background: rgba(255, 255, 255, .012); }
+    .footer-top { display: flex; justify-content: space-between; gap: 48px; padding-bottom: 42px; }
+    .footer-brand { max-width: 300px; }
+    .footer-brand .brand { margin-bottom: 14px; }
+    .footer-brand p { color: var(--text-3); font-size: .85rem; line-height: 1.8; }
+    .footer-cols { display: grid; grid-template-columns: repeat(3, minmax(96px, auto)); gap: 52px; }
+    .footer-col h4 { margin: 2px 0 14px; font-size: .76rem; font-weight: 600; letter-spacing: .04em; color: #e8ebf1; }
+    .footer-col ul { display: flex; flex-direction: column; gap: 10px; }
+    .footer-col a, .footer-col span { font-size: .83rem; color: var(--text-3); transition: color .2s var(--ease); }
+    .footer-col a { display: inline-flex; align-items: center; gap: 3px; }
+    .footer-col a:hover { color: #fff; }
+    .footer-col a .icon { width: 12px; height: 12px; opacity: .7; }
+    .footer-bottom {
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 32px;
+      padding-top: 24px; border-top: 1px solid var(--border);
+    }
+    .footer-bottom p { font-size: .75rem; line-height: 1.7; color: var(--text-3); }
+
+    /* ---------- Scroll reveal ---------- */
+    .js [data-reveal] {
+      opacity: 0; translate: 0 26px;
+      transition:
+        opacity .8s var(--ease) var(--reveal-delay, 0ms),
+        translate .8s var(--ease) var(--reveal-delay, 0ms);
+    }
+    .js [data-reveal].is-visible { opacity: 1; translate: 0 0; }
+
+    /* ---------- Responsive ---------- */
+    @media (hover: hover) and (pointer: fine) {
+      .hero-visual:hover .mock { transform: rotateY(0deg) rotateX(0deg) translateY(-3px); }
+    }
+    @media (max-width: 1120px) {
+      .nav-links { gap: 24px; }
+      .hero-inner { gap: 40px; }
+    }
+    @media (max-width: 1000px) {
+      .nav-links { display: none; }
+      .hero { padding: 128px 0 56px; }
+      .hero-inner { grid-template-columns: minmax(0, 1fr); gap: 42px; }
+      .hero-copy { max-width: 720px; margin: 0 auto; text-align: center; }
+      .hero-lead { margin-left: auto; margin-right: auto; }
+      .hero-points, .hero-actions, .hero-meta { justify-content: center; }
+      .hero-visual { margin: 0 auto; }
+      .stack-strip { flex-direction: column; gap: 14px; margin-top: 54px; text-align: center; }
+      .stack-items { justify-content: center; }
+      .security-grid { grid-template-columns: minmax(0, 1fr); gap: 34px; }
+      .security-copy > p { max-width: 44em; }
+      .download-panel { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+      .download-copy > p { max-width: 44em; }
+    }
+    @media (max-width: 900px) {
+      .section { padding: 82px 0; }
+      .section-head { margin-bottom: 36px; }
+      .features-grid > [data-reveal] { grid-column: span 6; }
+      .features-grid > .cell--wide { grid-column: span 12; }
+      .steps { grid-template-columns: minmax(0, 1fr); }
+      .steps > [data-reveal] { max-width: 640px; width: 100%; margin: 0 auto; }
+      .path-card { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 26px; }
+      .about-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .about-grid > [data-reveal]:last-child { grid-column: span 2; }
+      .selfhost { flex-direction: column; align-items: flex-start; gap: 18px; }
+      .footer-top { flex-direction: column; gap: 34px; }
+      .footer-cols { gap: 32px; }
+    }
+    @media (max-width: 720px) {
+      .br-desktop { display: none; }
+      .security-panel { padding: 30px 24px; border-radius: 24px; }
+      .download-panel { padding: 30px 24px; border-radius: 24px; }
+      .sec-list { grid-template-columns: minmax(0, 1fr); }
+      .path-diagram { padding: 18px 14px; gap: 10px; }
+      .float-a { right: -8px; top: 46px; }
+      .float-b { left: -12px; }
+      .float-card { padding: 8px 11px; gap: 8px; }
+      .float-card .ficon { width: 26px; height: 26px; }
+      .float-card b { font-size: .67rem; }
+      .float-card small { font-size: .58rem; }
+    }
+    @media (max-width: 600px) {
+      .container { padding: 0 20px; }
+      .site-header .nav { height: 64px; }
+      html { scroll-padding-top: 86px; }
+      .hero { padding: 108px 0 48px; }
+      .hero-lead { font-size: 1rem; line-height: 1.82; }
+      .hero-actions .btn { flex: 1 1 auto; }
+      .hero-actions .link-quiet { flex: 1 1 100%; justify-content: center; }
+      .hero-meta, .download-meta { gap: 6px 16px; }
+      .hero-meta li + li::before, .download-meta li + li::before { display: none; }
+      .hero h1 { letter-spacing: -.035em; }
+      .mock { transform: none; border-radius: 18px; }
+      .mock-body { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+      .mock-side { display: none; }
+      .mock-main { padding: 18px 16px 16px; gap: 12px; }
+      .tc-code { font-size: 1.02rem; }
+      .float-a { display: none; }
+      .float-b { left: 8px; bottom: -8px; }
+      .hero-visual { padding: 12px 0 30px; max-width: 460px; }
+      .stack-strip { margin-top: 44px; }
+      .stack-items { gap: 8px 16px; font-size: .78rem; }
+      .features-grid { gap: 12px; }
+      .features-grid > [data-reveal] { grid-column: span 12; }
+      .feature-card { padding: 22px 20px; }
+      .feature-card--wide { padding: 22px 20px; }
+      .steps > [data-reveal] { max-width: none; }
+      .step { padding: 22px 20px; }
+      .path-card { padding: 22px 20px; }
+      .path-card h3 { font-size: 1.28rem; }
+      .pl-label { font-size: .55rem; }
+      .path-node-icon { width: 36px; height: 36px; }
+      .security-panel { padding: 26px 20px; }
+      .download-panel { padding: 26px 20px; }
+      .download-actions .btn { width: 100%; }
+      .download-actions { gap: 10px; }
+      .download-actions .link-arrow { margin: 2px auto 0; }
+      .about-grid { grid-template-columns: minmax(0, 1fr); }
+      .about-grid > [data-reveal]:last-child { grid-column: auto; }
+      .selfhost { padding: 24px 20px; }
+      .selfhost .btn { width: 100%; }
+      .footer-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; }
+      .footer-top { padding-bottom: 32px; }
+      .section { padding: 74px 0; }
+    }
+    @media (max-width: 380px) {
+      .container { padding: 0 16px; }
+      .brand { font-size: 1.02rem; gap: 8px; }
+      .brand img { width: 28px; height: 28px; }
+      .nav-cta { padding: 9px 12px; font-size: .78rem; gap: 6px; }
+      .nav-cta .icon { width: 13px; height: 13px; }
+      .hero-meta { font-size: .73rem; }
+      .hero-meta li + li::before { margin: 0 8px; }
+      .tc-code { font-size: .95rem; }
+      .mock-route .node .icon { display: none; }
+      .route-node .icon { width: 13px; height: 13px; }
+      .float-b { left: 0; }
+      .route-line span { font-size: .55rem; }
+    }
+
+    /* ---------- Reduced motion ---------- */
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: .001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .001ms !important;
+        scroll-behavior: auto !important;
+      }
+      .float-card { animation: none !important; }
+      .js [data-reveal] { opacity: 1 !important; translate: none !important; transition: none !important; }
+      .mock, .hero-visual:hover .mock { transform: none !important; }
+    }
+    @media print {
+      .site-header { position: static; }
+      .js [data-reveal] { opacity: 1 !important; translate: none !important; }
+      .hero { padding-top: 40px; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <!-- Inline icon sprite -->
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.27-.01-1.18-.02-2.14-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.18 1.76 1.18 1.03 1.76 2.69 1.25 3.35.96.1-.75.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .96-.31 3.15 1.18a10.9 10.9 0 0 1 5.74 0c2.18-1.49 3.14-1.18 3.14-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.82 1.18 3.08 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></symbol>
+    <symbol id="i-windows" viewBox="0 0 24 24"><path d="M3 5.4 10.4 4.4v7.1H3V5.4Zm8.4-1.1L21 3v8.5h-9.6V4.3ZM3 12.5h7.4v7.1L3 18.6v-6.1Zm8.4 0H21V21l-9.6-1.4v-7.1Z"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></symbol>
+    <symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-p2p" viewBox="0 0 24 24"><circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7.5 12h9M12.5 8.3 16.2 12l-3.7 3.7M11.5 8.3 7.8 12l3.7 3.7"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.07 0l2-2A5 5 0 0 0 12 4l-1 1"/><path d="M14 11a5 5 0 0 0-7.07 0l-2 2A5 5 0 0 0 12 20l1-1"/></symbol>
+    <symbol id="i-lan" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v4M12 11l-5.5 6.5M12 11l5.5 6.5"/></symbol>
+    <symbol id="i-relay" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 15.5a5 5 0 0 0 0-7M5.5 5.5a9 9 0 0 0 0 13M18.5 18.5a9 9 0 0 0 0-13"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><rect x="8" y="8" width="3" height="3"/><path d="M14 8h2M8 14h2M14 14h2v2h-2zM17 19v.01M19 16v.01M14 19v.01"/></symbol>
+    <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="M8 6 2 12l6 6M16 6l6 6-6 6M14 4l-4 16"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.4 2.9 8.3 7 10 4.1-1.7 7-5.6 7-10V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v2"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="3.5"/><path d="m10 13 8.5-8.5M15 8l2.5 2.5M12.5 10.5 15 13"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5"/></symbol>
+  </svg>
+
+  <!-- Header -->
+  <header class="site-header" id="top">
+    <div class="container nav">
+      <a class="brand" href="#top" aria-label="TailDesk 首页">
+        <img src="icon.png" alt="" width="30" height="30">
+        <span>TailDesk</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="#features">功能</a>
+        <a href="#how">上手</a>
+        <a href="#paths">连接路径</a>
+        <a href="#security">安全</a>
+        <a href="#download">下载</a>
+        <a href="#about">关于</a>
+      </nav>
+      <a class="btn btn-primary btn-sm nav-cta" href="https://taildesk.muduge.cc.cd/download/TailDesk-1.0.0-beta.4-setup.exe">
+        <svg class="icon icon--fill" aria-hidden="true"><use href="#i-windows"></use></svg>
+        <span>下载 Windows 版</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-bg" aria-hidden="true">
+        <div class="hero-grid"></div>
+        <div class="hero-glow"></div>
+        <div class="hero-glow hero-glow-2"></div>
+      </div>
+      <div class="container">
+        <div class="hero-inner">
+          <div class="hero-copy" data-reveal>
+            <a class="eyebrow" href="#download">
+              <span class="eyebrow-dot" aria-hidden="true"></span>
+              <span>v1.0.0-beta.4 已发布</span>
+              <span class="eyebrow-sep" aria-hidden="true"></span>
+              <span>Windows 版现可下载</span>
+              <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg>
+            </a>
+            <h1 id="hero-title">远程桌面，<br><span class="grad">不装 VPN。</span></h1>
+            <p class="hero-lead">TailDesk 是我们自研的远程桌面与协助工具：不装 VPN、不配端口、也不用记 IP——一个以 <span class="tc-inline">tc</span> 开头的地址、一串 9 位短 ID 或一个二维码，发给对方就能连。Windows、Android、Linux 都能用。</p>
+            <ul class="hero-points" aria-label="核心特点">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>不装 VPN</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>不配端口</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>短 ID / 扫码直连</li>
+            </ul>
+            <div class="hero-actions">
+              <a class="btn btn-primary btn-lg" href="https://taildesk.muduge.cc.cd/download/TailDesk-1.0.0-beta.4-setup.exe">
+                <svg class="icon icon--fill" aria-hidden="true"><use href="#i-windows"></use></svg>
+                下载 Windows 版
+              </a>
+              <a class="btn btn-ghost btn-lg" href="https://github.com/muduge/TailDesk" target="_blank" rel="noopener noreferrer">
+                <svg class="icon icon--fill" aria-hidden="true"><use href="#i-github"></use></svg>
+                GitHub 开源仓库
+              </a>
+              <a class="link-quiet" href="#selfhost">自建说明 <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+            </div>
+            <ul class="hero-meta" aria-label="版本信息">
+              <li>版本 1.0.0-beta.4</li>
+              <li>Windows 10 / 11 x64</li>
+              <li>约 25 MB</li>
+            </ul>
+          </div>
+
+          <!-- CSS-only product mock -->
+          <div class="hero-visual" data-reveal style="--reveal-delay:120ms">
+            <div class="mock" aria-hidden="true">
+              <div class="mock-bar">
+                <div class="mock-dots"><i></i><i></i><i></i></div>
+                <div class="mock-title"><img src="icon.png" alt="" width="16" height="16">TailDesk</div>
+                <div class="mock-ver">v1.0.0-beta.4</div>
+              </div>
+              <div class="mock-body">
+                <aside class="mock-side">
+                  <span class="side-label">工作台</span>
+                  <div class="side-nav">
+                    <span class="on"><svg class="icon" aria-hidden="true"><use href="#i-desktop"></use></svg>共享本机</span>
+                    <span><svg class="icon" aria-hidden="true"><use href="#i-link"></use></svg>连接设备</span>
+                    <span><svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg>地址簿</span>
+                    <span><svg class="icon" aria-hidden="true"><use href="#i-laptop"></use></svg>我的设备</span>
+                  </div>
+                  <div class="side-devices">
+                    <span class="side-label">我的设备</span>
+                    <div class="side-device">
+                      <i class="sdot"></i>
+                      <div><b>工作室主机</b><small>Windows · 在线</small></div>
+                    </div>
+                    <div class="side-device">
+                      <i class="sdot"></i>
+                      <div><b>设计部台式机</b><small>Windows · 在线</small></div>
+                    </div>
+                    <div class="side-device off">
+                      <i class="sdot"></i>
+                      <div><b>家里的小主机</b><small>离线</small></div>
+                    </div>
+                  </div>
+                </aside>
+                <div class="mock-main">
+                  <div class="share-head">
+                    <h3>共享本机</h3>
+                    <span class="mock-pill">已开启分享</span>
+                  </div>
+                  <div class="tc-box">
+                    <div class="tc-label">
+                      <span>本机连接地址</span>
+                      <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+                    </div>
+                    <div class="tc-code">
+                      <span>tc7f3a9c2e41b8d6</span>
+                      <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                    </div>
+                    <div class="tc-hint">
+                      <svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>
+                      把这串地址发给对方，就是连接凭证
+                    </div>
+                    <div class="tc-actions">
+                      <span><svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>复制地址</span>
+                      <span class="ghost"><svg class="icon" aria-hidden="true"><use href="#i-qr"></use></svg>二维码</span>
+                    </div>
+                  </div>
+                  <div class="mock-grid">
+                    <div class="mock-stat"><span>连接方式</span><b><i></i>P2P 直连</b></div>
+                    <div class="mock-stat"><span>访问验证</span><b>一次性密码</b></div>
+                    <div class="mock-stat"><span>传输加密</span><b>WireGuard</b></div>
+                  </div>
+                  <div class="mock-route">
+                    <span class="node"><svg class="icon" aria-hidden="true"><use href="#i-laptop"></use></svg>本机</span>
+                    <span class="line"><span>P2P 直连 · 18 ms</span></span>
+                    <span class="node"><svg class="icon" aria-hidden="true"><use href="#i-desktop"></use></svg>对端</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="float-card float-a" aria-hidden="true">
+              <span class="ficon"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+              <div><b>P2P 直连已建立</b><small>延迟 18 ms · 不经过服务器</small></div>
+            </div>
+            <div class="float-card float-b" aria-hidden="true">
+              <span class="ficon"><svg class="icon" aria-hidden="true"><use href="#i-lan"></use></svg></span>
+              <div><b>局域网发现</b><small>同一网段找到 2 台设备</small></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stack-strip" data-reveal style="--reveal-delay:180ms">
+          <span class="stack-label">构建于</span>
+          <ul class="stack-items">
+            <li><b>RustDesk</b> 画面与输入</li>
+            <li><b>tailcat</b> P2P 数据面</li>
+            <li><b>WireGuard</b> 端到端加密</li>
+            <li><b>DERP</b> 中继兜底</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="kicker">功能</span>
+          <h2 class="section-title" id="features-title">连接里的麻烦事，<br class="br-desktop">都交给 TailDesk。</h2>
+          <p class="section-sub">TailDesk 覆盖远程协助的全流程：远程控制、远程观看、文件传输、终端、端口映射，本机被控还支持 9 位短 ID、扫码连接和一次性密码。另有「便携仅被控版」：单个 exe、免安装、零解压、零日志，放 U 盘即可让别人连。</p>
+        </div>
+        <div class="features-grid">
+          <div class="cell cell--wide" data-reveal>
+            <article class="feature-card feature-card--wide">
+              <div class="feature-head">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-p2p"></use></svg></span>
+                <span class="feature-tag">P2P FIRST</span>
+              </div>
+              <h3>P2P 直连优先</h3>
+              <p>两端通过 tailcat 打洞直连，画面、键鼠与文件都走 WireGuard 加密的点对点通道。能直连就不绕路，延迟由两端网络决定。</p>
+              <div class="route-mini" aria-hidden="true">
+                <span class="route-node"><svg class="icon"><use href="#i-laptop"></use></svg>本机</span>
+                <span class="route-line"><span>P2P 直连</span></span>
+                <span class="route-node"><svg class="icon"><use href="#i-desktop"></use></svg>对端</span>
+              </div>
+              <div class="route-fallback" aria-hidden="true">
+                <svg class="icon"><use href="#i-relay"></use></svg>
+                打洞失败时，自动切换到 DERP 中继
+              </div>
+            </article>
+          </div>
+          <div class="cell cell--wide" data-reveal style="--reveal-delay:80ms">
+            <article class="feature-card feature-card--wide">
+              <div class="feature-head">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-link"></use></svg></span>
+                <span class="feature-tag">ADDRESS AS KEY</span>
+              </div>
+              <h3>地址就是凭证</h3>
+              <p>连接方式不止一种：完整 tc 地址、9 位短 ID、扫一扫二维码或 TAILDESK: 配对码都能连，不用记对方的 IP，也不用配置端口映射。把地址或短 ID 发给对方，就是一张随时可作废的通行证。</p>
+              <div class="addr-mini" aria-hidden="true">
+                <span class="addr-code">tc7f3a9c2e41b8d6</span>
+                <svg class="icon"><use href="#i-arrow-right"></use></svg>
+                <span class="addr-result"><i></i>对方已连接</span>
+              </div>
+            </article>
+          </div>
+
+          <div data-reveal>
+            <article class="feature-card">
+              <div class="feature-head">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-lan"></use></svg></span>
+                <span class="feature-tag">LAN</span>
+              </div>
+              <h3>局域网自动发现</h3>
+              <p>同一网段里的设备会自动发现彼此，连接不必经过外部服务器。在办公室或家里，少一次绕行。</p>
+            </article>
+          </div>
+          <div data-reveal style="--reveal-delay:70ms">
+            <article class="feature-card">
+              <div class="feature-head">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-relay"></use></svg></span>
+                <span class="feature-tag">DERP</span>
+              </div>
+              <h3>DERP 中继兜底</h3>
+              <p>遇到对称 NAT 或严格防火墙，打洞失败会自动切到 DERP 中继。中继只转发密文，连接照样能建立。</p>
+            </article>
+          </div>
+          <div data-reveal style="--reveal-delay:140ms">
+            <article class="feature-card">
+              <div class="feature-head">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-user"></use></svg></span>
+                <span class="feature-tag">ACCOUNT</span>
+              </div>
+              <h3>账号与地址簿</h3>
+              <p>登录云端账号后可同步地址簿，在「我的设备」里查看在线状态，并开启 TOTP 双因素认证。</p>
+            </article>
+          </div>
+
+          <div data-reveal>
+            <article class="feature-card">
+              <div class="feature-head">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-qr"></use></svg></span>
+                <span class="feature-tag">CONNECT</span>
+              </div>
+              <h3>粘贴、扫码，一键连接</h3>
+              <p>把 tc 地址粘贴到「连接设备」即可发起连接，也可以让对方直接扫码。分享、复制与确认都收在一个窗口里。</p>
+            </article>
+          </div>
+          <div data-reveal style="--reveal-delay:70ms">
+            <article class="feature-card">
+              <div class="feature-head">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-transfer"></use></svg></span>
+                <span class="feature-tag">TOOLKIT</span>
+              </div>
+              <h3>文件、终端与 TCP 隧道</h3>
+              <p>会话里可以直接传文件、打开终端（可选），也能把指定的 TCP 端口经隧道带到对端，沿用同一条加密链路。</p>
+            </article>
+          </div>
+          <div data-reveal style="--reveal-delay:140ms">
+            <article class="feature-card">
+              <div class="feature-head">
+                <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg></span>
+                <span class="feature-tag">AGPL-3.0</span>
+              </div>
+              <h3>开源，可自建</h3>
+              <p>TailDesk 在 RustDesk（AGPL-3.0）与 tailcat 基础上演进而来，是我们自己的项目：源码公开可审查（github.com/muduge/TailDesk）。云端控制面与中继可以自建，数据留在自己的网络里。</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- How it works -->
+    <section class="section" id="how" aria-labelledby="how-title">
+      <div class="container">
+        <div class="section-head center" data-reveal>
+          <span class="kicker">上手</span>
+          <h2 class="section-title" id="how-title">三步，从安装到看见对方的屏幕。</h2>
+          <p class="section-sub">整个过程不需要配置 VPN、端口映射或 ID 服务器。需要同步地址簿、开启 TOTP 时，再登录云端账号。</p>
+        </div>
+        <div class="steps">
+          <div data-reveal>
+            <article class="step">
+              <div class="step-top">
+                <span class="step-num">STEP 01</span>
+                <span class="step-ico"><svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg></span>
+              </div>
+              <h3>安装并打开</h3>
+              <p>下载 Windows 安装包，按向导完成安装并启动 TailDesk。首次运行会准备好本机隧道，不需要额外安装 VPN 驱动。</p>
+              <div class="step-chip">
+                <svg class="icon icon--fill" aria-hidden="true"><use href="#i-windows"></use></svg>
+                <span class="mono">TailDesk-1.0.0-beta.4-setup.exe</span>
+              </div>
+            </article>
+          </div>
+          <div data-reveal style="--reveal-delay:90ms">
+            <article class="step">
+              <div class="step-top">
+                <span class="step-num">STEP 02</span>
+                <span class="step-ico"><svg class="icon" aria-hidden="true"><use href="#i-link"></use></svg></span>
+              </div>
+              <h3>分享 tc 地址</h3>
+              <p>在「共享本机」里开启分享，复制以 tc 开头的连接地址；也可以把地址生成二维码，发给要连接的人。</p>
+              <div class="step-chip">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                <span class="mono">tc7f3a9c2e41b8d6</span>
+                <span class="chip-note">复制</span>
+              </div>
+            </article>
+          </div>
+          <div data-reveal style="--reveal-delay:180ms">
+            <article class="step">
+              <div class="step-top">
+                <span class="step-num">STEP 03</span>
+                <span class="step-ico"><svg class="icon" aria-hidden="true"><use href="#i-desktop"></use></svg></span>
+              </div>
+              <h3>对方粘贴并连接</h3>
+              <p>对方打开「连接设备」，粘贴地址，按提示输入一次性密码、固定密码，或由你点击确认，加密会话就建立起来了。</p>
+              <div class="step-chip">
+                <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+                <span>P2P 直连已建立</span>
+                <span class="chip-note up">已加密</span>
+              </div>
+            </article>
+          </div>
+        </div>
+        <ul class="steps-note" data-reveal style="--reveal-delay:160ms">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>无需 VPN 驱动</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>无需端口映射</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>无需 ID 服务器</li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>云端账号可选</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Connection paths -->
+    <section class="section" id="paths" aria-labelledby="paths-title">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="kicker">连接路径</span>
+          <h2 class="section-title" id="paths-title">先走直连，<br class="br-desktop"><span class="nowrap">打不通再走中继。</span></h2>
+          <p class="section-sub">tailcat 负责寻址、打洞和加密。它总是先尝试 P2P 直连；网络条件不允许时，再把加密后的流量交给 DERP 中继。</p>
+        </div>
+        <div class="paths">
+          <div data-reveal>
+            <article class="path-card path-card--p2p">
+              <div class="path-copy">
+                <span class="path-kicker">路径 A · 优先</span>
+                <h3>P2P 直连 <span class="badge">默认尝试</span></h3>
+                <p>两端都能被找到时，tailcat 会打洞建立直连。画面、键鼠和文件都走这条 WireGuard 加密通道，不经过中继服务器。</p>
+              </div>
+              <div class="path-diagram" aria-hidden="true">
+                <div class="path-node">
+                  <span class="path-node-icon"><svg class="icon"><use href="#i-laptop"></use></svg></span>
+                  <b>本机</b>
+                </div>
+                <div class="path-link">
+                  <span class="pl-label">WireGuard · 点对点直连</span>
+                  <span class="pl-track"><span class="pl-line pl-line--solid"></span></span>
+                </div>
+                <div class="path-node">
+                  <span class="path-node-icon"><svg class="icon"><use href="#i-desktop"></use></svg></span>
+                  <b>对端</b>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div data-reveal style="--reveal-delay:100ms">
+            <article class="path-card">
+              <div class="path-copy">
+                <span class="path-kicker">路径 B · 兜底</span>
+                <h3>DERP 中继 <span class="badge badge--muted">自动切换</span></h3>
+                <p>对称 NAT、严格防火墙或临时网络波动导致打洞失败时，连接会自动落到 DERP。中继只负责转发密文，两端仍然端到端加密。</p>
+              </div>
+              <div class="path-diagram" aria-hidden="true">
+                <div class="path-node">
+                  <span class="path-node-icon"><svg class="icon"><use href="#i-laptop"></use></svg></span>
+                  <b>本机</b>
+                </div>
+                <div class="path-link">
+                  <span class="pl-label">加密流量 · 只转发密文</span>
+                  <span class="pl-track"><span class="pl-line pl-line--dashed"></span><span class="relay-chip">DERP 中继</span></span>
+                </div>
+                <div class="path-node">
+                  <span class="path-node-icon"><svg class="icon"><use href="#i-desktop"></use></svg></span>
+                  <b>对端</b>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+        <div class="path-note" data-reveal style="--reveal-delay:160ms">
+          <span class="path-note-icon"><svg class="icon" aria-hidden="true"><use href="#i-lan"></use></svg></span>
+          <p><b>同一网段？</b> TailDesk 会自动发现局域网里的设备，直接走本地网络，不必经过外部服务器。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Security -->
+    <section class="section" id="security" aria-labelledby="security-title">
+      <div class="container">
+        <div class="security-panel" data-reveal>
+          <div class="security-grid">
+            <div class="security-copy">
+              <span class="kicker">安全</span>
+              <h2 class="section-title" id="security-title">连接可以很简单，<br class="br-desktop">防护不必复杂。</h2>
+              <p>数据面由 WireGuard 加密，DERP 中继只转发密文；是否放行由被控端的你决定，账号数据则留在你选择的控制面里。</p>
+              <div class="security-chips" aria-label="安全特性">
+                <span class="sec-chip"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>WireGuard</span>
+                <span class="sec-chip"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>TOTP</span>
+                <span class="sec-chip"><svg class="icon" aria-hidden="true"><use href="#i-code"></use></svg>AGPL-3.0</span>
+              </div>
+              <a class="link-arrow" href="https://github.com/muduge/TailDesk" target="_blank" rel="noopener noreferrer">
+                查看 TailDesk 开源仓库 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
+              </a>
+            </div>
+            <div class="sec-list">
+              <div data-reveal style="--reveal-delay:80ms">
+                <article class="sec-item">
+                  <span class="sec-icon"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg></span>
+                  <h3>WireGuard 端到端加密</h3>
+                  <p>会话数据在两端之间用 WireGuard 加密，DERP 中继只转发密文，不解析内容。</p>
+                </article>
+              </div>
+              <div data-reveal style="--reveal-delay:140ms">
+                <article class="sec-item">
+                  <span class="sec-icon"><svg class="icon" aria-hidden="true"><use href="#i-key"></use></svg></span>
+                  <h3>三种放行方式</h3>
+                  <p>设备 ID + 一次性密码、固定密码，或直接点击确认。权限留在被控端，每次连接都能单独决定。</p>
+                </article>
+              </div>
+              <div data-reveal style="--reveal-delay:200ms">
+                <article class="sec-item">
+                  <span class="sec-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg></span>
+                  <h3>TOTP 双因素</h3>
+                  <p>云端账号支持 TOTP 动态验证码，为登录多加一道验证。</p>
+                </article>
+              </div>
+              <div data-reveal style="--reveal-delay:260ms">
+                <article class="sec-item">
+                  <span class="sec-icon"><svg class="icon" aria-hidden="true"><use href="#i-server"></use></svg></span>
+                  <h3>数据留在自己的控制面</h3>
+                  <p>地址簿与设备在线状态保存在你使用的控制面；可以登录托管云端，也可以自建，让数据不出自己的网络。</p>
+                </article>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section class="section" id="download" aria-labelledby="download-title">
+      <div class="container">
+        <div class="download-panel" data-reveal>
+          <div class="download-copy">
+            <span class="kicker">下载</span>
+            <h2 class="section-title" id="download-title">把 TailDesk <span class="nowrap">装到你的</span><br class="br-desktop"> Windows 上。</h2>
+            <p>当前版本 1.0.0-beta.4，适用于 Windows 10 / 11（64 位）。下载后按向导完成安装，无需另外安装 VPN 或配置端口。</p>
+            <div class="download-actions">
+              <a class="btn btn-primary btn-lg" href="https://taildesk.muduge.cc.cd/download/TailDesk-1.0.0-beta.4-setup.exe" id="download-primary">
+                <svg class="icon icon--fill" aria-hidden="true"><use href="#i-windows"></use></svg>
+                下载 Windows 版
+              </a>
+              <a class="link-arrow" href="#how">查看安装步骤 <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"></use></svg></a>
+            </div>
+            <ul class="download-meta" aria-label="安装包信息">
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>版本 1.0.0-beta.4</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>Windows 10 / 11 x64</li>
+              <li><svg class="icon" aria-hidden="true"><use href="#i-check"></use></svg>约 25 MB</li>
+            </ul>
+          </div>
+          <aside class="file-card" aria-label="安装包校验信息">
+            <div class="file-head">
+              <span class="file-ico"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span>
+              <div>
+                <b>TailDesk-1.0.0-beta.4-setup.exe</b>
+                <small>Windows 安装包 · 25.7 MB</small>
+              </div>
+            </div>
+            <div class="file-divider"></div>
+            <div class="hash-label">
+              <span>SHA-256 · 当前安装包</span>
+              <button class="copy-btn" type="button" data-copy="21b38a43170ffacaa6962545199f632cc977526f3455695a9756d1235ed272f8" aria-label="复制 SHA-256 校验值">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                <span data-copy-label aria-live="polite">复制</span>
+              </button>
+            </div>
+            <code class="hash-code">21b38a43170ffacaa6962545199f632cc977526f3455695a9756d1235ed272f8</code>
+            <p class="file-note">
+              <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+              <span>若 Windows 提示「未知发布者」，请先核对文件名、大小与上面的 <span class="nowrap">SHA-256</span>，再决定是否运行。</span>
+            </p>
+          </aside>
+        </div>
+
+        <!-- 其它平台：Android（TailDesk 证书签名）/ Linux -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:20px" data-reveal>
+          <aside class="file-card" aria-label="Android 安装包" id="download-android">
+            <div class="file-head">
+              <span class="file-ico"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span>
+              <div>
+                <b>Android · arm64-v8a（1.0.0-beta.4）</b>
+                <small>TailDesk-1.0.0-beta.4-android-arm64.apk · 31.9 MB · TailDesk 证书签名</small>
+              </div>
+            </div>
+            <div class="file-divider"></div>
+            <div class="hash-label">
+              <span>SHA-256 · Android APK</span>
+              <button class="copy-btn" type="button" data-copy="a7625c04523df26269f00cc033e83f68cce7bfcb6d1cbc1b7202551b2a31aee5" aria-label="复制 SHA-256 校验值">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                <span data-copy-label aria-live="polite">复制</span>
+              </button>
+            </div>
+            <code class="hash-code">a7625c04523df26269f00cc033e83f68cce7bfcb6d1cbc1b7202551b2a31aee5</code>
+            <div class="download-actions" style="margin-top:14px">
+              <a class="btn btn-primary btn-lg" href="https://taildesk.muduge.cc.cd/download/TailDesk-1.0.0-beta.4-android-arm64.apk">
+                <svg class="icon icon--fill" aria-hidden="true"><use href="#i-file"></use></svg>
+                下载 Android 版（arm64）
+              </a>
+            </div>
+            <p class="file-note">
+              <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+              <span>已使用 TailDesk 证书（CN=TailDesk）签名的 arm64 安装包，包名 com.muduge.taildesk；安装前需允许「安装未知来源应用」。</span>
+            </p>
+          </aside>
+
+          <aside class="file-card" aria-label="Linux 安装包" id="download-linux">
+            <div class="file-head">
+              <span class="file-ico"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span>
+              <div>
+                <b>Linux · x64（暂未更新，仍为 0.5.10）</b>
+                <small>TailDesk-0.5.10-linux-x64.deb · 30.3 MB · Debian / Ubuntu</small>
+              </div>
+            </div>
+            <div class="file-divider"></div>
+            <div class="hash-label">
+              <span>SHA-256 · Linux DEB</span>
+              <button class="copy-btn" type="button" data-copy="63981ef56a4b3b00e109689e03841208d9b0c5f1865a5f68d784de6818f4a119" aria-label="复制 SHA-256 校验值">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                <span data-copy-label aria-live="polite">复制</span>
+              </button>
+            </div>
+            <code class="hash-code">63981ef56a4b3b00e109689e03841208d9b0c5f1865a5f68d784de6818f4a119</code>
+            <div class="download-actions" style="margin-top:14px">
+              <a class="btn btn-primary btn-lg" href="https://taildesk.muduge.cc.cd/download/TailDesk-0.5.10-linux-x64.deb">
+                <svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg>
+                下载 Linux 版（.deb）
+              </a>
+            </div>
+            <p class="file-note">
+              <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+              <span>适用于 Debian / Ubuntu x64；安装：<span class="nowrap">sudo apt install ./TailDesk-0.5.10-linux-x64.deb</span>。此包为早期版本，尚未跟进 Windows / Android 的更新。未签名包，安装前请核对上面的 SHA-256。</span>
+            </p>
+          </aside>
+
+          <aside class="file-card" aria-label="便携仅被控版" id="download-host-portable">
+            <div class="file-head">
+              <span class="file-ico"><svg class="icon" aria-hidden="true"><use href="#i-file"></use></svg></span>
+              <div>
+                <b>便携仅被控版 · Windows x64（单文件 · 1.0.0-beta.4）</b>
+                <small>TailDesk-Host-Native.exe · 58.2 MB · 零解压 · 可放 U 盘</small>
+              </div>
+            </div>
+            <div class="file-divider"></div>
+            <div class="hash-label">
+              <span>SHA-256 · 单文件 EXE</span>
+              <button class="copy-btn" type="button" data-copy="3c2678a502c4dd4c74f83d0db1924cf3624fa9f37ea5263cc043e45e307c7232" aria-label="复制 SHA-256 校验值">
+                <svg class="icon" aria-hidden="true"><use href="#i-copy"></use></svg>
+                <span data-copy-label aria-live="polite">复制</span>
+              </button>
+            </div>
+            <code class="hash-code">3c2678a502c4dd4c74f83d0db1924cf3624fa9f37ea5263cc043e45e307c7232</code>
+            <div class="download-actions" style="margin-top:14px">
+              <a class="btn btn-primary btn-lg" href="https://taildesk.muduge.cc.cd/download/TailDesk-Host-Native.exe">
+                <svg class="icon" aria-hidden="true"><use href="#i-windows"></use></svg>
+                下载便携仅被控版（.exe）
+              </a>
+            </div>
+            <p class="file-note">
+              <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+              <span>只有一个 exe，双击直接运行、不解压：只保留「本机被控」功能（让别人连接这台电脑），没有控制别人的入口。不写注册表、不装服务、不写日志，exe 旁边不产生任何文件夹；每次启动都是一台全新设备（新地址 + 新一次性密码，看窗口显示告诉对方即可），关闭窗口即停。未签名，若提示未知发布者请先核对上面的 SHA-256。</span>
+            </p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- About -->
+    <section class="section" id="about" aria-labelledby="about-title">
+      <div class="container">
+        <div class="section-head" data-reveal>
+          <span class="kicker">关于</span>
+          <h2 class="section-title" id="about-title">两台设备，各司其职。</h2>
+          <p class="section-sub">TailDesk 是我们自研的远程桌面与协助项目：在开源 RustDesk（AGPL-3.0）与 tailcat 的基础上，重做了 Windows 与 Android 界面，加入短 ID、扫码连接、云端账号与设备同步、设备背景、便携仅被控单文件版等自有功能。</p>
+        </div>
+        <div class="about-grid">
+          <div data-reveal>
+            <article class="about-card">
+              <span class="about-k">01 · RustDesk</span>
+              <h3>画面与输入</h3>
+              <p>屏幕捕获、编码、键鼠输入、文件传输与终端由 RustDesk 负责；TailDesk 负责托管 RustDesk 进程与本地隧道。</p>
+            </article>
+          </div>
+          <div data-reveal style="--reveal-delay:80ms">
+            <article class="about-card">
+              <span class="about-k">02 · tailcat</span>
+              <h3>连接与穿透</h3>
+              <p>寻址、NAT 穿透、WireGuard 加密与 DERP 中继由 tailcat 处理。两端先尝试直连，打不通时自动改用中继。</p>
+            </article>
+          </div>
+          <div data-reveal style="--reveal-delay:160ms">
+            <article class="about-card">
+              <span class="about-k">03 · AGPL-3.0</span>
+              <h3>开放与自建</h3>
+              <p>代码以 AGPL-3.0 许可开放，可以逐行审查；也可以自建控制面与中继，按自己的网络环境部署。</p>
+            </article>
+          </div>
+        </div>
+        <div class="selfhost" id="selfhost" data-reveal style="--reveal-delay:120ms">
+          <div>
+            <h3>想完全自己托管？</h3>
+            <p>把控制面部署到自己的服务器，接入自己的 DERP 中继，地址簿与设备状态就留在自己的网络里。部署方式与配置见 GitHub 仓库。</p>
+          </div>
+          <a class="btn btn-ghost" href="https://github.com/muduge/TailDesk" target="_blank" rel="noopener noreferrer">
+            查看自建说明
+            <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <a class="brand" href="#top" aria-label="TailDesk 首页">
+            <img src="icon.png" alt="" width="30" height="30">
+            <span>TailDesk</span>
+          </a>
+          <p>零配置的点对点远程桌面。<br>地址即凭证，直连优先，中继兜底。</p>
+        </div>
+        <nav class="footer-cols" aria-label="页脚导航">
+          <div class="footer-col">
+            <h4>产品</h4>
+            <ul>
+              <li><a href="#features">功能</a></li>
+              <li><a href="#paths">连接路径</a></li>
+              <li><a href="#security">安全</a></li>
+              <li><a href="#download">下载</a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h4>资源</h4>
+            <ul>
+              <li><a href="https://github.com/muduge/TailDesk" target="_blank" rel="noopener noreferrer">GitHub 仓库 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></li>
+              <li><a href="#selfhost">自建说明</a></li>
+              <li><a href="https://github.com/rustdesk/rustdesk" target="_blank" rel="noopener noreferrer">RustDesk <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></li>
+              <li><a href="https://github.com/tailscale/tailcat" target="_blank" rel="noopener noreferrer">tailcat <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></li>
+            </ul>
+          </div>
+          <div class="footer-col">
+            <h4>许可</h4>
+            <ul>
+              <li><span>AGPL-3.0</span></li>
+              <li><a href="https://github.com/muduge/TailDesk/blob/main/LICENCE" target="_blank" rel="noopener noreferrer">许可证全文 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></li>
+            </ul>
+          </div>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <p>© 2026 TailDesk · 基于 RustDesk（AGPL-3.0 分支）与 tailcat <span class="nowrap">构建</span>，遵循 AGPL-3.0 许可。</p>
+        <p>与 RustDesk、Tailscale 无隶属或背书关系。</p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var revealEls = document.querySelectorAll('[data-reveal]');
+      var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+      var canObserve = 'IntersectionObserver' in window;
+
+      function showAll() {
+        for (var i = 0; i < revealEls.length; i++) revealEls[i].classList.add('is-visible');
+      }
+
+      if (!canObserve || (reduceMotion && reduceMotion.matches)) {
+        showAll();
+      } else {
+        var revealObserver = new IntersectionObserver(function (entries, observer) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              observer.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+        revealEls.forEach(function (el) { revealObserver.observe(el); });
+
+        if (reduceMotion && reduceMotion.addEventListener) {
+          reduceMotion.addEventListener('change', function (event) {
+            if (event.matches) {
+              showAll();
+              revealObserver.disconnect();
+            }
+          });
+        }
+      }
+
+      // Header background once the page scrolls
+      var header = document.querySelector('.site-header');
+      if (header) {
+        var setHeader = function () {
+          if (window.scrollY > 10) header.classList.add('scrolled');
+          else header.classList.remove('scrolled');
+        };
+        setHeader();
+        window.addEventListener('scroll', setHeader, { passive: true });
+      }
+
+      // Copy the SHA-256 checksum
+      var copyButtons = document.querySelectorAll('[data-copy]');
+      Array.prototype.forEach.call(copyButtons, function (btn) {
+        var label = btn.querySelector('[data-copy-label]');
+        var original = label ? label.textContent : '';
+        var resetTimer = null;
+
+        btn.addEventListener('click', function () {
+          var text = btn.getAttribute('data-copy') || '';
+          var setState = function (ok) {
+            if (label) label.textContent = ok ? '已复制' : '请手动选择';
+            btn.classList.toggle('is-copied', ok);
+            window.clearTimeout(resetTimer);
+            resetTimer = window.setTimeout(function () {
+              if (label) label.textContent = original;
+              btn.classList.remove('is-copied');
+            }, 1800);
+          };
+          var fallbackCopy = function () {
+            var ok = false;
+            try {
+              var ta = document.createElement('textarea');
+              ta.value = text;
+              ta.setAttribute('readonly', '');
+              ta.style.position = 'fixed';
+              ta.style.top = '-1000px';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              ta.setSelectionRange(0, ta.value.length);
+              ok = document.execCommand('copy');
+              document.body.removeChild(ta);
+            } catch (err) { ok = false; }
+            setState(ok);
+          };
+
+          if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(function () { setState(true); }, fallbackCopy);
+          } else {
+            fallbackCopy();
+          }
+        });
+      });
+
+      // Highlight the current section in the top navigation
+      var navLinks = Array.prototype.slice.call(document.querySelectorAll('.nav-links a[href^="#"]'));
+      var navSections = [];
+      navLinks.forEach(function (link) {
+        var section = document.getElementById(link.getAttribute('href').slice(1));
+        if (section) navSections.push({ link: link, section: section });
+      });
+      if (navSections.length) {
+        var navTicking = false;
+        var updateNav = function () {
+          navTicking = false;
+          var probe = window.scrollY + window.innerHeight * 0.38;
+          var current = null;
+          navSections.forEach(function (item) {
+            var top = item.section.getBoundingClientRect().top + window.scrollY;
+            if (top <= probe) current = item;
+          });
+          navSections.forEach(function (item) {
+            item.link.classList.toggle('is-active', item === current);
+          });
+        };
+        var requestNavUpdate = function () {
+          if (navTicking) return;
+          navTicking = true;
+          window.requestAnimationFrame(updateNav);
+        };
+        updateNav();
+        window.addEventListener('scroll', requestNavUpdate, { passive: true });
+        window.addEventListener('resize', requestNavUpdate);
+      }
+    })();
+  </script>
+</body>
+</html>

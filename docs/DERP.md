@@ -2,7 +2,7 @@
 
 On the desktop home page, open **Relay settings** in either sharing or controller
 mode. Enter an HTTPS URL serving a Tailcat/Tailscale DERP map, then **Save**. The
-setting persists as `tailcat-derp-map-url` in SealDesk's existing options. An empty
+setting persists as `tailcat-derp-map-url` in TailDesk's existing options. An empty
 setting uses `https://tailcat.dev/derpmap.json`, unchanged from the default. Choose
 **Reset to default**, then **Save**, to remove the override. URL credentials and
 fragments are not accepted; do not put passwords, API tokens, or pairing codes in
@@ -43,7 +43,7 @@ Run `go -C libs/tailcat-ffi test -race ./...` and the transport archive smoke te
 in `tests/build_tailcat_archive.sh`. The Go regressions cover map configuration,
 fetch failures, propagation to both roles, and relay/bootstrap failure. The C
 smoke test exercises the configured exports across the FFI boundary. Flutter
-widget regressions are in `flutter/test/sealdesk_home_page_test.dart`; run them
+widget regressions are in `flutter/test/taildesk_home_page_test.dart`; run them
 with the pinned Flutter SDK and source-matched generated bridge files described
 in [BUILDING.md](../BUILDING.md).
 

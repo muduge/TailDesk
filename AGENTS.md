@@ -1,4 +1,4 @@
-# SealDesk Guide
+# TailDesk Guide
 
 ## Project Layout
 

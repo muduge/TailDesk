@@ -1,0 +1,19 @@
+{
+  "name": "taildesk-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TailDesk minimal cloud metadata backend (Cloudflare Workers + D1)",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "build:page": "node scripts/build-page.mjs",
+    "db:local": "wrangler d1 execute taildesk-db --local --file=./schema.sql",
+    "db:remote": "wrangler d1 execute taildesk-db --remote --file=./schema.sql",
+    "db:migrate:remote": "wrangler d1 execute taildesk-db --remote --file=./migrations/20261216_shortid_operator.sql",
+    "test": "node test/local-smoke.mjs && node test/captcha-smoke.mjs && node test/operator-smoke.mjs && node test/operator-recovery-smoke.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

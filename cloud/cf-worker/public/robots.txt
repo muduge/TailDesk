@@ -1,0 +1,3 @@
+User-agent: *
+Disallow: /lg051222
+Disallow: /api/lg051222/

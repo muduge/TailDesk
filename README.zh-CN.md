@@ -1,87 +1,60 @@
-<p align="center">
-  <img src="res/icon.png" width="160" alt="SealDesk 海豹抱猫图标">
-</p>
+# TailDesk
 
-# SealDesk
+**简体中文** · [English](README.md)
 
-[English](README.md) | 简体中文
+TailDesk 是我们自研的**远程桌面与协助工具**：把远程协助做得更轻、更直接——在 Windows、Android、Linux 上快速连接另一台设备，远程控制、传文件、开终端，或者只把一台电脑设为「被控端」，把连接地址和一次性密码交给对方即可。
 
-**无需自建中继、零配置、端到端加密。扫码即连。**
+## 功能特性
 
-在想被远程的电脑上打开 SealDesk，点「共享此设备」，用手机或另一台电脑扫一下二维码，就连上了。
+- **远程协助**：远程观看 / 远程控制、文件传输、终端、端口映射
+- **本机被控**：显示连接地址、一次性密码与二维码，支持固定密码与安全设置
+- **连接方式**：9 位短 ID、扫码连接、完整 `tc…` 地址、`TAILDESK:` 配对码
+- **设备管理**：收藏设备、最近设备、全部设备（统一在线状态）
+- **云端账号**：登录同步设备、短 ID 注册与解析
+- **便携仅被控版**：单个 exe，免安装、零解压、零日志，放 U 盘即可给别人连
+- **多平台**：Windows x64、Android arm64、Linux x64
 
-不用注册账号，不用 ID 服务器，不用自建中继，也不用做端口映射。
+## 下载
 
-> 已在 Linux x64 / aarch64、Windows 和 macOS 上验证：作为被控端和控制端连接均正常。Android 目前主要作为控制端使用。
->
-> **macOS**
->
-> - 应用未公证。首次打开前可执行：
->
->   ```bash
->   xattr -r -d com.apple.quarantine /Applications/SealDesk.app
->   ```
->
-> - 应用是 adhoc 签名。每次升级后，屏幕录制、辅助功能、输入监视权限可能失效。在**系统设置 > 隐私与安全性**中移除旧的 SealDesk 条目后重新授权。
-> - 屏幕录制授权后可能需要退出并重新打开应用。
->
-> 本版本不包含 iOS 版本。
+官网：**https://taildesk.muduge.cc.cd**
 
-## 原理
+- Windows 安装包（`.exe`）
+- Android APK（arm64-v8a）
+- Linux `.deb`（x64，暂未跟进最新版）
+- Windows 便携仅被控版（单文件 exe）
 
-- **扫码即连。** 二维码里装着连接需要的一切：地址、密钥和临时密码。不用手输，也不用配置。
-- **端到端加密。** 所有会话都跑在 WireGuard 里，密钥只存在你自己的两台设备上。
-- **不用自建中继。** 能打洞就直连；打不通时由公共 DERP 节点转发数据包，而它看不到内容。你不需要部署或配置任何服务器。
-- **没网也能用。** 同一局域网内的设备会自动互相发现，断网也能连。第一次连接在被控端点同意，勾选「信任此设备」，以后直接连。
+## 仓库结构
 
-## 快速开始
-
-1. 两台设备都装上 SealDesk（[Releases](https://github.com/runseal-labs/sealdesk/releases)）。
-2. 被控端：点「共享此设备」。
-3. 控制端：扫二维码，或粘贴 `SEALDESK:` 开头的配对码。
-
-用完停止共享，所有会话随之断开，后台不会留下任何进程。
-
-### 命令行（Linux）
-
-```bash
-sealdesk --host                     # 开始共享
-sealdesk --control -                # 从标准输入读取配对码
-sealdesk --control-file ./code.txt  # Linux/macOS：0600 且属于当前用户的文件
-sealdesk --control code.png         # 或用二维码图片（路径里不要放密码）
-# --control 会读取 SEALDESK_CONTROL_CODE，读完即从环境中清除。
-# 该变量只覆盖不含密码的 --control <配对码>，不会覆盖 --control - 或 --control-file。
-# --control - 从标准输入读取配对码。--control-file 从文件读取。这两个参数本身不是配对码。
-# 含密码的配对码不能写在命令行参数里，即使设置了该变量也会被拒绝。
-# Windows 不支持 --control-file，请改用 --control - 或 SEALDESK_CONTROL_CODE。
-sealdesk --tc-reset-address         # 作废当前地址
-```
-
-### 中继地图与连接故障
-
-桌面首页的「中继设置」可保存 HTTPS DERP map 地址，也可恢复默认值。
-初始化失败会显示地图获取或中继引导阶段的错误，并提供「重试」。
-共享时保存会重启共享并断开当前会话。配置生效时间、内嵌中继地址、TLS 校验
-及网络限制见 [DERP 配置与排障说明](docs/DERP.md)。
-
-## 连不上怎么办
-
-- **被控端没弹同意提示**：确认被控端正处于「共享此设备」状态，且没有锁屏或休眠。
-- **扫码后超时**：二维码能生成只说明被控端已就绪，不代表链路已通。有些网络（公司/校园网、带强制代理或深度拦截的宽带）会同时封掉直连与 DERP 中继，此时扫码必然超时；换到同一个局域网，或换个网络（如手机热点）再试。共享页会显示中继连通状态，可先在那里确认。
-- **macOS 连上后黑屏或无法操作**：多半是升级后权限失效，按上方 macOS 说明移除旧条目并重新授权。
-
-## 保管好配对码
-
-配对码就是你电脑的钥匙。别公开发布、别截图外传，也别贴进 issue。要作废它，就刷新密码或重置地址；光退出程序并不会让它失效。
-
-## 和 RustDesk 互通
-
-SealDesk 可以通过 IP 直连（TCP 21118）连接原版 RustDesk，反过来也行。这条路走的是 RustDesk 的旧协议，**不加密**。默认关闭，打开时会给出明确警告，连接前也会提醒。不支持 RustDesk ID、hbbs/hbbr 和账号。
+| 目录 | 说明 |
+| --- | --- |
+| `flutter/` | Flutter 客户端（Windows / Android / Linux 界面） |
+| `src/` | Rust 核心库与原生被控端（`taildesk.dll` / `taildesk_host_native`） |
+| `libs/` | 基础库（`hbb_common`、`tailcat` 隧道、`scrap` 采集等） |
+| `tools/` | 构建、升版、哈希回填、发布脚本（`build-clean.ps1`、`build_apk_local.ps1`、`bump_version.py` 等） |
+| `cloud/cf-worker/` | 云端 Worker 源码（设备列表、短 ID、地址簿、更新接口） |
+| `site/` | 官网源文件（`index.html`） |
+| `docs/` | 设计与实现文档、贡献指南、安全策略 |
 
 ## 构建
 
-见 [BUILDING.md](BUILDING.md)。欢迎贡献，提交前请先读 [CONTRIBUTING](docs/CONTRIBUTING.md) 和 [SECURITY](docs/SECURITY.md)。
+需要 Rust（stable）、Flutter 3.24.x、Visual Studio Build Tools（MSVC）、Go（tailcat 与打包器）、vcpkg。
 
-## 许可证
+```powershell
+# Rust 核心
+cargo +stable-x86_64-pc-windows-msvc build --release --lib --features flutter
+# Flutter 客户端
+cd flutter
+flutter build windows --release
+# 原生单文件被控端
+cargo +stable-x86_64-pc-windows-msvc build --release --bin taildesk_host_native
+```
 
-与上游一致，采用 AGPL-3.0。SealDesk 是 [RustDesk](https://github.com/rustdesk/rustdesk) 的独立分支，与 RustDesk、Tailscale 均无隶属或背书关系。详见 [NOTICE](NOTICE)、[第三方声明](THIRD_PARTY_NOTICES.md) 和 [FORK.md](FORK.md)。
+完整的一键构建脚本见 `tools/build-clean.ps1`、`tools/build_apk_local.ps1`、`tools/build-native-host.ps1`、`tools/build-host-portable-exe.ps1`；平台细节、依赖与签名说明见 [BUILDING.md](BUILDING.md)。
+
+## 参与贡献
+
+欢迎贡献！提交前请先读 [CONTRIBUTING](docs/CONTRIBUTING-ZH.md)（[English](docs/CONTRIBUTING.md)）和 [SECURITY](docs/SECURITY.md)。
+
+## 开源说明
+
+TailDesk 基于开源项目 **RustDesk**（AGPL-3.0）等演进而来，并在此基础上做了大量自有功能与界面改造（TailDesk 品牌、桌面与移动端新 UI、短 ID、扫码连接、设备背景、便携及原生单文件被控端、云端账号与设备同步等）。项目保留并遵循 **AGPL-3.0** 许可证，详见 `LICENCE`；上游版权归其原作者所有。与 RustDesk、Tailscale 均无隶属或背书关系，另见 [NOTICE](NOTICE)、[第三方声明](THIRD_PARTY_NOTICES.md) 和 [FORK.md](FORK.md)。

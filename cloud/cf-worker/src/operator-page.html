@@ -1,0 +1,2660 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#1d1811">
+<title>TailDesk 控制台</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%23efb348'/%3E%3Cpath d='M9 21.2 31 10.5 22.6 30.2 18.4 22.2 9 21.2Z' fill='%231d1811'/%3E%3C/svg%3E">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none !important}
+:root{
+  --gold:#efb348; --gold-strong:#e5a234; --gold-deep:#a86d10; --gold-soft:#fdf4e3; --gold-soft-2:#f9e7c5;
+  --ink:#1f1a12; --ink-2:#3b3327; --ink-3:#5b5142; --muted:#8b8172; --muted-2:#aaa08f;
+  --bg:#f7f4ee; --card:#ffffff; --line:#ece5d8; --line-2:#f4efe5;
+  --sidebar:#1c1710; --sidebar-2:#2a2117; --sidebar-text:#f6efe2; --sidebar-muted:#a99c87;
+  --danger:#d5504b; --danger-soft:#fdecea; --danger-line:#f6cfcb;
+  --success:#2c9463; --success-soft:#e7f5ee; --success-line:#bfe5d2;
+  --blue:#3c7fc0; --blue-soft:#eaf3fb; --purple:#7e61c2; --purple-soft:#f1edfb; --amber:#b97812; --amber-soft:#fdf1dc;
+  --radius-xl:26px; --radius-lg:20px; --radius-md:14px; --radius-sm:10px;
+  --shadow-card:0 1px 2px rgba(31,26,18,.03), 0 10px 30px -22px rgba(31,26,18,.28);
+  --shadow-pop:0 28px 60px -24px rgba(31,26,18,.45), 0 2px 6px rgba(31,26,18,.06);
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:var(--font);font-size:14px;line-height:1.5;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+body.no-scroll{overflow:hidden}
+a{color:inherit;text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed}
+::selection{background:var(--gold-soft-2);color:var(--ink)}
+:focus-visible{outline:2px solid var(--gold-strong);outline-offset:2px}
+svg{display:block;flex:0 0 auto}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ico-sm{width:16px;height:16px}
+.ico-lg{width:24px;height:24px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.nowrap{white-space:nowrap}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ---------- Boot splash ---------- */
+.boot-screen{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background:radial-gradient(900px 520px at 50% 18%,#fff7e6 0%,#f7f4ee 62%);transition:opacity .35s ease,visibility .35s ease}
+.boot-screen.done{opacity:0;visibility:hidden;pointer-events:none}
+.boot-mark{width:58px;height:58px;border-radius:17px;background:linear-gradient(145deg,#f6c66c,var(--gold) 55%,#e19a27);display:grid;place-items:center;box-shadow:0 18px 36px -16px rgba(200,132,24,.55);animation:bootPulse 1.5s ease-in-out infinite}
+.boot-mark svg{width:32px;height:32px}
+.boot-text{font-size:15px;font-weight:700;letter-spacing:.08em;color:var(--ink-2)}
+.boot-bar{width:120px;height:3px;border-radius:99px;background:#eadfca;overflow:hidden}
+.boot-bar span{display:block;width:40%;height:100%;border-radius:99px;background:var(--gold);animation:bootSlide 1.1s ease-in-out infinite}
+@keyframes bootPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+@keyframes bootSlide{0%{transform:translateX(-110%)}100%{transform:translateX(320%)}}
+
+/* ---------- Brand mark ---------- */
+.brand-mark{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;background:linear-gradient(145deg,#f7ca74,var(--gold) 55%,#e39d2a);box-shadow:0 10px 22px -12px rgba(200,132,24,.65);flex:0 0 auto}
+.brand-mark svg{width:23px;height:23px}
+.brand-lockup{display:flex;align-items:center;gap:11px}
+.brand-name{font-size:19px;font-weight:800;letter-spacing:-.01em;color:#fff}
+.brand-chip{font-size:11px;font-weight:700;letter-spacing:.12em;padding:4px 9px;border-radius:99px;border:1px solid rgba(239,179,72,.32);color:var(--gold);background:rgba(239,179,72,.08)}
+.eyebrow{margin:0;font-size:11px;font-weight:800;letter-spacing:.17em;color:var(--gold-deep);text-transform:uppercase}
+.eyebrow.light{color:var(--gold)}
+
+/* ---------- Login ---------- */
+.login-view{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 22px 24px;position:relative;overflow:hidden;background:
+  radial-gradient(760px 480px at 12% 8%,rgba(239,179,72,.22),transparent 62%),
+  radial-gradient(680px 460px at 92% 92%,rgba(221,155,54,.16),transparent 60%),
+  linear-gradient(160deg,#fbf8f2 0%,#f5efe5 100%)}
+.login-view::before{content:"";position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(rgba(31,26,18,.075) 1px,transparent 1px);background-size:22px 22px;mask-image:radial-gradient(ellipse at 50% 40%,#000 0%,transparent 72%);-webkit-mask-image:radial-gradient(ellipse at 50% 40%,#000 0%,transparent 72%)}
+.login-card{position:relative;width:min(1060px,100%);display:grid;grid-template-columns:1.04fr .96fr;background:var(--card);border-radius:30px;overflow:hidden;border:1px solid rgba(255,255,255,.75);box-shadow:0 50px 100px -48px rgba(31,26,18,.5),0 8px 24px -18px rgba(31,26,18,.18);animation:cardIn .6s cubic-bezier(.2,.8,.2,1) both}
+@keyframes cardIn{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:none}}
+.login-brand{position:relative;overflow:hidden;padding:44px 46px 38px;display:flex;flex-direction:column;justify-content:space-between;gap:38px;min-height:600px;color:#f8f1e5;background:
+  radial-gradient(520px 320px at 88% 6%,rgba(239,179,72,.28),transparent 64%),
+  radial-gradient(420px 380px at 6% 100%,rgba(239,179,72,.14),transparent 66%),
+  linear-gradient(155deg,#241d13 0%,#1b160f 58%,#201910 100%)}
+.login-brand::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.5;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:44px 44px;mask-image:linear-gradient(180deg,#000,transparent 78%);-webkit-mask-image:linear-gradient(180deg,#000,transparent 78%)}
+.login-brand>*{position:relative;z-index:1}
+.login-brand-top{display:flex;align-items:center;justify-content:space-between}
+.login-brand-body h1{margin:16px 0 14px;font-size:clamp(30px,3.3vw,41px);line-height:1.22;letter-spacing:-.02em;font-weight:800;color:#fffaf0}
+.login-lead{margin:0;max-width:380px;font-size:14.5px;line-height:1.75;color:#cbbfa9}
+.login-points{list-style:none;margin:34px 0 0;padding:0;display:flex;flex-direction:column;gap:18px}
+.login-points li{display:flex;align-items:flex-start;gap:13px}
+.point-ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;background:rgba(239,179,72,.12);border:1px solid rgba(239,179,72,.24);color:var(--gold)}
+.point-ico .ico{width:18px;height:18px}
+.login-points strong{display:block;font-size:13.5px;font-weight:700;color:#fdf7ea;margin-bottom:2px}
+.login-points span{font-size:12.5px;color:#b4a78f;line-height:1.55}
+.login-brand-foot{display:flex;align-items:center;gap:9px;font-size:12px;color:#a3957e;letter-spacing:.02em;padding-top:8px}
+.status-dot{width:7px;height:7px;border-radius:50%;background:#62c996;box-shadow:0 0 0 4px rgba(98,201,150,.14);flex:0 0 auto}
+.brand-orb{position:absolute;border-radius:50%;border:1px solid rgba(239,179,72,.16);pointer-events:none;z-index:0}
+.orb-a{width:420px;height:420px;right:-190px;bottom:-170px;box-shadow:inset 0 0 0 42px rgba(239,179,72,.035),inset 0 0 0 86px rgba(239,179,72,.025)}
+.orb-b{width:220px;height:220px;right:-70px;bottom:-60px;background:radial-gradient(circle,rgba(239,179,72,.2),transparent 68%)}
+.login-panel{padding:52px 54px 40px;display:flex;flex-direction:column;justify-content:center;background:linear-gradient(180deg,#ffffff 0%,#fffdf9 100%)}
+.login-mobile-brand{display:none;align-items:center;gap:11px;margin-bottom:26px}
+.login-mobile-brand .brand-name{color:var(--ink)}
+.login-head h2{margin:12px 0 8px;font-size:28px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+.login-sub{margin:0 0 30px;font-size:13.5px;line-height:1.7;color:var(--muted)}
+.field{margin-bottom:18px}
+.field label{display:block;font-size:12.5px;font-weight:700;color:var(--ink-2);margin-bottom:8px;letter-spacing:.01em}
+.input-wrap{position:relative;display:flex;align-items:center}
+.input-ico{position:absolute;left:14px;display:grid;place-items:center;color:var(--muted-2);pointer-events:none;transition:color .18s ease}
+.input-ico .ico{width:18px;height:18px}
+.input-wrap input{width:100%;height:50px;padding:0 46px 0 43px;border-radius:14px;border:1.5px solid var(--line);background:#fdfcf9;font-size:14.5px;color:var(--ink);transition:border-color .18s ease,box-shadow .18s ease,background .18s ease;-webkit-appearance:none;appearance:none}
+.input-wrap input::placeholder{color:#bdb3a2}
+.input-wrap input:hover{border-color:#e2d8c4}
+.input-wrap input:focus{outline:none;border-color:var(--gold-strong);background:#fff;box-shadow:0 0 0 4px rgba(239,179,72,.18)}
+.input-wrap:focus-within .input-ico{color:var(--gold-deep)}
+.input-wrap input.totp-input{font-family:var(--mono);font-size:20px;font-weight:700;letter-spacing:.34em;padding-right:92px}
+.input-wrap input.totp-input::placeholder{letter-spacing:.3em;color:#d3c9b6;font-weight:600}
+.input-wrap input[type="password"]{letter-spacing:.04em}
+/* 图片验证码：输入框 + 右侧位图（点图或「换一张」都刷新） */
+.input-wrap input.captcha-input{font-family:var(--mono);font-size:16px;font-weight:700;letter-spacing:.22em;text-transform:uppercase;padding-right:16px}
+.input-wrap input.captcha-input::placeholder{font-family:var(--font);letter-spacing:0;font-weight:500;color:#bdb3a2}
+.captcha-row{display:flex;gap:12px;align-items:stretch}
+.captcha-row .input-wrap{flex:1;min-width:0}
+.captcha-box{position:relative;flex:none;width:160px;height:50px;padding:0;border:1.5px solid var(--line);border-radius:14px;background:#fffdf7;overflow:hidden;cursor:pointer;display:block;transition:border-color .18s ease,box-shadow .18s ease}
+.captcha-box:hover{border-color:var(--gold-strong)}
+.captcha-box:focus-visible{outline:none;border-color:var(--gold-strong);box-shadow:0 0 0 4px rgba(239,179,72,.18)}
+.captcha-box img{width:100%;height:100%;display:block;object-fit:fill}
+.captcha-box .captcha-state{position:absolute;inset:0;display:grid;place-items:center;font-size:11.5px;font-weight:600;color:var(--muted);background:#fffdf7}
+.captcha-box:not(.is-loading):not(.is-empty) .captcha-state{display:none}
+.captcha-box.is-loading img{opacity:.25}
+.captcha-box.is-empty .captcha-state{background:var(--danger-soft);color:var(--danger)}
+.captcha-hint{margin:8px 0 0;font-size:11.5px;line-height:1.6;color:var(--muted)}
+.captcha-hint b{font-family:var(--mono);color:var(--ink-3)}
+.input-trail{position:absolute;right:8px;display:grid;place-items:center;width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:var(--muted);transition:background .16s ease,color .16s ease}
+button.input-trail:hover{background:var(--gold-soft);color:var(--gold-deep)}
+.totp-hint{width:auto;padding:0 8px;font-size:11.5px;font-weight:700;color:var(--muted-2);letter-spacing:.02em;pointer-events:none}
+.form-error{display:flex;align-items:flex-start;gap:9px;margin:2px 0 16px;padding:11px 13px;border-radius:12px;background:var(--danger-soft);border:1px solid var(--danger-line);color:#a33a36;font-size:13px;line-height:1.55}
+.form-error .ico{width:17px;height:17px;margin-top:1px}
+.form-error.info{background:var(--gold-soft);border-color:#f0ddb8;color:#82580f}
+.form-success{display:flex;align-items:flex-start;gap:9px;padding:11px 13px;border-radius:12px;background:var(--success-soft);border:1px solid var(--success-line);color:#1e6e49;font-size:13px;line-height:1.55;margin-bottom:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:42px;padding:0 16px;border-radius:12px;border:1px solid transparent;font-size:13.5px;font-weight:700;letter-spacing:.01em;white-space:nowrap;transition:transform .16s ease,box-shadow .16s ease,background .16s ease,border-color .16s ease,opacity .16s ease;user-select:none}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.55;transform:none;box-shadow:none}
+.btn .ico{width:17px;height:17px}
+.btn-primary{background:linear-gradient(140deg,#f7c871 0%,var(--gold) 48%,#e7a431 100%);color:#231a09;box-shadow:0 12px 24px -12px rgba(196,127,21,.65),inset 0 1px 0 rgba(255,255,255,.4)}
+.btn-primary:hover:not(:disabled){box-shadow:0 16px 28px -12px rgba(196,127,21,.72),inset 0 1px 0 rgba(255,255,255,.45);transform:translateY(-1px)}
+.btn-dark{background:var(--ink);color:#fbf5e9}
+.btn-dark:hover:not(:disabled){background:#31291e}
+.btn-ghost{background:#fff;border-color:var(--line);color:var(--ink-2)}
+.btn-ghost:hover:not(:disabled){border-color:#dfd4be;background:#fdfbf7}
+.btn-danger{background:var(--danger);color:#fff;box-shadow:0 12px 22px -14px rgba(213,80,75,.7)}
+.btn-danger:hover:not(:disabled){background:#c4443f}
+.btn-danger-soft{background:var(--danger-soft);border-color:var(--danger-line);color:#a33a36}
+.btn-danger-soft:hover:not(:disabled){background:#fbe1de}
+.btn-soft{background:var(--gold-soft);border-color:#f2dfbd;color:var(--gold-deep)}
+.btn-soft:hover:not(:disabled){background:var(--gold-soft-2)}
+.btn-lg{height:52px;border-radius:15px;font-size:15px}
+.btn-sm{height:34px;padding:0 12px;border-radius:10px;font-size:12.5px}
+.btn-block{width:100%}
+.btn.is-busy{pointer-events:none;opacity:.8}
+.btn.is-busy .btn-label{opacity:.75}
+.spinner{width:16px;height:16px;border-radius:50%;border:2px solid rgba(35,26,9,.25);border-top-color:#231a09;animation:spin .75s linear infinite}
+.btn-ghost .spinner,.btn-danger-soft .spinner{border-color:rgba(31,26,18,.18);border-top-color:var(--ink-2)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.login-foot{margin-top:20px;font-size:12px;line-height:1.65;color:var(--muted-2);text-align:center}
+.login-account-chip{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:22px;padding-top:18px;border-top:1px solid var(--line-2);font-size:12px;color:var(--muted)}
+.login-account-chip strong{color:var(--ink-2);font-family:var(--mono);font-weight:600}
+.login-copy{margin-top:22px;font-size:11.5px;color:#9b917f;letter-spacing:.03em}
+.login-card.shake{animation:shake .42s cubic-bezier(.36,.07,.19,.97) both}
+@keyframes shake{10%,90%{transform:translateX(-1px)}20%,80%{transform:translateX(2px)}30%,50%,70%{transform:translateX(-4px)}40%,60%{transform:translateX(4px)}}
+
+/* ---------- Avatars / badges / pills ---------- */
+.avatar{width:38px;height:38px;border-radius:12px;display:inline-grid;place-items:center;font-size:14px;font-weight:800;flex:0 0 auto;background:linear-gradient(145deg,#f4e6cd,#ecd8b5);color:#7b5a1d;letter-spacing:0}
+.avatar-sm{width:30px;height:30px;border-radius:10px;font-size:12px}
+.avatar-lg{width:52px;height:52px;border-radius:16px;font-size:20px}
+.avatar-gold{background:linear-gradient(145deg,#f7c870,var(--gold) 55%,#e19b29);color:#231a09;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.avatar-ink{background:linear-gradient(145deg,#3a3125,#231c13);color:var(--gold)}
+.avatar-neutral{background:linear-gradient(145deg,#f0ebe1,#e7e0d2);color:#6d6251}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:99px;font-size:11.5px;font-weight:700;line-height:1.55;white-space:nowrap;border:1px solid transparent}
+.badge .ico{width:12px;height:12px}
+.badge-green{background:var(--success-soft);color:#1f7550;border-color:#c9e8d8}
+.badge-red{background:var(--danger-soft);color:#a83c37;border-color:#f4d0cc}
+.badge-amber{background:var(--amber-soft);color:#93600e;border-color:#f2dfb9}
+.badge-gold{background:var(--gold-soft);color:var(--gold-deep);border-color:#f0ddb8}
+.badge-blue{background:var(--blue-soft);color:#2c669f;border-color:#cfe2f4}
+.badge-purple{background:var(--purple-soft);color:#6449a5;border-color:#ddd2f3}
+.badge-gray{background:#f3f0ea;color:#6d6456;border-color:#e7e1d6}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:0 0 auto;background:#c3b9a7}
+.dot.online{background:#35b17a;box-shadow:0 0 0 3px rgba(53,177,122,.16);animation:onlinePulse 2.4s ease-in-out infinite}
+@keyframes onlinePulse{0%,100%{box-shadow:0 0 0 3px rgba(53,177,122,.16)}50%{box-shadow:0 0 0 5px rgba(53,177,122,.06)}}
+.status-pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink-3);white-space:nowrap}
+.status-pill.off{color:var(--muted)}
+.platform-tag{display:inline-flex;align-items:center;gap:6px;padding:3px 9px 3px 7px;border-radius:8px;font-size:11.5px;font-weight:700;background:#f5f1e9;color:var(--ink-3);border:1px solid #ece5d8;white-space:nowrap}
+.platform-tag .ico{width:14px;height:14px}
+.platform-tag.windows{background:#eef4fb;color:#2b659f;border-color:#d7e5f5}
+.platform-tag.android{background:#eaf6ef;color:#1f7a52;border-color:#cbe8d8}
+.platform-tag.linux{background:var(--gold-soft);color:#8a5b0e;border-color:#f0ddb8}
+.platform-tag.macos{background:#f2effa;color:#5f4a9c;border-color:#e0d8f4}
+
+/* ---------- App shell ---------- */
+.app{min-height:100vh}
+.sidebar{position:fixed;inset:0 auto 0 0;width:260px;z-index:60;display:flex;flex-direction:column;padding:22px 16px 16px;color:var(--sidebar-text);background:
+  radial-gradient(300px 220px at 0% 0%,rgba(239,179,72,.13),transparent 68%),
+  linear-gradient(180deg,var(--sidebar) 0%,#19140e 100%);border-right:1px solid rgba(255,255,255,.04);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.sidebar-brand{display:flex;align-items:center;gap:12px;padding:4px 8px 22px}
+.sidebar-name{font-size:17px;font-weight:800;letter-spacing:-.01em;line-height:1.2;color:#fff}
+.sidebar-sub{font-size:11.5px;color:var(--sidebar-muted);letter-spacing:.08em;margin-top:2px}
+.nav{flex:1 1 auto;overflow-y:auto;padding:2px 2px 12px;scrollbar-width:thin;scrollbar-color:#453a2a transparent}
+.nav-label{font-size:10.5px;font-weight:700;letter-spacing:.16em;color:#8a7d68;padding:16px 12px 8px}
+.nav-label:first-child{padding-top:2px}
+.nav-item{display:flex;align-items:center;gap:11px;padding:10px 12px;margin-bottom:3px;border-radius:12px;font-size:13.5px;font-weight:600;color:#cfc4b1;position:relative;transition:background .16s ease,color .16s ease;border:1px solid transparent}
+.nav-item .nav-ico{display:grid;place-items:center;width:22px;height:22px;color:#a99c86;transition:color .16s ease}
+.nav-item .nav-ico .ico{width:18px;height:18px}
+.nav-item:hover{background:rgba(255,255,255,.055);color:#fff}
+.nav-item:hover .nav-ico{color:var(--gold)}
+.nav-item.active{background:linear-gradient(135deg,#f5c970 0%,var(--gold) 55%,#e6a230 100%);color:#241b0a;border-color:rgba(255,255,255,.14);box-shadow:0 12px 22px -12px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.38)}
+.nav-item.active .nav-ico{color:#241b0a}
+.nav-item.active::after{content:"";width:5px;height:5px;border-radius:50%;background:#241b0a;margin-left:auto;opacity:.7}
+.sidebar-foot{margin-top:auto;padding-top:12px;border-top:1px solid rgba(255,255,255,.07)}
+.operator-card{display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:16px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06)}
+.operator-meta{min-width:0;flex:1 1 auto}
+.operator-name{font-size:13px;font-weight:700;color:#fbf4e8;font-family:var(--mono);letter-spacing:-.01em}
+.operator-role{font-size:11px;color:var(--sidebar-muted);margin-top:1px}
+.sidebar-version{padding:12px 8px 0;font-size:10.5px;color:#7f725d;letter-spacing:.05em}
+.icon-btn{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink-3);transition:background .16s ease,color .16s ease,border-color .16s ease,transform .16s ease;flex:0 0 auto}
+.icon-btn:hover{background:#fffdf9;border-color:#dfd4be;color:var(--ink)}
+.icon-btn:active{transform:scale(.96)}
+.icon-btn.dark{width:34px;height:34px;border-radius:10px;background:transparent;border-color:transparent;color:#b7aa94}
+.icon-btn.dark:hover{background:rgba(239,179,72,.14);color:var(--gold)}
+.icon-btn.is-spinning .ico{animation:spin .8s linear infinite}
+.sidebar-overlay{display:none}
+.main{margin-left:260px;min-height:100vh;display:flex;flex-direction:column;min-width:0}
+.topbar{position:sticky;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:74px;padding:12px 32px;background:rgba(247,244,238,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(226,217,202,.66)}
+.topbar-left{display:flex;align-items:center;gap:12px;min-width:0}
+.topbar-left h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.015em;line-height:1.25;color:var(--ink)}
+.topbar-sub{margin:2px 0 0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.topbar-actions{display:flex;align-items:center;gap:9px;flex:0 0 auto}
+.mobile-menu{display:none}
+.user-chip{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px 0 5px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:12.5px;font-weight:700;color:var(--ink-2);transition:border-color .16s ease,background .16s ease}
+.user-chip:hover{border-color:#dfd4be;background:#fffdf9}
+.view{flex:1 1 auto;width:100%;max-width:1360px;margin:0 auto;padding:26px 32px 56px;outline:none}
+.page-enter{animation:pageIn .38s cubic-bezier(.2,.8,.2,1) both}
+@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:20px}
+.page-title{display:flex;align-items:center;gap:10px;margin:0;font-size:23px;font-weight:800;letter-spacing:-.02em;color:var(--ink);line-height:1.25}
+.page-desc{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.6;max-width:660px}
+.count-pill{display:inline-grid;place-items:center;min-width:28px;height:22px;padding:0 8px;border-radius:99px;background:var(--gold-soft);border:1px solid #f0ddb8;color:var(--gold-deep);font-size:11.5px;font-weight:700;font-family:var(--mono)}
+.page-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.search-box{position:relative;display:flex;align-items:center;min-width:250px}
+.search-box .ico{position:absolute;left:13px;width:17px;height:17px;color:var(--muted-2);pointer-events:none}
+.search-box input{width:100%;height:42px;padding:0 14px 0 38px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font-size:13.5px;color:var(--ink);transition:border-color .16s ease,box-shadow .16s ease;-webkit-appearance:none;appearance:none}
+.search-box input::placeholder{color:#b3a998}
+.search-box input:focus{outline:none;border-color:var(--gold-strong);box-shadow:0 0 0 4px rgba(239,179,72,.16)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-card)}
+.table-card{overflow:hidden}
+.table-wrap{overflow-x:auto}
+.data-table{width:100%;border-collapse:collapse;font-size:13px}
+.data-table th{text-align:left;font-size:11.5px;font-weight:700;letter-spacing:.06em;color:var(--muted);padding:13px 18px;background:#fcfaf6;border-bottom:1px solid var(--line);white-space:nowrap;text-transform:uppercase}
+.data-table td{padding:14px 18px;border-bottom:1px solid var(--line-2);vertical-align:middle;color:var(--ink-2)}
+.data-table tbody tr:last-child td{border-bottom:0}
+.data-table tbody tr{transition:background .14s ease}
+.data-table tbody tr:hover{background:#fdfbf7}
+.data-table .cell-main{display:flex;align-items:center;gap:10px;min-width:0}
+.data-table .cell-stack{display:flex;flex-direction:column;gap:2px;min-width:0}
+.data-table .cell-title{font-weight:700;color:var(--ink);font-size:13px;line-height:1.4}
+.data-table .cell-sub{font-size:11.5px;color:var(--muted);line-height:1.45}
+.data-table .cell-sub.mono{font-size:11px}
+.data-table .row-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px}
+.mini-btn{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--muted);transition:background .15s ease,color .15s ease,border-color .15s ease}
+.mini-btn .ico{width:16px;height:16px}
+.mini-btn:hover{background:var(--gold-soft);color:var(--gold-deep);border-color:#f0ddb8}
+.mini-btn.danger:hover{background:var(--danger-soft);color:#a83c37;border-color:var(--danger-line)}
+.mini-btn:active{transform:scale(.94)}
+.row-click{cursor:pointer}
+.table-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:14px 18px;border-top:1px solid var(--line);background:#fcfaf6}
+.table-count{font-size:12.5px;color:var(--muted)}
+.pager{display:flex;align-items:center;gap:5px}
+.page-btn{min-width:32px;height:32px;padding:0 9px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--ink-2);font-size:12.5px;font-weight:600;display:inline-grid;place-items:center;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.page-btn .ico{width:15px;height:15px}
+.page-btn:hover:not(:disabled){border-color:#dfd4be;background:#fffdf9}
+.page-btn:disabled{opacity:.4}
+.page-btn.active{background:var(--ink);border-color:var(--ink);color:#fdf6e8}
+.page-btn.ellipsis{border-color:transparent;background:transparent;pointer-events:none;color:var(--muted-2)}
+.time-main{font-size:12.5px;color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.time-sub{font-size:11.5px;color:var(--muted);margin-top:1px;white-space:nowrap}
+.filter-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.filter-pill{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:99px;border:1px solid var(--line);background:#fff;color:var(--ink-3);font-size:12.5px;font-weight:600;white-space:nowrap;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.filter-pill:hover{border-color:#dfd4be;background:#fffdf9}
+.filter-pill.active{background:var(--ink);border-color:var(--ink);color:#fbf4e5}
+.filter-scroll{max-width:100%;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.filter-scroll::-webkit-scrollbar{display:none}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:52px 20px;gap:6px}
+.empty-ico{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--gold-soft);border:1px solid #f2e2c4;color:var(--gold-deep);margin-bottom:8px}
+.empty-ico .ico{width:25px;height:25px}
+.empty-title{font-size:14px;font-weight:700;color:var(--ink-2)}
+.empty-desc{font-size:12.5px;color:var(--muted);max-width:320px;line-height:1.65}
+.skel{position:relative;overflow:hidden;background:#f3eee4;border-radius:8px}
+.skel::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shimmer 1.35s ease-in-out infinite}
+@keyframes shimmer{100%{transform:translateX(100%)}}
+.skel-row{display:flex;align-items:center;gap:14px;padding:16px 18px;border-bottom:1px solid var(--line-2)}
+.skel-row:last-child{border-bottom:0}
+.skel-avatar{width:36px;height:36px;border-radius:11px;flex:0 0 auto}
+.skel-lines{flex:1 1 auto;display:flex;flex-direction:column;gap:8px}
+.skel-line{height:10px;border-radius:99px}
+.skel-line.w40{width:40%}.skel-line.w55{width:55%}.skel-line.w25{width:25%}.skel-line.w70{width:70%}
+.error-state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:48px 20px}
+.error-state .empty-ico{background:var(--danger-soft);border-color:var(--danger-line);color:#b2413c}
+
+/* ---------- Dashboard ---------- */
+.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:18px}
+.stat-card{position:relative;overflow:hidden;padding:20px 20px 18px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-card);transition:transform .2s ease,box-shadow .2s ease;animation:pageIn .45s cubic-bezier(.2,.8,.2,1) both}
+.stat-card:nth-child(2){animation-delay:.05s}.stat-card:nth-child(3){animation-delay:.1s}.stat-card:nth-child(4){animation-delay:.15s}
+.stat-card:hover{transform:translateY(-2px);box-shadow:0 18px 34px -24px rgba(31,26,18,.36)}
+.stat-card::after{content:"";position:absolute;right:-38px;top:-46px;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,rgba(239,179,72,.16),transparent 68%);pointer-events:none}
+.stat-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px}
+.stat-label{font-size:12.5px;font-weight:700;color:var(--muted);letter-spacing:.03em}
+.stat-ico{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:var(--gold-soft);border:1px solid #f1dfbe;color:var(--gold-deep);flex:0 0 auto}
+.stat-ico .ico{width:19px;height:19px}
+.stat-ico.green{background:var(--success-soft);border-color:#c9e8d8;color:#1f7550}
+.stat-ico.blue{background:var(--blue-soft);border-color:#cfe2f4;color:#2c669f}
+.stat-ico.purple{background:var(--purple-soft);border-color:#ddd2f3;color:#6449a5}
+.stat-value{font-size:32px;font-weight:800;letter-spacing:-.03em;line-height:1.05;color:var(--ink);font-variant-numeric:tabular-nums}
+.stat-meta{margin-top:9px;font-size:12px;color:var(--muted);line-height:1.5;min-height:18px}
+.stat-meta strong{color:var(--ink-2);font-weight:700}
+.dash-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.dash-grid-2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+.panel{padding:20px 22px 22px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.panel-title{display:flex;align-items:center;gap:9px;margin:0;font-size:14px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
+.panel-title .ico{width:17px;height:17px;color:var(--gold-deep)}
+.panel-note{font-size:11.5px;color:var(--muted-2)}
+.bar-list{display:flex;flex-direction:column;gap:16px}
+.bar-item{display:flex;flex-direction:column;gap:7px}
+.bar-top{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px}
+.bar-name{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink-2)}
+.bar-count{color:var(--muted);font-family:var(--mono);font-size:12px;white-space:nowrap}
+.bar-count strong{color:var(--ink);font-weight:700}
+.bar-track{height:9px;border-radius:99px;background:#f3eee4;overflow:hidden}
+.bar-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#f5c66c,var(--gold));min-width:4px;animation:barGrow .8s cubic-bezier(.2,.8,.2,1) both;transform-origin:left}
+.bar-fill.windows{background:linear-gradient(90deg,#7db5e8,#3c7fc0)}
+.bar-fill.android{background:linear-gradient(90deg,#67c99a,#2c9463)}
+.bar-fill.linux{background:linear-gradient(90deg,#f5c66c,#e5a234)}
+.bar-fill.macos{background:linear-gradient(90deg,#ab93e2,#7e61c2)}
+.bar-fill.unknown{background:linear-gradient(90deg,#c9c0b2,#a79c8b)}
+@keyframes barGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.login-list{display:flex;flex-direction:column}
+.login-item{display:flex;align-items:center;gap:11px;padding:10px 2px;border-bottom:1px solid var(--line-2)}
+.login-item:last-child{border-bottom:0;padding-bottom:2px}
+.login-item:first-child{padding-top:0}
+.login-meta{flex:1 1 auto;min-width:0}
+.login-name{font-size:13px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.login-time{font-size:11.5px;color:var(--muted);margin-top:1px}
+.login-dot{width:8px;height:8px;border-radius:50%;background:var(--gold);opacity:.8;flex:0 0 auto}
+.release-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.release-tile{display:flex;flex-direction:column;gap:9px;padding:14px;border-radius:16px;border:1px solid var(--line);background:#fcfaf6;transition:border-color .16s ease,background .16s ease,transform .16s ease;min-width:0}
+.release-tile:hover{border-color:#ecd9b5;background:#fdf9f1;transform:translateY(-1px)}
+.release-tile-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.release-ver{font-family:var(--mono);font-size:16px;font-weight:700;color:var(--ink);letter-spacing:-.02em}
+.release-file{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.release-empty{font-size:12px;color:var(--muted-2);padding:4px 0}
+.release-tile a.release-link{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:700;color:var(--gold-deep);margin-top:1px}
+.release-tile a.release-link:hover{text-decoration:underline}
+.release-tile a.release-link .ico{width:13px;height:13px}
+.quick-note{display:flex;align-items:flex-start;gap:10px;padding:13px 15px;border-radius:14px;background:var(--gold-soft);border:1px solid #f2e2c4;font-size:12.5px;line-height:1.65;color:#775619}
+.quick-note .ico{width:17px;height:17px;color:var(--gold-deep);margin-top:1px}
+.quick-note strong{color:#5c410d}
+
+/* ---------- Drawer ---------- */
+.drawer-overlay{position:fixed;inset:0;z-index:80;background:rgba(24,19,12,.45);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:fadeIn .2s ease both}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:81;width:min(470px,100vw);display:flex;flex-direction:column;background:#fff;border-radius:24px 0 0 24px;box-shadow:-24px 0 70px -30px rgba(20,15,8,.5);animation:drawerIn .3s cubic-bezier(.2,.8,.2,1) both;overflow:hidden}
+@keyframes drawerIn{from{transform:translateX(36px);opacity:.5}to{transform:none;opacity:1}}
+.drawer-head{padding:22px 24px 18px;border-bottom:1px solid var(--line-2);display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:linear-gradient(180deg,#fffdf9,#fff)}
+.drawer-user{display:flex;align-items:center;gap:13px;min-width:0}
+.drawer-name{font-size:17px;font-weight:800;letter-spacing:-.01em;color:var(--ink);line-height:1.3;word-break:break-all}
+.drawer-badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.drawer-body{flex:1 1 auto;overflow-y:auto;padding:20px 24px 24px;display:flex;flex-direction:column;gap:20px;scrollbar-width:thin}
+.drawer-loading{padding:28px 24px;display:flex;flex-direction:column;gap:14px}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.info-cell{padding:12px 14px;border-radius:13px;background:#fcfaf6;border:1px solid var(--line-2)}
+.info-label{font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted-2);margin-bottom:4px}
+.info-value{font-size:13px;font-weight:600;color:var(--ink-2);word-break:break-word;line-height:1.5}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.section-title{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:800;letter-spacing:.02em;color:var(--ink-2);margin:0}
+.section-title .ico{width:15px;height:15px;color:var(--gold-deep)}
+.section-count{font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.drawer-device{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:13px;border:1px solid var(--line-2);background:#fff;margin-bottom:8px}
+.drawer-device:last-child{margin-bottom:0}
+.drawer-device .platform-tag{width:34px;height:34px;padding:0;justify-content:center;border-radius:10px;flex:0 0 auto}
+.drawer-device .platform-tag .ico{width:17px;height:17px}
+.drawer-device-meta{flex:1 1 auto;min-width:0}
+.drawer-device-name{font-size:13px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drawer-device-id{font-size:11px;color:var(--muted);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+.drawer-device-side{text-align:right;flex:0 0 auto}
+.drawer-foot{padding:16px 24px 20px;border-top:1px solid var(--line-2);background:#fcfaf6;display:flex;flex-direction:column;gap:9px}
+.drawer-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.drawer-actions .btn{width:100%;padding:0 10px;font-size:12.5px;height:40px}
+.drawer-actions .span-2{grid-column:1 / -1}
+.drawer-deleted-note{padding:13px 14px;border-radius:13px;background:var(--danger-soft);border:1px solid var(--danger-line);color:#963b36;font-size:12.5px;line-height:1.6}
+
+/* ---------- Modal ---------- */
+.modal-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(24,19,12,.48);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:fadeIn .18s ease both;overflow-y:auto}
+.modal{width:min(430px,100%);background:#fff;border-radius:24px;padding:26px 26px 22px;box-shadow:var(--shadow-pop);animation:modalIn .24s cubic-bezier(.2,.8,.2,1) both;border:1px solid rgba(255,255,255,.7)}
+@keyframes modalIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+.modal-icon{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;margin-bottom:15px;background:var(--gold-soft);border:1px solid #f2e2c4;color:var(--gold-deep)}
+.modal-icon .ico{width:23px;height:23px}
+.modal-icon.danger{background:var(--danger-soft);border-color:var(--danger-line);color:#b2413c}
+.modal-icon.success{background:var(--success-soft);border-color:var(--success-line);color:#1f7550}
+.modal h3{margin:0 0 8px;font-size:18px;font-weight:800;letter-spacing:-.015em;color:var(--ink)}
+.modal p{margin:0;font-size:13px;line-height:1.72;color:var(--ink-3)}
+.modal .target-chip{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:5px 11px;border-radius:9px;background:#f8f4ec;border:1px solid var(--line);font-family:var(--mono);font-size:12px;font-weight:600;color:var(--ink-2);max-width:100%;word-break:break-all}
+.modal-list{margin:12px 0 0;padding:11px 13px;border-radius:12px;background:#fcfaf6;border:1px solid var(--line-2);font-size:12.5px;color:var(--ink-3);line-height:1.7;list-style:none}
+.modal-list li{display:flex;gap:8px;align-items:flex-start}
+.modal-list li::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--gold);margin-top:7px;flex:0 0 auto}
+.modal-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:22px}
+.modal-actions .btn{min-width:88px}
+.modal-error{display:flex;align-items:flex-start;gap:8px;margin-top:14px;padding:10px 12px;border-radius:11px;background:var(--danger-soft);border:1px solid var(--danger-line);color:#a33a36;font-size:12.5px;line-height:1.55}
+.modal-error .ico{width:16px;height:16px;margin-top:1px}
+.temp-secret{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 4px;padding:13px 14px;border-radius:13px;background:#fbf7ef;border:1.5px dashed #e6d5b2}
+.temp-secret code{font-family:var(--mono);font-size:17px;font-weight:700;letter-spacing:.07em;color:var(--ink);word-break:break-all;user-select:all}
+.temp-note{display:flex;align-items:flex-start;gap:9px;margin-top:12px;padding:11px 12px;border-radius:12px;background:var(--amber-soft);border:1px solid #f0ddb8;color:#7c560f;font-size:12.5px;line-height:1.65}
+.temp-note .ico{width:16px;height:16px;margin-top:2px}
+
+/* ---------- Toast ---------- */
+.toast-root{position:fixed;right:22px;bottom:22px;z-index:130;display:flex;flex-direction:column;align-items:flex-end;gap:9px;pointer-events:none}
+.toast{display:flex;align-items:center;gap:9px;max-width:min(360px,calc(100vw - 32px));padding:11px 15px 11px 12px;border-radius:14px;background:#221b12;color:#fdf7ec;font-size:13px;font-weight:600;line-height:1.5;box-shadow:0 20px 40px -18px rgba(15,11,6,.65);animation:toastIn .28s cubic-bezier(.2,.8,.2,1) both;border:1px solid rgba(255,255,255,.08)}
+.toast.leaving{animation:toastOut .22s ease both}
+.toast .toast-ico{display:grid;place-items:center;width:22px;height:22px;border-radius:8px;flex:0 0 auto;background:rgba(239,179,72,.18);color:var(--gold)}
+.toast.error .toast-ico{background:rgba(224,100,95,.2);color:#ff9a94}
+.toast.success .toast-ico{background:rgba(86,201,146,.18);color:#7ddcae}
+.toast .ico{width:14px;height:14px}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes toastOut{to{opacity:0;transform:translateY(6px) scale(.97)}}
+
+/* ---------- Forms in pages ---------- */
+.form-card{padding:24px 26px 26px}
+.form-grid{display:flex;flex-direction:column;gap:16px;max-width:460px}
+.form-hint{font-size:12px;color:var(--muted);line-height:1.65;margin-top:7px}
+.form-actions{display:flex;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap}
+.pw-strength{display:flex;align-items:center;gap:10px;margin-top:8px}
+.pw-bars{display:flex;gap:4px;flex:1 1 auto}
+.pw-bar{height:4px;flex:1;border-radius:99px;background:#eee8dc;transition:background .2s ease}
+.pw-bar.on.weak{background:#e07a4f}.pw-bar.on.mid{background:var(--gold)}.pw-bar.on.strong{background:#39ab78}
+.pw-text{font-size:11.5px;color:var(--muted);min-width:36px;text-align:right}
+.security-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:16px;align-items:start}
+.side-card{padding:20px 22px}
+.kv-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid var(--line-2);font-size:12.5px}
+.kv-row:last-child{border-bottom:0;padding-bottom:0}
+.kv-row .k{color:var(--muted);flex:0 0 auto}
+.kv-row .v{color:var(--ink-2);font-weight:600;text-align:right;word-break:break-word}
+.tips{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:11px}
+.tips li{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:var(--ink-3);line-height:1.65}
+.tips .ico{width:16px;height:16px;color:var(--gold-deep);margin-top:2px}
+.releases-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.release-card{padding:21px 22px;display:flex;flex-direction:column;gap:14px}
+.release-card-head{display:flex;align-items:center;gap:12px}
+.release-card-ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;flex:0 0 auto;background:#f5f1e9;border:1px solid var(--line);color:var(--ink-2)}
+.release-card-ico .ico{width:22px;height:22px}
+.release-card-ico.windows{background:#eef4fb;border-color:#d7e5f5;color:#2b659f}
+.release-card-ico.android{background:#eaf6ef;border-color:#cbe8d8;color:#1f7a52}
+.release-card-ico.linux{background:var(--gold-soft);border-color:#f0ddb8;color:#8a5b0e}
+.release-card-ico.macos{background:#f2effa;border-color:#e0d8f4;color:#5f4a9c}
+.release-card-name{font-size:14px;font-weight:800;color:var(--ink);letter-spacing:-.01em}
+.release-card-sub{font-size:11.5px;color:var(--muted);margin-top:2px}
+.release-card-ver{font-family:var(--mono);font-size:26px;font-weight:800;letter-spacing:-.03em;color:var(--ink);line-height:1.1}
+.release-card-meta{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.release-card-meta .mono{font-size:11.5px;color:var(--ink-3);word-break:break-all}
+.release-card .btn{align-self:flex-start}
+.copy-inline{display:inline-grid;place-items:center;width:26px;height:26px;border:1px solid transparent;border-radius:7px;background:transparent;color:var(--muted-2);transition:background .15s ease,color .15s ease,border-color .15s ease;flex:0 0 auto;vertical-align:middle}
+.copy-inline:hover{background:var(--gold-soft);color:var(--gold-deep);border-color:#f0ddb8}
+.copy-inline .ico{width:14px;height:14px}
+.shortid-text{font-family:var(--mono);font-size:13.5px;font-weight:700;letter-spacing:.04em;color:var(--ink);white-space:nowrap}
+.addr-text{display:inline-block;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;font-size:11.5px;color:var(--ink-3);font-family:var(--mono)}
+.audit-detail{font-size:11.5px;color:var(--ink-3);line-height:1.55;max-width:280px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.audit-target{font-size:12px;font-family:var(--mono);color:var(--ink-2);word-break:break-all;max-width:200px}
+.audit-ip{font-size:11.5px;color:var(--ink-2);font-family:var(--mono);white-space:nowrap}
+.audit-ua{font-size:11px;color:var(--muted-2);max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbd-hint{font-family:var(--mono);font-size:11px;padding:1px 6px;border-radius:6px;border:1px solid var(--line);background:#fbf8f2;color:var(--muted)}
+
+/* ---------- 二要素 / 恢复码 ---------- */
+.label-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.link-btn{background:none;border:0;padding:0;font-size:12px;font-weight:700;color:var(--gold-deep);border-radius:6px;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--gold-soft-2)}
+.link-btn:hover{color:var(--ink)}
+.field-hint{margin:8px 0 0;font-size:11.5px;line-height:1.6;color:var(--muted)}
+.warn-banner{display:flex;align-items:center;gap:12px;margin:0 0 16px;padding:12px 16px;border:1px solid var(--danger-line);border-radius:var(--radius-md);background:var(--danger-soft);color:#8c2b27;font-size:12.5px;font-weight:600;line-height:1.5}
+.warn-banner .ico{width:18px;height:18px;color:var(--danger)}
+.warn-banner .warn-text{flex:1 1 auto;min-width:0}
+.main > .warn-banner{margin:16px 22px 0}
+.recovery-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 0}
+.recovery-code{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fbf8f2;font-family:var(--mono);font-size:14px;font-weight:700;letter-spacing:.08em;color:var(--ink)}
+.secret-box{padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fbf8f2;font-family:var(--mono);font-size:12px;word-break:break-all;color:var(--ink-2);margin-top:6px}
+.modal-warn{display:flex;gap:8px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:var(--radius-sm);background:var(--amber-soft);border:1px solid #f0ddb8;color:#7a5108;font-size:12px;line-height:1.6}
+
+/* ---------- Responsive ---------- */
+@media (max-width:1120px){
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .release-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dash-grid,.dash-grid-2{grid-template-columns:1fr}
+  .security-grid{grid-template-columns:1fr}
+}
+@media (max-width:1024px){
+  .sidebar{transform:translateX(-104%);box-shadow:24px 0 60px -30px rgba(15,11,6,.55)}
+  .sidebar.open{transform:none}
+  .sidebar-overlay{display:block;position:fixed;inset:0;z-index:55;background:rgba(24,19,12,.44);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:opacity .25s ease}
+  .sidebar-overlay.show{opacity:1;pointer-events:auto}
+  .main{margin-left:0}
+  .mobile-menu{display:inline-grid}
+  .view{padding:22px 22px 48px}
+  .topbar{padding:11px 22px}
+}
+@media (max-width:900px){
+  .login-card{grid-template-columns:1fr;max-width:480px}
+  .login-brand{display:none}
+  .login-mobile-brand{display:flex}
+  .login-panel{padding:36px 34px 32px}
+  .login-view{padding:20px 16px}
+}
+@media (max-width:760px){
+  .view{padding:18px 16px 44px}
+  .topbar{padding:10px 16px;min-height:66px}
+  .topbar-sub{display:none}
+  .topbar-left h1{font-size:18px}
+  .user-chip-name{display:none}
+  .user-chip{padding:0 4px}
+  .page-head{align-items:stretch;gap:14px}
+  .page-title{font-size:20px}
+  .page-tools{width:100%}
+  .search-box{flex:1 1 100%;min-width:0}
+  .stats-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+  .stat-card{padding:15px 15px 14px;border-radius:17px}
+  .stat-top{margin-bottom:12px}
+  .stat-label{font-size:11.5px}
+  .stat-ico{width:34px;height:34px;border-radius:11px}
+  .stat-ico .ico{width:17px;height:17px}
+  .stat-value{font-size:25px}
+  .stat-meta{font-size:11px;margin-top:6px}
+  .panel{padding:16px 16px 18px}
+  .release-grid{grid-template-columns:1fr 1fr;gap:9px}
+  .release-tile{padding:11px;border-radius:13px}
+  .release-ver{font-size:14px}
+  .releases-page{grid-template-columns:1fr}
+  .responsive-table thead{display:none}
+  .responsive-table,.responsive-table tbody,.responsive-table tr,.responsive-table td{display:block;width:100%}
+  .responsive-table tbody tr{padding:14px 16px;border-bottom:1px solid var(--line)}
+  .responsive-table tbody tr:last-child{border-bottom:0}
+  .responsive-table tbody tr:hover{background:transparent}
+  .responsive-table td{border:0;padding:5px 0;display:flex;align-items:center;justify-content:space-between;gap:14px;text-align:right}
+  .responsive-table td::before{content:attr(data-label);flex:0 0 76px;text-align:left;font-size:11.5px;font-weight:700;letter-spacing:.03em;color:var(--muted);}
+  .responsive-table td[data-label=""]::before{display:none}
+  .responsive-table td[data-label=""]{justify-content:flex-start;text-align:left;padding-bottom:9px}
+  .responsive-table td .cell-main{justify-content:flex-end;text-align:right}
+  .responsive-table td[data-label=""] .cell-main{justify-content:flex-start;text-align:left}
+  .responsive-table td .row-actions{justify-content:flex-end}
+  .responsive-table td[data-label=""] .row-actions{justify-content:flex-start}
+  .responsive-table .cell-stack{align-items:flex-end}
+  .responsive-table td[data-label=""] .cell-stack{align-items:flex-start}
+  .responsive-table .addr-text{max-width:150px}
+  .responsive-table .audit-detail,.responsive-table .audit-ua{max-width:190px}
+  .responsive-table td[data-label=""] .audit-target{max-width:100%}
+  .table-footer{padding:12px 14px}
+  .drawer{border-radius:0}
+  .info-grid{grid-template-columns:1fr 1fr}
+  .drawer-foot{padding:14px 18px 18px}
+  .drawer-head{padding:18px 18px 14px}
+  .drawer-body{padding:16px 18px 20px}
+  .toast-root{left:16px;right:16px;bottom:16px;align-items:stretch}
+  .toast{max-width:none}
+  .modal{padding:22px 20px 18px;border-radius:21px}
+  .form-card{padding:18px 18px 20px}
+  .login-panel{padding:30px 24px 26px}
+  .login-head h2{font-size:24px}
+}
+@media (max-width:520px){
+  .stats-grid{grid-template-columns:1fr 1fr}
+  .release-grid{grid-template-columns:1fr}
+  .stat-label{letter-spacing:0}
+  .info-grid{grid-template-columns:1fr}
+  .login-view{padding:14px 12px}
+  .login-card{border-radius:24px}
+  .login-panel{padding:26px 20px 22px}
+  .input-wrap input{height:48px}
+  .drawer-actions{grid-template-columns:1fr}
+  .drawer-actions .span-2{grid-column:auto}
+  .filter-scroll{margin:0 -16px;padding:0 16px 2px}
+  .topbar-actions{gap:6px}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+}
+</style>
+</head>
+<body>
+<!-- 启动遮罩：正在检查已有会话时显示，避免登录页/主界面闪烁 -->
+<div id="boot-screen" class="boot-screen" aria-hidden="true">
+  <div class="boot-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 21.2 31 10.5 22.6 30.2 18.4 22.2 9 21.2Z" fill="#231a09"/></svg></div>
+  <div class="boot-text">TailDesk 控制台</div>
+  <div class="boot-bar"><span></span></div>
+</div>
+
+<!-- 登录页 -->
+<section id="login-view" class="login-view" hidden>
+  <div class="login-card" id="login-card">
+    <div class="login-brand">
+      <div class="brand-orb orb-a"></div>
+      <div class="brand-orb orb-b"></div>
+      <div class="login-brand-top">
+        <div class="brand-lockup">
+          <span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 21.2 31 10.5 22.6 30.2 18.4 22.2 9 21.2Z" fill="#231a09"/></svg></span>
+          <span class="brand-name">TailDesk</span>
+        </div>
+        <span class="brand-chip">控制台</span>
+      </div>
+      <div class="login-brand-body">
+        <p class="eyebrow light">TAILDESK CLOUD</p>
+        <h1>让每一台设备，<br>都被妥帖管理。</h1>
+        <p class="login-lead">用户、设备、短 ID 与版本发布，一处尽览。简洁、克制、安全。</p>
+        <ul class="login-points">
+          <li>
+            <span class="point-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span>
+            <div><strong>一目了然</strong><span>用户、设备与在线状态的关键数据实时汇总</span></div>
+          </li>
+          <li>
+            <span class="point-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+            <div><strong>用户与设备</strong><span>禁用账号、重置凭据、解绑设备，几步完成</span></div>
+          </li>
+          <li>
+            <span class="point-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+            <div><strong>全程留痕</strong><span>登录、改密与敏感操作写入审计日志，可查可溯</span></div>
+          </li>
+        </ul>
+      </div>
+      <div class="login-brand-foot"><span class="status-dot"></span>仅授权管理员可访问 · 全部操作留痕</div>
+    </div>
+    <div class="login-panel">
+      <div class="login-mobile-brand">
+        <span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 21.2 31 10.5 22.6 30.2 18.4 22.2 9 21.2Z" fill="#231a09"/></svg></span>
+        <span class="brand-name">TailDesk 控制台</span>
+      </div>
+      <div class="login-head">
+        <p class="eyebrow">OPERATOR ACCESS</p>
+        <h2>登录控制台</h2>
+        <p class="login-sub" id="login-sub">使用管理员密码 + 图片验证码进入后台。</p>
+      </div>
+      <form id="login-form" novalidate autocomplete="off">
+        <div class="field">
+          <label for="login-password">管理员密码</label>
+          <div class="input-wrap">
+            <span class="input-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+            <input id="login-password" type="password" autocomplete="current-password" placeholder="输入管理员密码" required aria-label="管理员密码">
+            <button type="button" class="input-trail" data-action="toggle-password" data-target="login-password" aria-label="显示密码" title="显示 / 隐藏密码">
+              <svg class="ico ico-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="label-row">
+            <label for="login-captcha">图片验证码</label>
+            <button type="button" class="link-btn" data-action="refresh-captcha" aria-label="换一张验证码">换一张</button>
+          </div>
+          <div class="captcha-row">
+            <div class="input-wrap">
+              <span class="input-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m4 17 5-4 4 3 3-2 4 3"/></svg></span>
+              <input id="login-captcha" class="captcha-input" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="6" placeholder="输入图中 5 个字符" required aria-label="图片验证码">
+            </div>
+            <button type="button" class="captcha-box" id="login-captcha-box" data-action="refresh-captcha" aria-label="换一张验证码" title="看不清？点击换一张">
+              <img id="login-captcha-img" alt="验证码" width="160" height="56">
+              <span class="captcha-state" id="login-captcha-state">加载中…</span>
+            </button>
+          </div>
+          <p class="captcha-hint">不区分大小写 · <b>3 分钟</b>内有效，看不清就点图换一张。</p>
+        </div>
+        <div class="field" id="login-second-field" hidden>
+          <div class="label-row">
+            <label for="login-totp" id="login-second-label">动态验证码</label>
+            <button type="button" class="link-btn" id="login-mode-toggle" data-action="login-mode-toggle" aria-label="切换为恢复码登录">使用恢复码</button>
+          </div>
+          <div class="input-wrap">
+            <span class="input-ico"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span>
+            <input id="login-totp" class="totp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required aria-label="6 位动态验证码">
+            <span class="input-trail totp-hint" id="login-second-hint">6 位数字</span>
+          </div>
+          <p class="field-hint" id="login-second-note">没有装认证器 App？点右侧「使用恢复码」，改用一次性备用码登录。</p>
+        </div>
+        <div id="login-error" class="form-error" role="alert" hidden></div>
+        <button id="login-submit" class="btn btn-primary btn-lg btn-block" type="submit">
+          <span class="btn-label">进入控制台</span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+        </button>
+      </form>
+      <div class="login-foot" id="login-foot">登录方式：密码 + 图片验证码（防脚本爆破）。二要素当前关闭，可在后台「账户安全」一键重新启用。</div>
+      <div class="login-account-chip"><span class="avatar avatar-gold avatar-sm">T</span><span>管理员账号 <strong>lg051222</strong></span></div>
+    </div>
+  </div>
+  <div class="login-copy">© <span id="login-year"></span> TailDesk · 安全连接</div>
+</section>
+
+<!-- 主界面 -->
+<div id="app" class="app" hidden>
+  <div id="sidebar-overlay" class="sidebar-overlay" data-action="close-sidebar"></div>
+  <aside id="sidebar" class="sidebar" aria-label="侧边导航">
+    <div class="sidebar-brand">
+      <span class="brand-mark"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M9 21.2 31 10.5 22.6 30.2 18.4 22.2 9 21.2Z" fill="#231a09"/></svg></span>
+      <div><div class="sidebar-name">TailDesk</div><div class="sidebar-sub">管理控制台</div></div>
+    </div>
+    <nav class="nav" aria-label="主导航">
+      <div class="nav-label">工作台</div>
+      <a class="nav-item" href="#/dashboard" data-route="dashboard"><span class="nav-ico" data-icon="dashboard"></span><span>概览</span></a>
+      <a class="nav-item" href="#/users" data-route="users"><span class="nav-ico" data-icon="users"></span><span>用户</span></a>
+      <a class="nav-item" href="#/devices" data-route="devices"><span class="nav-ico" data-icon="devices"></span><span>设备</span></a>
+      <a class="nav-item" href="#/shortids" data-route="shortids"><span class="nav-ico" data-icon="hash"></span><span>短 ID</span></a>
+      <div class="nav-label">运营</div>
+      <a class="nav-item" href="#/releases" data-route="releases"><span class="nav-ico" data-icon="releases"></span><span>版本发布</span></a>
+      <a class="nav-item" href="#/audit" data-route="audit"><span class="nav-ico" data-icon="audit"></span><span>审计日志</span></a>
+      <div class="nav-label">设置</div>
+      <a class="nav-item" href="#/security" data-route="security"><span class="nav-ico" data-icon="security"></span><span>账户安全</span></a>
+    </nav>
+    <div class="sidebar-foot">
+      <div class="operator-card">
+        <span class="avatar avatar-gold">T</span>
+        <div class="operator-meta"><div class="operator-name" id="side-username">lg051222</div><div class="operator-role">管理员</div></div>
+        <button class="icon-btn dark" type="button" data-action="logout" title="退出登录" aria-label="退出登录"><span data-icon="logout"></span></button>
+      </div>
+      <div class="sidebar-version">TailDesk Cloud · 安全会话 2 小时</div>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button class="icon-btn mobile-menu" type="button" data-action="open-sidebar" aria-label="打开导航"><span data-icon="menu"></span></button>
+        <div style="min-width:0"><h1 id="topbar-title">概览</h1><p id="topbar-sub" class="topbar-sub"></p></div>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" type="button" id="refresh-btn" data-action="refresh" title="刷新当前页面" aria-label="刷新当前页面"><span data-icon="refresh"></span></button>
+        <a class="user-chip" href="#/security" title="账户安全"><span class="avatar avatar-gold avatar-sm">T</span><span class="user-chip-name" id="top-username">lg051222</span></a>
+      </div>
+    </header>
+    <div id="twofa-banner" class="warn-banner" hidden role="alert">
+      <span data-icon="alert"></span>
+      <span class="warn-text">当前未启用二要素（动态码）：登录已由「密码 + 图片验证码」保护，但仍建议重新启用二要素。</span>
+      <button type="button" class="btn btn-primary btn-sm" data-action="twofa-enable" id="twofa-banner-btn">一键重新启用二要素</button>
+    </div>
+    <main id="view" class="view" tabindex="-1"></main>
+  </div>
+</div>
+
+<div id="drawer-root"></div>
+<div id="modal-root"></div>
+<div id="toast-root" class="toast-root" aria-live="polite"></div>
+<script>
+(function () {
+  'use strict'
+
+  // =========================================================================
+  // 图标（内联 SVG，全部自包含）
+  // =========================================================================
+  var ICONS = {
+    dashboard: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    devices: '<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
+    hash: '<line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>',
+    releases: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+    audit: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+    security: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+    menu: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
+    close: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+    search: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
+    refresh: '<path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/>',
+    copy: '<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>',
+    eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>',
+    lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+    key: '<circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/>',
+    trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+    alert: '<path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',
+    info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
+    check: '<polyline points="20 6 9 17 4 12"/>',
+    checkCircle: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>',
+    arrowRight: '<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>',
+    arrowUpRight: '<line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/>',
+    chevronLeft: '<polyline points="15 18 9 12 15 6"/>',
+    chevronRight: '<polyline points="9 18 15 12 9 6"/>',
+    userPlus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>',
+    userCheck: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/>',
+    activity: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
+    inbox: '<polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    windows: '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
+    android: '<rect x="6" y="9" width="12" height="10" rx="2"/><path d="M8 9a4 4 0 0 1 8 0"/><line x1="8" y1="2" x2="9.5" y2="5"/><line x1="16" y1="2" x2="14.5" y2="5"/><circle cx="9.5" cy="13" r=".8" fill="currentColor" stroke="none"/><circle cx="14.5" cy="13" r=".8" fill="currentColor" stroke="none"/>',
+    linux: '<rect x="3" y="4" width="18" height="16" rx="2"/><polyline points="7 9 10 12 7 15"/><line x1="12" y1="15" x2="17" y2="15"/>',
+    macos: '<rect x="4" y="4" width="16" height="11" rx="2"/><path d="M2 19h20"/>'
+  }
+
+  function icon(name, cls) {
+    return '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || '') + '</svg>'
+  }
+
+  // =========================================================================
+  // 基础工具
+  // =========================================================================
+  function $(selector, root) { return (root || document).querySelector(selector) }
+  function $all(selector, root) { return Array.prototype.slice.call((root || document).querySelectorAll(selector)) }
+  function esc(value) {
+    return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
+    })
+  }
+  function pad2(n) { return String(n).padStart(2, '0') }
+  function fmtDate(ms) {
+    if (!ms) return '—'
+    var d = new Date(Number(ms))
+    if (isNaN(d.getTime())) return '—'
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate())
+  }
+  function fmtTime(ms) {
+    if (!ms) return '—'
+    var d = new Date(Number(ms))
+    if (isNaN(d.getTime())) return '—'
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes())
+  }
+  function fmtDateTime(ms) { return fmtDate(ms) + ' ' + fmtTime(ms) }
+  function fmtFullDateTime(ms) { return ms ? fmtDateTime(ms) + ':' + pad2(new Date(Number(ms)).getSeconds()) : '—' }
+  function fmtRelative(ms) {
+    if (!ms) return '从未'
+    var diff = Date.now() - Number(ms)
+    if (diff < 0) diff = 0
+    if (diff < 45000) return '刚刚'
+    if (diff < 3600000) return Math.max(1, Math.round(diff / 60000)) + ' 分钟前'
+    if (diff < 86400000) return Math.round(diff / 3600000) + ' 小时前'
+    if (diff < 30 * 86400000) return Math.round(diff / 86400000) + ' 天前'
+    return fmtDate(ms)
+  }
+  function fmtSize(bytes) {
+    var n = Number(bytes)
+    if (!isFinite(n) || n <= 0) return '—'
+    if (n < 1024) return n + ' B'
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB'
+    if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB'
+    return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB'
+  }
+  function fmtWait(sec) {
+    var s = Math.max(1, Math.ceil(Number(sec) || 1))
+    if (s >= 60) {
+      var m = Math.floor(s / 60)
+      var r = s % 60
+      return r ? m + ' 分 ' + r + ' 秒' : m + ' 分钟'
+    }
+    return s + ' 秒'
+  }
+  function platformKey(p) {
+    var k = String(p || '').toLowerCase()
+    return ['windows', 'android', 'linux', 'macos'].indexOf(k) >= 0 ? k : 'unknown'
+  }
+  function platformLabel(p) {
+    var map = { windows: 'Windows', android: 'Android', linux: 'Linux', macos: 'macOS', unknown: '未知平台' }
+    return map[platformKey(p)] || String(p || '未知')
+  }
+  function platformIcon(p) {
+    var k = platformKey(p)
+    return k === 'unknown' ? 'devices' : k
+  }
+  function platformTag(p) {
+    var k = platformKey(p)
+    return '<span class="platform-tag ' + k + '">' + icon(platformIcon(p), 'ico-sm') + esc(platformLabel(p)) + '</span>'
+  }
+  function groupShortId(id) {
+    return String(id || '').replace(/(\d{3})(?=\d)/g, '$1 ')
+  }
+  function debounceTimer(key, fn, ms) {
+    clearTimeout(state.searchTimers[key])
+    state.searchTimers[key] = setTimeout(fn, ms)
+  }
+
+  // =========================================================================
+  // 全局状态
+  // =========================================================================
+  var state = {
+    entered: false,
+    username: 'lg051222',
+    route: 'dashboard',
+    seq: 0,
+    pages: {},
+    totals: { users: 0, devices: 0, shortids: 0, audit: 0 },
+    dashTimer: null,
+    dashSig: '',
+    refreshBusy: false,
+    modalConfirm: null,
+    modalAfter: null,
+    modalBusy: false,
+    modalLabel: '确认',
+    tempPassword: '',
+    drawerUsername: null,
+    lockTimer: null,
+    searchTimers: {},
+    // 登录页第二要素模式：'totp'（6 位动态码）或 'recovery'（一次性恢复码）。
+    loginMode: 'totp',
+    // 二要素是否启用（登录前由 /captcha 顺带返回，登录后由 /me 返回）；false 时隐藏动态码输入框。
+    twofaEnabled: true,
+    // 当前图片验证码令牌（服务端签发，3 分钟过期，提交登录时原样回传）。
+    captchaToken: '',
+    // 刚生成的恢复码明文（仅用于「全部复制」，关闭弹窗即清空）。
+    recoveryCodes: ''
+  }
+
+  // =========================================================================
+  // API 封装与错误提示
+  // =========================================================================
+  function ApiError(status, code, data) {
+    var err = new Error(code || ('HTTP ' + status))
+    err.name = 'ApiError'
+    err.status = status
+    err.code = code || ''
+    err.data = data || null
+    return err
+  }
+
+  async function api(path, options) {
+    options = options || {}
+    var method = options.method || 'GET'
+    var headers = { 'X-Requested-With': 'taildesk-operator' }
+    var init = { method: method, headers: headers, credentials: 'same-origin', cache: 'no-store' }
+    if (options.body !== undefined) {
+      headers['Content-Type'] = 'application/json'
+      init.body = JSON.stringify(options.body)
+    }
+    var res
+    try {
+      res = await fetch('/api/lg051222' + path, init)
+    } catch (e) {
+      throw ApiError(0, 'network', null)
+    }
+    var data = null
+    try { data = await res.json() } catch (e) { data = null }
+    if (!res.ok) {
+      if (res.status === 401 && !options.allow401) handleSessionLost()
+      throw ApiError(res.status, data && data.error ? data.error : '', data)
+    }
+    return data || {}
+  }
+
+  function handleSessionLost() {
+    if (!state.entered) return
+    state.entered = false
+    showLogin('登录已过期，请重新登录。')
+  }
+
+  function errorMessage(err) {
+    if (!err) return '操作失败，请稍后重试'
+    var code = err.code || ''
+    var status = err.status || 0
+    if (status === 0) return '网络连接失败，请检查网络后重试'
+    if (status === 429) {
+      var ra = err.data && err.data.retry_after
+      return ra ? '操作过于频繁，请 ' + fmtWait(ra) + ' 后再试' : '操作过于频繁，请稍后再试'
+    }
+    switch (code) {
+      case 'invalid credentials': return '密码、动态码或恢复码不正确'
+      case 'captcha': return '图片验证码不正确，已为你换了一张，请重新输入'
+      case 'captcha_expired': return '图片验证码已过期，已为你换了一张，请重新输入'
+      case 'captcha not configured': return '图片验证码服务未就绪，请稍后再试或联系维护者'
+      case 'locked': return '尝试次数过多，账号已临时锁定'
+      case 'totp required': return '请输入 6 位动态验证码'
+      case 'invalid second factor': return '动态码或恢复码不正确'
+      case 'invalid code': return '6 位动态验证码不正确'
+      case 'invalid secret': return 'TOTP 密钥格式不正确'
+      case 'password required': return '请输入当前密码'
+      case '2fa already enabled': return '二要素已经启用'
+      case '2fa already disabled': return '二要素当前已关闭'
+      case 'unauthorized': return '登录已过期，请重新登录'
+      case 'rate limit exceeded': return '操作过于频繁，请稍后再试'
+      case 'cross-origin request blocked': return '请求来源校验失败，请刷新页面后重试'
+      case 'confirm required': return '该操作需要二次确认'
+      case 'invalid old password': return '当前密码不正确'
+      case 'invalid new password': return '新密码不符合要求（12–256 位）'
+      case 'new password must differ from old password': return '新密码不能与当前密码相同'
+      case 'invalid password': return '密码不符合要求'
+      case 'invalid token': return '初始化令牌无效'
+      case 'already initialized': return '管理员已初始化，无法重复操作'
+      case 'bootstrap disabled': return '初始化入口未启用'
+      case 'operator not initialized': return '管理员尚未初始化'
+      case 'user not found': return '用户不存在或已被清理'
+      case 'user deleted': return '该用户已被删除'
+      case 'device not found': return '设备不存在或已解绑'
+      case 'invalid device id': return '设备标识无效'
+      case 'invalid address': return '地址格式不正确'
+      case 'bad id': return '短 ID 格式不正确'
+      case 'not found': return '目标不存在或已被删除'
+      case 'method not allowed': return '请求方式不被支持'
+      case 'downloads not configured': return '下载存储尚未配置'
+    }
+    if (status === 403) return '没有权限执行此操作'
+    if (status === 404) return '目标不存在或已被删除'
+    if (status >= 500) return '服务暂时不可用，请稍后重试'
+    return '操作失败，请稍后重试（' + (code || status) + '）'
+  }
+
+  // =========================================================================
+  // Toast / 复制
+  // =========================================================================
+  function toast(message, type) {
+    type = type || 'success'
+    var root = document.getElementById('toast-root')
+    if (!root) return
+    var el = document.createElement('div')
+    el.className = 'toast ' + type
+    var ico = type === 'error' ? 'alert' : type === 'info' ? 'info' : 'checkCircle'
+    el.innerHTML = '<span class="toast-ico">' + icon(ico) + '</span><span class="toast-msg"></span>'
+    el.querySelector('.toast-msg').textContent = message
+    root.appendChild(el)
+    while (root.children.length > 4) root.removeChild(root.firstElementChild)
+    setTimeout(function () {
+      el.classList.add('leaving')
+      setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el) }, 240)
+    }, 3600)
+  }
+
+  async function copyText(text, okMessage) {
+    if (!text) return
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text)
+      } else {
+        var ta = document.createElement('textarea')
+        ta.value = text
+        ta.style.position = 'fixed'
+        ta.style.opacity = '0'
+        document.body.appendChild(ta)
+        ta.focus()
+        ta.select()
+        var ok = document.execCommand('copy')
+        document.body.removeChild(ta)
+        if (!ok) throw new Error('copy failed')
+      }
+      toast(okMessage || '已复制到剪贴板', 'success')
+    } catch (e) {
+      toast('复制失败，请手动选择复制', 'error')
+    }
+  }
+
+  // =========================================================================
+  // 登录页
+  // =========================================================================
+  function setLoginError(message, kind) {
+    var box = document.getElementById('login-error')
+    if (!box) return
+    if (!message) { box.hidden = true; box.innerHTML = ''; return }
+    box.hidden = false
+    box.className = 'form-error' + (kind === 'info' ? ' info' : '')
+    box.innerHTML = icon(kind === 'info' ? 'info' : 'alert', 'ico-sm') + '<span>' + esc(message) + '</span>'
+  }
+
+  function setLoginBusy(busy) {
+    var btn = document.getElementById('login-submit')
+    if (!btn) return
+    btn.classList.toggle('is-busy', !!busy)
+    btn.disabled = !!busy
+    if (busy) {
+      btn.innerHTML = '<span class="spinner"></span><span class="btn-label">正在验证…</span>'
+    } else {
+      btn.innerHTML = '<span class="btn-label">进入控制台</span>' + icon('arrowRight')
+    }
+  }
+
+  function clearLockTimer() {
+    if (state.lockTimer) { clearInterval(state.lockTimer); state.lockTimer = null }
+  }
+
+  function startLockCountdown(seconds) {
+    clearLockTimer()
+    var left = Math.max(1, Math.ceil(Number(seconds) || 0))
+    var btn = document.getElementById('login-submit')
+    var label = btn ? btn.querySelector('.btn-label') : null
+    var tick = function () {
+      if (left <= 0) {
+        clearLockTimer()
+        if (btn) btn.disabled = false
+        if (label) label.textContent = '进入控制台'
+        setLoginError('')
+        return
+      }
+      if (label) label.textContent = '已锁定 · ' + Math.floor(left / 60) + ':' + pad2(left % 60) + ' 后可重试'
+      if (btn) btn.disabled = true
+      setLoginError('尝试次数过多，账号已临时锁定，请在 ' + fmtWait(left) + ' 后重试。')
+      left -= 1
+    }
+    tick()
+    state.lockTimer = setInterval(tick, 1000)
+  }
+
+  function shakeLogin() {
+    var card = document.getElementById('login-card')
+    if (!card) return
+    card.classList.remove('shake')
+    void card.offsetWidth
+    card.classList.add('shake')
+  }
+
+  function showLogin(message) {
+    state.entered = false
+    stopDashboardTimer()
+    clearLockTimer()
+    closeModal(true)
+    closeDrawer(true)
+    setLoginBusy(false)
+    var appEl = document.getElementById('app')
+    if (appEl) appEl.hidden = true
+    var loginEl = document.getElementById('login-view')
+    if (loginEl) loginEl.hidden = false
+    var bootEl = document.getElementById('boot-screen')
+    if (bootEl) bootEl.classList.add('done')
+    var view = document.getElementById('view')
+    if (view) view.innerHTML = ''
+    var drawer = document.getElementById('drawer-root')
+    if (drawer) drawer.innerHTML = ''
+    state.dashData = null
+    state.dashSig = ''
+    state.drawerUsername = null
+    try { history.replaceState(null, '', location.pathname) } catch (e) {}
+    document.title = '登录 · TailDesk 控制台'
+    var form = document.getElementById('login-form')
+    if (form) form.reset()
+    var pwd = document.getElementById('login-password')
+    if (pwd) { pwd.type = 'password'; pwd.disabled = false }
+    var totp = document.getElementById('login-totp')
+    if (totp) { totp.value = ''; totp.disabled = false }
+    setLoginMode('totp')
+    var captchaInput = document.getElementById('login-captcha')
+    if (captchaInput) { captchaInput.value = ''; captchaInput.disabled = false }
+    state.captchaToken = ''
+    // 二要素状态未知时先按“关闭”渲染（隐藏动态码框），等 /captcha 返回再纠正，避免闪一下。
+    state.twofaEnabled = false
+    applyLoginSecondFactor()
+    // 每次回到登录页都换一张新验证码（旧令牌可能已过期或用过）。
+    loadCaptcha()
+    var eye = document.querySelector('[data-action="toggle-password"][data-target="login-password"]')
+    if (eye) { eye.innerHTML = icon('eye', 'ico-sm'); eye.setAttribute('aria-label', '显示密码') }
+    if (message) setLoginError(message, 'info'); else setLoginError('')
+    setTimeout(function () { if (pwd && !state.entered) { try { pwd.focus({ preventScroll: true }) } catch (e) {} } }, 120)
+  }
+
+  // 登录页第二要素输入框在「6 位动态码」与「一次性恢复码」之间切换。
+  // 恢复码不需要任何认证器 App：提交时字段名换成 recovery。
+  function setLoginMode(mode) {
+    state.loginMode = mode === 'recovery' ? 'recovery' : 'totp'
+    var recovery = state.loginMode === 'recovery'
+    var input = document.getElementById('login-totp')
+    var label = document.getElementById('login-second-label')
+    var hint = document.getElementById('login-second-hint')
+    var note = document.getElementById('login-second-note')
+    var toggle = document.getElementById('login-mode-toggle')
+    if (label) label.textContent = recovery ? '一次性恢复码' : '动态验证码'
+    if (input) {
+      input.value = ''
+      input.placeholder = recovery ? '7F2K-9QX4' : '000000'
+      input.maxLength = recovery ? 9 : 6
+      input.setAttribute('inputmode', recovery ? 'text' : 'numeric')
+      input.setAttribute('autocomplete', recovery ? 'off' : 'one-time-code')
+      input.setAttribute('aria-label', recovery ? '8 位一次性恢复码' : '6 位动态验证码')
+      input.classList.toggle('mono', recovery)
+    }
+    if (hint) hint.textContent = recovery ? '8 位' : '6 位数字'
+    if (note) {
+      note.textContent = recovery
+        ? '恢复码是一次性备用码，不需要认证器 App；每个码只能用一次。'
+        : '没有装认证器 App？点右侧「使用恢复码」，改用一次性备用码登录。'
+    }
+    if (toggle) toggle.textContent = recovery ? '使用动态验证码' : '使用恢复码'
+    if (!state.lockTimer) setLoginError('')
+  }
+
+  // 二要素关闭（totp_secret 为空）时隐藏动态码/恢复码输入，明确“密码 + 图片验证码”。
+  function applyLoginSecondFactor() {
+    var on = !!state.twofaEnabled
+    var field = document.getElementById('login-second-field')
+    var totp = document.getElementById('login-totp')
+    var sub = document.getElementById('login-sub')
+    var foot = document.getElementById('login-foot')
+    if (field) field.hidden = !on
+    if (totp) totp.disabled = !on
+    if (!on) state.loginMode = 'totp'
+    if (sub) {
+      sub.textContent = on
+        ? '使用管理员密码 + 图片验证码 + 二要素（动态码或一次性恢复码）进入后台。'
+        : '当前登录方式：密码 + 图片验证码（二要素已关闭）。'
+    }
+    if (foot) {
+      foot.textContent = on
+        ? '二要素已启用：动态码来自认证器 App，也可用一次性恢复码代替。'
+        : '登录方式：密码 + 图片验证码（防脚本爆破）。二要素当前关闭，可在后台「账户安全」一键重新启用。'
+    }
+  }
+
+  // 拉一张新验证码：服务端生成 PNG 位图，答案用 AES-GCM 加密进 token，前端只拿得到密文。
+  async function loadCaptcha() {
+    var box = document.getElementById('login-captcha-box')
+    var img = document.getElementById('login-captcha-img')
+    var note = document.getElementById('login-captcha-state')
+    if (!box || !img) return
+    box.classList.add('is-loading')
+    box.classList.remove('is-empty')
+    if (note) note.textContent = '加载中…'
+    try {
+      var data = await api('/captcha')
+      if (!data || !data.token || !data.image) throw ApiError(0, 'captcha', null)
+      state.captchaToken = data.token
+      img.src = data.image
+      box.classList.remove('is-loading')
+      if (note) note.textContent = ''
+      // 顺带同步二要素开关（关闭时隐藏动态码输入框）。
+      if (typeof data.twofa_enabled === 'boolean') {
+        state.twofaEnabled = data.twofa_enabled
+        applyLoginSecondFactor()
+      }
+    } catch (err) {
+      state.captchaToken = ''
+      box.classList.remove('is-loading')
+      box.classList.add('is-empty')
+      if (note) note.textContent = '加载失败，点击重试'
+    }
+  }
+
+  async function handleLoginSubmit(event) {
+    event.preventDefault()
+    if (state.lockTimer) return
+    var btn = document.getElementById('login-submit')
+    if (btn.classList.contains('is-busy')) return
+    var passwordInput = document.getElementById('login-password')
+    var totpInput = document.getElementById('login-totp')
+    var captchaInput = document.getElementById('login-captcha')
+    var password = passwordInput.value
+    var captcha = captchaInput ? captchaInput.value.toUpperCase().replace(/[^0-9A-Z]/g, '') : ''
+    // 二要素关闭时完全没有动态码/恢复码输入框，只提交密码 + 验证码。
+    var twofa = !!state.twofaEnabled
+    var recovery = twofa && state.loginMode === 'recovery'
+    var totp = ''
+    if (twofa) {
+      totp = recovery
+        ? totpInput.value.toUpperCase().replace(/[^0-9A-Z]/g, '')
+        : totpInput.value.replace(/\D/g, '')
+    }
+    if (!password) { setLoginError('请输入管理员密码'); passwordInput.focus(); shakeLogin(); return }
+    if (!captcha) { setLoginError('请输入图片验证码'); if (captchaInput) captchaInput.focus(); shakeLogin(); return }
+    if (captcha.length < 4 || captcha.length > 6) {
+      setLoginError('验证码为 5 个字符（不区分大小写）'); if (captchaInput) captchaInput.focus(); shakeLogin(); return
+    }
+    if (!state.captchaToken) {
+      setLoginError('验证码已失效，正在重新获取，请稍候再试'); shakeLogin(); loadCaptcha(); return
+    }
+    if (twofa) {
+      if (recovery) {
+        if (totp.length !== 8) { setLoginError('请输入 8 位恢复码，形如 7F2K-9QX4'); totpInput.focus(); shakeLogin(); return }
+      } else if (totp.length !== 6) {
+        setLoginError('请输入 6 位动态验证码'); totpInput.focus(); shakeLogin(); return
+      }
+    }
+    setLoginBusy(true)
+    setLoginError('')
+    try {
+      var body = { password: password, captcha: captcha, captcha_token: state.captchaToken }
+      if (twofa) {
+        if (recovery) body.recovery = totp
+        else body.totp = totp
+      }
+      var data = await api('/login', { method: 'POST', body: body, allow401: true })
+      passwordInput.value = ''
+      totpInput.value = ''
+      if (captchaInput) captchaInput.value = ''
+      state.captchaToken = ''
+      setLoginBusy(false)
+      if (recovery) toast('已使用恢复码登录，该恢复码已作废', 'info')
+      // 登录成功后再取一次 /me，用服务端权威值刷新二要素开关。
+      var me = null
+      try { me = await api('/me') } catch (e) { me = null }
+      await enterApp(me && me.username ? me : { username: data.username || state.username, twofa_enabled: state.twofaEnabled })
+    } catch (err) {
+      var d = err.data || {}
+      if (d.locked) {
+        setLoginBusy(false)
+        startLockCountdown(d.retry_after || 900)
+      } else if (err.status === 429) {
+        setLoginBusy(false)
+        startLockCountdown(d.retry_after || 60)
+      } else {
+        setLoginBusy(false)
+        if (err.code === 'captcha' || err.code === 'captcha_expired') {
+          // 验证码错/过期：自动换一张，密码保留，用户只补验证码。
+          setLoginError(errorMessage(err))
+          if (captchaInput) { captchaInput.value = ''; captchaInput.focus() }
+          loadCaptcha()
+        } else if (err.status === 401 && (d.totp_required || err.code === 'totp required')) {
+          setLoginError(recovery ? '密码已通过验证，请补全一次性恢复码' : '密码已通过验证，请补全 6 位动态验证码')
+          totpInput.focus()
+        } else if (err.status === 401) {
+          setLoginError(recovery ? '密码或恢复码不正确，请重新输入' : '密码或动态验证码不正确，请重新输入')
+          totpInput.value = ''
+          if (captchaInput) captchaInput.value = ''
+          // 令牌已在服务端消费，必须换新的一张。
+          loadCaptcha()
+          passwordInput.select()
+        } else {
+          setLoginError(errorMessage(err))
+        }
+      }
+      shakeLogin()
+    }
+  }
+
+  // =========================================================================
+  // 应用进入 / 路由
+  // =========================================================================
+  var PAGE_META = {
+    dashboard: { title: '概览', sub: '云端运行概况与最新动态' },
+    users: { title: '用户', sub: '管理已注册的客户端账号与安全操作' },
+    devices: { title: '设备', sub: '查看全部已登记设备并解绑异常设备' },
+    shortids: { title: '短 ID', sub: '管理 9 位数字短 ID 与 tailcat 地址的映射' },
+    releases: { title: '版本发布', sub: '各平台安装包的最新版本（只读）' },
+    audit: { title: '审计日志', sub: '管理员与短 ID 相关操作的完整记录' },
+    security: { title: '账户安全', sub: '修改管理员密码与会话说明' }
+  }
+  var PAGES = {
+    dashboard: { render: function (view) { renderDashboard(view) } },
+    users: { render: function (view) { renderUsers(view) } },
+    devices: { render: function (view) { renderDevices(view) } },
+    shortids: { render: function (view) { renderShortIds(view) } },
+    releases: { render: function (view) { renderReleases(view) } },
+    audit: { render: function (view) { renderAudit(view) } },
+    security: { render: function (view) { renderSecurity(view) } }
+  }
+
+  function parseRoute() {
+    var raw = String(location.hash || '').replace(/^#\/?/, '')
+    var route = raw.split(/[\/?]/)[0]
+    return PAGES[route] ? route : 'dashboard'
+  }
+
+  function updateChrome(route) {
+    var meta = PAGE_META[route] || PAGE_META.dashboard
+    var titleEl = document.getElementById('topbar-title')
+    var subEl = document.getElementById('topbar-sub')
+    if (titleEl) titleEl.textContent = meta.title
+    if (subEl) subEl.textContent = meta.sub
+    document.title = meta.title + ' · TailDesk 控制台'
+    $all('.nav-item').forEach(function (item) {
+      item.classList.toggle('active', item.dataset.route === route)
+    })
+  }
+
+  async function enterApp(me) {
+    state.entered = true
+    state.username = (me && me.username) || 'lg051222'
+    state.twofaEnabled = me && typeof me.twofa_enabled === 'boolean' ? me.twofa_enabled : true
+    updateTwofaBanner()
+    var sideUser = document.getElementById('side-username')
+    var topUser = document.getElementById('top-username')
+    if (sideUser) sideUser.textContent = state.username
+    if (topUser) topUser.textContent = state.username
+    var bootEl = document.getElementById('boot-screen')
+    if (bootEl) bootEl.classList.add('done')
+    var loginEl = document.getElementById('login-view')
+    if (loginEl) loginEl.hidden = true
+    var appEl = document.getElementById('app')
+    if (appEl) appEl.hidden = false
+    closeSidebar()
+    state.pages = {
+      users: { q: '', page: 1, pageSize: 20 },
+      devices: { q: '', page: 1, pageSize: 20 },
+      shortids: { q: '', page: 1, pageSize: 20 },
+      audit: { page: 1, pageSize: 30, action: '' }
+    }
+    state.totals = { users: 0, devices: 0, shortids: 0, audit: 0 }
+    state.dashData = null
+    state.dashSig = ''
+    window.removeEventListener('hashchange', onHashChange)
+    window.addEventListener('hashchange', onHashChange)
+    await onHashChange()
+  }
+
+  async function onHashChange() {
+    if (!state.entered) return
+    var route = parseRoute()
+    if (!location.hash || !PAGES[route]) {
+      try { history.replaceState(null, '', '#/' + route) } catch (e) {}
+    }
+    state.route = route
+    state.seq += 1
+    stopDashboardTimer()
+    closeSidebar()
+    updateChrome(route)
+    var view = document.getElementById('view')
+    if (!view) return
+    try { window.scrollTo(0, 0) } catch (e) {}
+    PAGES[route].render(view)
+  }
+
+  // =========================================================================
+  // 侧栏 / 抽屉 / 弹窗
+  // =========================================================================
+  function openSidebar() {
+    var sb = document.getElementById('sidebar')
+    var ov = document.getElementById('sidebar-overlay')
+    if (sb) sb.classList.add('open')
+    if (ov) ov.classList.add('show')
+  }
+  function closeSidebar() {
+    var sb = document.getElementById('sidebar')
+    var ov = document.getElementById('sidebar-overlay')
+    if (sb) sb.classList.remove('open')
+    if (ov) ov.classList.remove('show')
+  }
+
+  function syncBodyScroll() {
+    var modalOpen = document.getElementById('modal-root').children.length > 0
+    var drawerOpen = document.getElementById('drawer-root').children.length > 0
+    document.body.classList.toggle('no-scroll', modalOpen || drawerOpen)
+  }
+
+  function openModal(html, opts) {
+    opts = opts || {}
+    var root = document.getElementById('modal-root')
+    root.innerHTML = '<div class="modal-overlay" data-action="modal-overlay"' + (opts.locked ? ' data-locked="1"' : '') + '><div class="modal" role="dialog" aria-modal="true">' + html + '</div></div>'
+    syncBodyScroll()
+    requestAnimationFrame(function () {
+      var target = root.querySelector('[data-autofocus]') || root.querySelector('button')
+      if (target) { try { target.focus({ preventScroll: true }) } catch (e) {} }
+    })
+  }
+
+  function closeModal(force) {
+    state.modalConfirm = null
+    state.modalAfter = null
+    state.modalBusy = false
+    state.tempPassword = ''
+    state.recoveryCodes = ''
+    var root = document.getElementById('modal-root')
+    if (root) root.innerHTML = ''
+    syncBodyScroll()
+  }
+
+  function openConfirm(opts) {
+    state.modalConfirm = opts.onConfirm
+    state.modalAfter = opts.after || null
+    state.modalBusy = false
+    state.modalLabel = opts.confirmLabel || '确认'
+    var danger = !!opts.danger
+    var bodyHtml
+    if (opts.bulletList && opts.bulletList.length) {
+      bodyHtml = '<p>' + esc(opts.message) + '</p><ul class="modal-list">' + opts.bulletList.map(function (item) { return '<li>' + esc(item) + '</li>' }).join('') + '</ul>'
+    } else {
+      bodyHtml = '<p>' + esc(opts.message) + '</p>'
+    }
+    openModal(
+      '<div class="modal-icon ' + (danger ? 'danger' : '') + '">' + icon(opts.iconName || 'alert') + '</div>' +
+      '<h3>' + esc(opts.title) + '</h3>' + bodyHtml +
+      (opts.target ? '<div class="target-chip">' + esc(opts.target) + '</div>' : '') +
+      '<div class="modal-error" id="modal-error" hidden></div>' +
+      '<div class="modal-actions">' +
+      '<button type="button" class="btn btn-ghost" data-action="modal-cancel" data-autofocus>' + esc(opts.cancelLabel || '取消') + '</button>' +
+      '<button type="button" class="btn ' + (danger ? 'btn-danger' : 'btn-primary') + '" id="modal-confirm-btn" data-action="modal-confirm"><span class="btn-label">' + esc(state.modalLabel) + '</span></button>' +
+      '</div>'
+    )
+  }
+
+  async function handleModalConfirm() {
+    if (!state.modalConfirm || state.modalBusy) return
+    var btn = document.getElementById('modal-confirm-btn')
+    var errBox = document.getElementById('modal-error')
+    if (errBox) errBox.hidden = true
+    state.modalBusy = true
+    if (btn) {
+      btn.classList.add('is-busy')
+      btn.disabled = true
+      btn.innerHTML = '<span class="spinner"></span><span class="btn-label">处理中…</span>'
+    }
+    try {
+      var result = await state.modalConfirm()
+      var after = state.modalAfter
+      closeModal(true)
+      if (after) await after(result)
+    } catch (err) {
+      state.modalBusy = false
+      if (btn) {
+        btn.classList.remove('is-busy')
+        btn.disabled = false
+        btn.innerHTML = '<span class="btn-label">' + esc(state.modalLabel || '重试') + '</span>'
+      }
+      if (err && err.status === 401) { closeModal(true); return }
+      if (errBox) {
+        errBox.hidden = false
+        errBox.innerHTML = icon('alert', 'ico-sm') + '<span>' + esc(errorMessage(err)) + '</span>'
+      }
+    }
+  }
+
+  function closeDrawer(force) {
+    var root = document.getElementById('drawer-root')
+    if (root) root.innerHTML = ''
+    state.drawerUsername = null
+    syncBodyScroll()
+  }
+
+  function drawerSkeleton() {
+    return '<div class="drawer-loading">' +
+      '<div class="skel" style="width:60%;height:22px"></div>' +
+      '<div class="skel" style="width:40%;height:12px"></div>' +
+      '<div class="skel" style="width:100%;height:72px;border-radius:14px;margin-top:10px"></div>' +
+      '<div class="skel" style="width:100%;height:72px;border-radius:14px"></div>' +
+      '<div class="skel" style="width:100%;height:96px;border-radius:14px"></div>' +
+      '</div>'
+  }
+
+  async function openUserDrawer(username) {
+    state.drawerUsername = username
+    var root = document.getElementById('drawer-root')
+    if (!root) return
+    root.innerHTML = '<div class="drawer-overlay" data-action="drawer-close"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="用户详情">' + drawerSkeleton() + '</aside>'
+    syncBodyScroll()
+    try {
+      var data = await api('/users/' + encodeURIComponent(username))
+      if (state.drawerUsername !== username) return
+      paintUserDrawer(data)
+    } catch (err) {
+      if (err.status === 401) return
+      if (state.drawerUsername === username) closeDrawer(true)
+      toast(errorMessage(err), 'error')
+    }
+  }
+
+  function paintUserDrawer(data) {
+    var u = data.user || {}
+    var devices = data.devices || []
+    var badges = []
+    if (u.deleted) badges.push('<span class="badge badge-red">已删除</span>')
+    else if (u.disabled) badges.push('<span class="badge badge-amber">已禁用</span>')
+    else badges.push('<span class="badge badge-green">正常</span>')
+    badges.push(u.totp_enabled ? '<span class="badge badge-gold">两步验证已开启</span>' : '<span class="badge badge-gray">未开启两步验证</span>')
+    var devicesHtml = devices.length ? devices.map(function (d) {
+      var k = platformKey(d.platform)
+      return '<div class="drawer-device">' +
+        '<span class="platform-tag ' + k + '">' + icon(platformIcon(d.platform), 'ico-sm') + '</span>' +
+        '<div class="drawer-device-meta"><div class="drawer-device-name">' + esc(d.name || '未命名设备') + '</div><div class="drawer-device-id" title="' + esc(d.device_id) + '">' + esc(d.device_id) + '</div></div>' +
+        '<div class="drawer-device-side"><span class="status-pill' + (d.online ? '' : ' off') + '"><span class="dot' + (d.online ? ' online' : '') + '"></span>' + (d.online ? '在线' : '离线') + '</span><div class="time-sub" title="' + esc(fmtFullDateTime(d.last_seen)) + '">' + esc(fmtRelative(d.last_seen)) + '</div></div>' +
+        '</div>'
+    }).join('') : '<div class="drawer-deleted-note" style="background:#fcfaf6;border-color:var(--line-2);color:var(--muted)">该用户暂无已登记设备。</div>'
+    var actionsHtml = ''
+    if (!u.deleted) {
+      actionsHtml = '<div class="drawer-foot"><div class="drawer-actions">' +
+        (u.disabled
+          ? '<button type="button" class="btn btn-soft" data-action="user-op" data-op="enable" data-username="' + esc(u.username) + '">' + icon('userCheck') + '启用账号</button>'
+          : '<button type="button" class="btn btn-ghost" data-action="user-op" data-op="disable" data-username="' + esc(u.username) + '">' + icon('lock') + '禁用账号</button>') +
+        '<button type="button" class="btn btn-ghost" data-action="user-op" data-op="reset-password" data-username="' + esc(u.username) + '">' + icon('key') + '重置密码</button>' +
+        '<button type="button" class="btn btn-ghost span-2" data-action="user-op" data-op="reset-totp" data-username="' + esc(u.username) + '">' + icon('shield') + '重置两步验证</button>' +
+        '<button type="button" class="btn btn-danger-soft span-2" data-action="user-op" data-op="delete" data-username="' + esc(u.username) + '">' + icon('trash') + '删除用户</button>' +
+        '</div></div>'
+    }
+    var root = document.getElementById('drawer-root')
+    if (!root) return
+    root.innerHTML = '<div class="drawer-overlay" data-action="drawer-close"></div>' +
+      '<aside class="drawer" role="dialog" aria-modal="true" aria-label="用户详情">' +
+      '<div class="drawer-head">' +
+      '<div class="drawer-user"><span class="avatar avatar-lg ' + (u.disabled || u.deleted ? 'avatar-neutral' : 'avatar-gold') + '">' + esc(String(u.username || '?').slice(0, 1).toUpperCase()) + '</span>' +
+      '<div style="min-width:0"><div class="drawer-name">' + esc(u.username) + '</div><div class="drawer-badges">' + badges.join('') + '</div></div></div>' +
+      '<button type="button" class="icon-btn" data-action="drawer-close" aria-label="关闭详情">' + icon('close') + '</button>' +
+      '</div>' +
+      '<div class="drawer-body">' +
+      (u.deleted ? '<div class="drawer-deleted-note">该用户已被软删除：账号无法登录，两步验证已清除，历史设备与地址簿记录暂时保留。</div>' : '') +
+      '<div class="info-grid">' +
+      '<div class="info-cell"><div class="info-label">注册时间</div><div class="info-value">' + esc(fmtDateTime(u.created_at)) + '</div></div>' +
+      '<div class="info-cell"><div class="info-label">最近登录</div><div class="info-value">' + (u.last_login ? esc(fmtDateTime(u.last_login)) + '<div class="time-sub">' + esc(fmtRelative(u.last_login)) + '</div>' : '从未登录') + '</div></div>' +
+      '<div class="info-cell"><div class="info-label">设备数量</div><div class="info-value">' + esc(String(u.device_count === undefined ? devices.length : u.device_count)) + ' 台</div></div>' +
+      '<div class="info-cell"><div class="info-label">地址簿条目</div><div class="info-value">' + esc(String(u.addressbook_count === undefined ? 0 : u.addressbook_count)) + ' 条</div></div>' +
+      '</div>' +
+      '<div><div class="section-head"><h3 class="section-title">' + icon('devices') + '已登记设备</h3><span class="section-count">' + devices.length + ' 台</span></div>' + devicesHtml + '</div>' +
+      '</div>' + actionsHtml + '</aside>'
+  }
+
+  function showTempPassword(temp, username) {
+    state.tempPassword = temp
+    openModal(
+      '<div class="modal-icon success">' + icon('key') + '</div>' +
+      '<h3>临时密码已生成</h3>' +
+      '<p>请立即复制下方的一次性临时密码，并通过安全渠道告知用户 <strong>' + esc(username) + '</strong>。关闭此窗口后将无法再次查看。</p>' +
+      '<div class="temp-secret"><code id="temp-secret-code">' + esc(temp) + '</code><button type="button" class="btn btn-primary btn-sm" data-action="copy-temp">' + icon('copy') + '复制</button></div>' +
+      '<div class="temp-note">' + icon('alert') + '<span>此次重置已使该用户所有旧会话失效。请提醒用户登录后尽快修改为自己的密码，并妥善保管。</span></div>' +
+      '<div class="modal-actions"><button type="button" class="btn btn-dark" data-action="modal-close" data-autofocus>我已保存，关闭</button></div>',
+      { locked: true }
+    )
+  }
+
+  // =========================================================================
+  // 通用片段
+  // =========================================================================
+  function tableSkeleton(rows) {
+    var out = '<div aria-hidden="true">'
+    for (var i = 0; i < (rows || 6); i++) {
+      out += '<div class="skel-row"><div class="skel skel-avatar"></div><div class="skel-lines"><div class="skel skel-line w40"></div><div class="skel skel-line w25"></div></div><div class="skel skel-line w25" style="max-width:120px"></div><div class="skel skel-line w25" style="max-width:74px"></div></div>'
+    }
+    return out + '</div>'
+  }
+
+  function emptyStateHtml(iconName, title, desc) {
+    return '<div class="empty-state"><div class="empty-ico">' + icon(iconName) + '</div><div class="empty-title">' + esc(title) + '</div><div class="empty-desc">' + esc(desc) + '</div></div>'
+  }
+  function errorStateHtml(err) {
+    return '<div class="error-state"><div class="empty-ico">' + icon('alert') + '</div><div class="empty-title">加载失败</div><div class="empty-desc">' + esc(errorMessage(err)) + '</div><button type="button" class="btn btn-ghost btn-sm" data-action="refresh">' + icon('refresh') + '重新加载</button></div>'
+  }
+
+  function pagination(total, page, pageSize) {
+    var pages = Math.max(1, Math.ceil(total / pageSize))
+    var cur = Math.min(Math.max(1, page), pages)
+    var nums = []
+    for (var i = 1; i <= pages; i++) {
+      if (i === 1 || i === pages || Math.abs(i - cur) <= 1) nums.push(i)
+      else if (nums[nums.length - 1] !== '…') nums.push('…')
+    }
+    var btns = nums.map(function (n) {
+      if (n === '…') return '<span class="page-btn ellipsis">…</span>'
+      return '<button type="button" class="page-btn' + (n === cur ? ' active' : '') + '" data-action="goto-page" data-page="' + n + '" aria-label="第 ' + n + ' 页">' + n + '</button>'
+    }).join('')
+    return '<div class="table-footer"><div class="table-count">共 <strong style="color:var(--ink)">' + total + '</strong> 条 · 第 ' + cur + ' / ' + pages + ' 页</div>' +
+      '<div class="pager">' +
+      '<button type="button" class="page-btn" data-action="goto-page" data-page="' + (cur - 1) + '"' + (cur <= 1 ? ' disabled' : '') + ' aria-label="上一页">' + icon('chevronLeft') + '</button>' +
+      btns +
+      '<button type="button" class="page-btn" data-action="goto-page" data-page="' + (cur + 1) + '"' + (cur >= pages ? ' disabled' : '') + ' aria-label="下一页">' + icon('chevronRight') + '</button>' +
+      '</div></div>'
+  }
+
+  // =========================================================================
+  // 概览
+  // =========================================================================
+  function stopDashboardTimer() {
+    if (state.dashTimer) { clearInterval(state.dashTimer); state.dashTimer = null }
+  }
+  function startDashboardTimer() {
+    stopDashboardTimer()
+    state.dashTimer = setInterval(function () {
+      if (state.entered && state.route === 'dashboard' && !document.hidden) loadDashboard(true)
+    }, 30000)
+  }
+
+  function dashSkeleton() {
+    var stat = ''
+    for (var i = 0; i < 4; i++) {
+      stat += '<div class="stat-card"><div class="stat-top"><div class="skel" style="width:68px;height:11px"></div><div class="skel" style="width:40px;height:40px;border-radius:13px"></div></div><div class="skel" style="width:92px;height:30px;margin-bottom:10px"></div><div class="skel" style="width:130px;height:10px"></div></div>'
+    }
+    return '<div class="page-enter"><div class="stats-grid">' + stat + '</div>' +
+      '<div class="dash-grid"><div class="card panel"><div class="skel" style="width:130px;height:14px;margin-bottom:20px"></div>' +
+      '<div class="skel" style="width:100%;height:9px;border-radius:99px;margin-bottom:20px"></div><div class="skel" style="width:100%;height:9px;border-radius:99px;margin-bottom:20px"></div><div class="skel" style="width:100%;height:9px;border-radius:99px"></div></div>' +
+      '<div class="card panel"><div class="skel" style="width:130px;height:14px;margin-bottom:20px"></div><div class="skel" style="width:100%;height:42px;border-radius:12px;margin-bottom:10px"></div><div class="skel" style="width:100%;height:42px;border-radius:12px;margin-bottom:10px"></div><div class="skel" style="width:100%;height:42px;border-radius:12px"></div></div></div>' +
+      '<div class="card panel"><div class="skel" style="width:150px;height:14px;margin-bottom:18px"></div><div class="skel" style="width:100%;height:72px;border-radius:16px"></div></div></div>'
+  }
+
+  function renderDashboard(view) {
+    view.innerHTML = dashSkeleton()
+    loadDashboard(false)
+    startDashboardTimer()
+  }
+
+  async function loadDashboard(silent) {
+    try {
+      var data = await api('/stats')
+      if (!state.entered || state.route !== 'dashboard') return
+      var sig = JSON.stringify(data)
+      if (silent && sig === state.dashSig) return
+      state.dashSig = sig
+      state.dashData = data
+      var view = document.getElementById('view')
+      if (!view) return
+      view.innerHTML = dashHtml(data)
+      animateNumbers(view)
+    } catch (err) {
+      if (err.status === 401 || !state.entered || state.route !== 'dashboard') return
+      var v = document.getElementById('view')
+      if (v) v.innerHTML = '<div class="card page-enter">' + errorStateHtml(err) + '</div>'
+    }
+  }
+
+  function animateNumbers(root) {
+    var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    $all('[data-count]', root).forEach(function (el) {
+      var target = Number(el.dataset.count || 0)
+      if (reduced || target <= 0) { el.textContent = target.toLocaleString('zh-CN'); return }
+      var start = performance.now()
+      var dur = 650
+      var tick = function (t) {
+        var p = Math.min(1, (t - start) / dur)
+        var eased = 1 - Math.pow(1 - p, 3)
+        el.textContent = Math.round(target * eased).toLocaleString('zh-CN')
+        if (p < 1) requestAnimationFrame(tick)
+      }
+      el.textContent = '0'
+      requestAnimationFrame(tick)
+    })
+  }
+
+  function releaseTiles(releases) {
+    if (!releases) return emptyStateHtml('releases', '暂无发布信息', 'R2 存储桶尚未配置或暂时不可用。')
+    return '<div class="release-grid">' + ['windows', 'android', 'linux', 'macos'].map(function (p) {
+      var r = releases[p]
+      return '<div class="release-tile">' +
+        '<div class="release-tile-top">' + platformTag(p) + (r ? '<span class="release-ver">v' + esc(r.version) + '</span>' : '') + '</div>' +
+        (r
+          ? '<div class="release-file" title="' + esc(r.file) + '">' + esc(r.file) + '</div><a class="release-link" href="' + esc(r.url) + '" target="_blank" rel="noopener">下载 ' + icon('download') + '</a>'
+          : '<div class="release-empty">暂无安装包</div>') +
+        '</div>'
+    }).join('') + '</div>'
+  }
+
+  function dashHtml(data) {
+    var users = Number(data.users_total || 0)
+    var devTotal = Number(data.devices_total || 0)
+    var online = Number(data.devices_online || 0)
+    var rate = devTotal > 0 ? Math.round(online / devTotal * 100) : 0
+    var windowSec = Math.round(Number(data.online_window_ms || 120000) / 1000)
+    var platforms = data.device_platforms || []
+    var maxCount = 1
+    platforms.forEach(function (p) { if (Number(p.count || 0) > maxCount) maxCount = Number(p.count || 0) })
+    var barsHtml = platforms.length ? '<div class="bar-list">' + platforms.map(function (p) {
+      var count = Number(p.count || 0)
+      var key = platformKey(p.platform)
+      var width = Math.max(4, Math.round(count / maxCount * 100))
+      var share = devTotal > 0 ? Math.round(count / devTotal * 100) : 0
+      return '<div class="bar-item"><div class="bar-top"><span class="bar-name">' + platformTag(p.platform) + '</span><span class="bar-count"><strong>' + count + '</strong> 台 · ' + share + '%</span></div><div class="bar-track"><div class="bar-fill ' + key + '" style="width:' + width + '%"></div></div></div>'
+    }).join('') + '</div>' : emptyStateHtml('devices', '暂无设备数据', '设备上报心跳后会出现在这里。')
+
+    var logins = data.recent_logins || []
+    var loginsHtml = logins.length ? '<div class="login-list">' + logins.map(function (l, idx) {
+      return '<div class="login-item"><span class="avatar avatar-sm ' + (idx === 0 ? 'avatar-ink' : 'avatar-neutral') + '">' + esc(String(l.username || '?').slice(0, 1).toUpperCase()) + '</span>' +
+        '<div class="login-meta"><div class="login-name">' + esc(l.username) + '</div><div class="login-time" title="' + esc(fmtFullDateTime(l.last_login)) + '">' + esc(fmtRelative(l.last_login)) + ' · ' + esc(fmtDateTime(l.last_login)) + '</div></div>' +
+        '<span class="login-dot"></span></div>'
+    }).join('') + '</div>' : emptyStateHtml('clock', '暂无登录记录', '用户成功登录后会在这里显示。')
+
+    return '<div class="page-enter">' +
+      '<div class="quick-note" style="margin-bottom:16px">' + icon('info') + '<div>欢迎回来，<strong>' + esc(state.username) + '</strong>。概览数据每 30 秒自动刷新，也可以点击右上角刷新按钮。在线状态以设备最近 <strong>' + windowSec + ' 秒</strong>内的心跳为准。</div></div>' +
+      '<div class="stats-grid">' +
+      '<div class="stat-card"><div class="stat-top"><span class="stat-label">用户总数</span><span class="stat-ico">' + icon('users') + '</span></div><div class="stat-value" data-count="' + users + '">' + users + '</div><div class="stat-meta">禁用 <strong>' + Number(data.users_disabled || 0) + '</strong> · 已删除 <strong>' + Number(data.users_deleted || 0) + '</strong></div></div>' +
+      '<div class="stat-card"><div class="stat-top"><span class="stat-label">设备总数</span><span class="stat-ico blue">' + icon('devices') + '</span></div><div class="stat-value" data-count="' + devTotal + '">' + devTotal + '</div><div class="stat-meta">已登记的全部设备</div></div>' +
+      '<div class="stat-card"><div class="stat-top"><span class="stat-label">在线设备</span><span class="stat-ico green">' + icon('activity') + '</span></div><div class="stat-value" data-count="' + online + '">' + online + '</div><div class="stat-meta">在线率 <strong>' + rate + '%</strong> · ' + windowSec + ' 秒内有心跳</div></div>' +
+      '<div class="stat-card"><div class="stat-top"><span class="stat-label">今日新增</span><span class="stat-ico purple">' + icon('userPlus') + '</span></div><div class="stat-value" data-count="' + Number(data.today_registrations || 0) + '">' + Number(data.today_registrations || 0) + '</div><div class="stat-meta">按北京时间自然日统计</div></div>' +
+      '</div>' +
+      '<div class="dash-grid">' +
+      '<section class="card panel"><div class="panel-head"><h2 class="panel-title">' + icon('devices') + '设备平台分布</h2><span class="panel-note">共 ' + devTotal + ' 台设备</span></div>' + barsHtml + '</section>' +
+      '<section class="card panel"><div class="panel-head"><h2 class="panel-title">' + icon('clock') + '最近登录</h2><a class="panel-note" href="#/users">查看用户 →</a></div>' + loginsHtml + '</section>' +
+      '</div>' +
+      '<section class="card panel"><div class="panel-head"><h2 class="panel-title">' + icon('releases') + '各平台最新版本</h2><a class="panel-note" href="#/releases">版本发布 →</a></div>' + releaseTiles(data.releases) + '</section>' +
+      '</div>'
+  }
+
+  // =========================================================================
+  // 列表页通用：重新加载
+  // =========================================================================
+  function reloadList(route) {
+    if (route === 'users') loadUsers()
+    else if (route === 'devices') loadDevices()
+    else if (route === 'shortids') loadShortIds()
+    else if (route === 'audit') loadAudit()
+  }
+
+  function goPage(page) {
+    var route = state.route
+    var ps = state.pages[route]
+    if (!ps) return
+    var pages = Math.max(1, Math.ceil((state.totals[route] || 0) / ps.pageSize))
+    var target = Math.min(Math.max(1, Number(page) || 1), pages)
+    if (target === ps.page) { reloadList(route); return }
+    ps.page = target
+    reloadList(route)
+  }
+
+  // =========================================================================
+  // 用户
+  // =========================================================================
+  function renderUsers(view) {
+    var ps = state.pages.users || (state.pages.users = { q: '', page: 1, pageSize: 20 })
+    view.innerHTML = '<div class="page-enter">' +
+      '<div class="page-head"><div><h2 class="page-title">用户 <span class="count-pill" id="users-count">' + (state.totals.users || '—') + '</span></h2><p class="page-desc">管理已注册的客户端账号，可查看详情、禁用、重置密码或两步验证、软删除。</p></div>' +
+      '<div class="page-tools"><div class="search-box">' + icon('search') + '<input id="users-search" data-search="users" type="search" placeholder="搜索用户名…" value="' + esc(ps.q) + '" autocomplete="off" aria-label="搜索用户"></div></div></div>' +
+      '<div class="card table-card" id="users-region">' + tableSkeleton(6) + '</div></div>'
+    loadUsers()
+  }
+
+  async function loadUsers(opts) {
+    opts = opts || {}
+    var ps = state.pages.users
+    var region = document.getElementById('users-region')
+    if (!ps || !region) return
+    if (!opts.silent) region.innerHTML = tableSkeleton(5)
+    try {
+      var data = await api('/users?q=' + encodeURIComponent(ps.q) + '&page=' + ps.page + '&page_size=' + ps.pageSize)
+      if (!state.entered || state.route !== 'users') return
+      if (data.items.length === 0 && data.total > 0 && ps.page > 1) {
+        ps.page = Math.max(1, Math.ceil(data.total / ps.pageSize))
+        return loadUsers(opts)
+      }
+      state.totals.users = data.total
+      var count = document.getElementById('users-count')
+      if (count) count.textContent = String(data.total)
+      var reg = document.getElementById('users-region')
+      if (!reg) return
+      reg.innerHTML = usersTable(data) + (data.total > 0 ? pagination(data.total, ps.page, ps.pageSize) : '')
+    } catch (err) {
+      if (err.status === 401 || state.route !== 'users') return
+      var r = document.getElementById('users-region')
+      if (r) r.innerHTML = errorStateHtml(err)
+    }
+  }
+
+  function usersTable(data) {
+    if (!data.items.length) {
+      return data.items.length === 0 && state.pages.users.q
+        ? emptyStateHtml('search', '没有找到匹配的用户', '换个关键词试试，或清空搜索框查看全部用户。')
+        : emptyStateHtml('users', '还没有注册用户', '客户端注册账号后，会出现在这里。')
+    }
+    var rows = data.items.map(function (u) {
+      var initial = String(u.username || '?').slice(0, 1).toUpperCase()
+      return '<tr class="row-click" data-user="' + esc(u.username) + '">' +
+        '<td data-label="用户"><div class="cell-main"><span class="avatar ' + (u.disabled ? 'avatar-neutral' : 'avatar-gold') + '">' + esc(initial) + '</span><div class="cell-stack"><span class="cell-title">' + esc(u.username) + '</span><span class="cell-sub">' + (u.totp_enabled ? '已开启两步验证' : '未开启两步验证') + '</span></div></div></td>' +
+        '<td data-label="注册时间"><div class="cell-stack"><span class="time-main">' + esc(fmtDate(u.created_at)) + '</span><span class="time-sub">' + esc(fmtTime(u.created_at)) + '</span></div></td>' +
+        '<td data-label="最近登录">' + (u.last_login
+          ? '<div class="cell-stack"><span class="time-main" title="' + esc(fmtFullDateTime(u.last_login)) + '">' + esc(fmtRelative(u.last_login)) + '</span><span class="time-sub">' + esc(fmtDateTime(u.last_login)) + '</span></div>'
+          : '<span class="muted">从未登录</span>') + '</td>' +
+        '<td data-label="设备数"><span class="mono" style="font-weight:700">' + Number(u.device_count || 0) + '</span></td>' +
+        '<td data-label="状态">' + (u.disabled ? '<span class="badge badge-red">已禁用</span>' : '<span class="badge badge-green">正常</span>') + '</td>' +
+        '<td data-label="操作"><div class="row-actions"><button type="button" class="btn btn-ghost btn-sm" data-action="user-detail" data-username="' + esc(u.username) + '">详情 ' + icon('chevronRight', 'ico-sm') + '</button></div></td>' +
+        '</tr>'
+    }).join('')
+    return '<div class="table-wrap"><table class="data-table responsive-table"><thead><tr><th>用户</th><th>注册时间</th><th>最近登录</th><th>设备数</th><th>状态</th><th style="text-align:right">操作</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+  }
+
+  async function refreshUserContext(username) {
+    if (state.drawerUsername === username) openUserDrawer(username)
+    if (state.route === 'users') await loadUsers({ silent: true })
+    else if (state.route === 'dashboard') loadDashboard(true)
+  }
+
+  function startUserOp(op, username) {
+    var base = '/users/' + encodeURIComponent(username)
+    if (op === 'disable') {
+      openConfirm({
+        title: '禁用该用户？',
+        message: '禁用后，该用户的所有登录会话会立即失效，且无法重新登录；账号数据仍会保留，可随时重新启用。',
+        target: username,
+        confirmLabel: '确认禁用',
+        danger: true,
+        iconName: 'lock',
+        onConfirm: function () { return api(base + '/disable', { method: 'POST', body: { confirm: true } }) },
+        after: async function () { toast('用户 ' + username + ' 已禁用', 'success'); await refreshUserContext(username) }
+      })
+    } else if (op === 'enable') {
+      openConfirm({
+        title: '启用该用户？',
+        message: '启用后，该用户可以使用原有密码重新登录，两步验证设置保持不变。',
+        target: username,
+        confirmLabel: '确认启用',
+        iconName: 'userCheck',
+        onConfirm: function () { return api(base + '/enable', { method: 'POST', body: { confirm: true } }) },
+        after: async function () { toast('用户 ' + username + ' 已启用', 'success'); await refreshUserContext(username) }
+      })
+    } else if (op === 'reset-password') {
+      openConfirm({
+        title: '重置用户密码？',
+        message: '系统将生成一个随机临时密码，仅在本提示中显示一次，请通过安全渠道告知用户。',
+        bulletList: ['该用户的所有登录会话会立即失效', '旧密码随即作废，两步验证设置不受影响', '临时密码不会写入审计日志，关闭后无法再次查看'],
+        target: username,
+        confirmLabel: '生成临时密码',
+        danger: true,
+        iconName: 'key',
+        onConfirm: function () { return api(base + '/reset-password', { method: 'POST', body: { confirm: true } }) },
+        after: async function (data) {
+          toast('临时密码已生成，仅显示一次', 'success')
+          showTempPassword(data.temp_password, username)
+          if (state.route === 'users') loadUsers({ silent: true })
+        }
+      })
+    } else if (op === 'reset-totp') {
+      openConfirm({
+        title: '重置两步验证？',
+        message: '将清空该用户绑定的 TOTP 密钥，用户下次登录时不再需要动态验证码，可在客户端重新绑定。',
+        bulletList: ['两步验证绑定被清空', '该用户的所有登录会话会立即失效', '用户可以用密码重新登录后再绑定新的验证器'],
+        target: username,
+        confirmLabel: '确认重置',
+        danger: true,
+        iconName: 'shield',
+        onConfirm: function () { return api(base + '/reset-totp', { method: 'POST', body: { confirm: true } }) },
+        after: async function () { toast('已重置 ' + username + ' 的两步验证', 'success'); await refreshUserContext(username) }
+      })
+    } else if (op === 'delete') {
+      openConfirm({
+        title: '删除该用户？',
+        message: '这将软删除用户：账号立即被禁用、所有会话失效、两步验证被清除，设备和地址簿记录暂时保留。',
+        bulletList: ['该用户名之后无法重新注册', '用户无法再登录客户端', '历史设备与地址簿记录保留在数据库中'],
+        target: username,
+        confirmLabel: '确认删除',
+        danger: true,
+        iconName: 'trash',
+        onConfirm: function () { return api(base, { method: 'DELETE', body: { confirm: true } }) },
+        after: async function () {
+          toast('用户 ' + username + ' 已删除', 'success')
+          if (state.drawerUsername === username) closeDrawer(true)
+          if (state.route === 'users') await loadUsers({ silent: false })
+          else if (state.route === 'dashboard') loadDashboard(true)
+        }
+      })
+    }
+  }
+
+  // =========================================================================
+  // 设备
+  // =========================================================================
+  function renderDevices(view) {
+    var ps = state.pages.devices || (state.pages.devices = { q: '', page: 1, pageSize: 20 })
+    view.innerHTML = '<div class="page-enter">' +
+      '<div class="page-head"><div><h2 class="page-title">设备 <span class="count-pill" id="devices-count">' + (state.totals.devices || '—') + '</span></h2><p class="page-desc">查看所有已登记的客户端设备。在线状态以最近 120 秒内是否有心跳上报为准。</p></div>' +
+      '<div class="page-tools"><div class="search-box">' + icon('search') + '<input id="devices-search" data-search="devices" type="search" placeholder="搜索账号 / 设备名 / 设备 ID…" value="' + esc(ps.q) + '" autocomplete="off" aria-label="搜索设备"></div></div></div>' +
+      '<div class="card table-card" id="devices-region">' + tableSkeleton(6) + '</div></div>'
+    loadDevices()
+  }
+
+  async function loadDevices(opts) {
+    opts = opts || {}
+    var ps = state.pages.devices
+    var region = document.getElementById('devices-region')
+    if (!ps || !region) return
+    if (!opts.silent) region.innerHTML = tableSkeleton(5)
+    try {
+      var data = await api('/devices?q=' + encodeURIComponent(ps.q) + '&page=' + ps.page + '&page_size=' + ps.pageSize)
+      if (!state.entered || state.route !== 'devices') return
+      if (data.items.length === 0 && data.total > 0 && ps.page > 1) {
+        ps.page = Math.max(1, Math.ceil(data.total / ps.pageSize))
+        return loadDevices(opts)
+      }
+      state.totals.devices = data.total
+      var count = document.getElementById('devices-count')
+      if (count) count.textContent = String(data.total)
+      var reg = document.getElementById('devices-region')
+      if (!reg) return
+      reg.innerHTML = devicesTable(data) + (data.total > 0 ? pagination(data.total, ps.page, ps.pageSize) : '')
+    } catch (err) {
+      if (err.status === 401 || state.route !== 'devices') return
+      var r = document.getElementById('devices-region')
+      if (r) r.innerHTML = errorStateHtml(err)
+    }
+  }
+
+  function devicesTable(data) {
+    if (!data.items.length) {
+      return state.pages.devices.q
+        ? emptyStateHtml('search', '没有找到匹配的设备', '换个关键词试试，或清空搜索框查看全部设备。')
+        : emptyStateHtml('devices', '还没有登记设备', '用户登录客户端并上报心跳后，设备会出现在这里。')
+    }
+    var rows = data.items.map(function (d) {
+      var key = platformKey(d.platform)
+      var title = d.name || '未命名设备'
+      var label = d.username + ' / ' + (d.name || d.device_id)
+      return '<tr>' +
+        '<td data-label="设备"><div class="cell-main"><span class="avatar avatar-neutral">' + icon(platformIcon(d.platform), 'ico-sm') + '</span><div class="cell-stack"><span class="cell-title">' + esc(title) + '</span><span class="cell-sub mono truncate" style="max-width:230px" title="' + esc(d.device_id) + '">' + esc(d.device_id) + '</span></div></div></td>' +
+        '<td data-label="归属用户"><div class="cell-main"><span class="avatar avatar-sm avatar-gold">' + esc(String(d.username || '?').slice(0, 1).toUpperCase()) + '</span><span class="cell-title" style="font-weight:600">' + esc(d.username) + '</span></div></td>' +
+        '<td data-label="平台">' + platformTag(d.platform) + '</td>' +
+        '<td data-label="最近活跃"><div class="cell-stack"><span class="status-pill' + (d.online ? '' : ' off') + '"><span class="dot' + (d.online ? ' online' : '') + '"></span>' + (d.online ? '在线' : '离线') + '</span><span class="time-sub" title="' + esc(fmtFullDateTime(d.last_seen)) + '">' + esc(fmtRelative(d.last_seen)) + '</span></div></td>' +
+        '<td data-label="操作"><div class="row-actions"><button type="button" class="mini-btn danger" data-action="device-delete" data-id="' + esc(d.id) + '" data-name="' + esc(label) + '" title="解绑设备" aria-label="解绑设备">' + icon('trash') + '</button></div></td>' +
+        '</tr>'
+    }).join('')
+    return '<div class="table-wrap"><table class="data-table responsive-table"><thead><tr><th>设备</th><th>归属用户</th><th>平台</th><th>最近活跃</th><th style="text-align:right">操作</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+  }
+
+  function confirmDeviceDelete(id, label) {
+    openConfirm({
+      title: '解绑该设备？',
+      message: '解绑后，这条设备记录将从云端设备列表中移除；设备下次上报心跳时会重新登记。',
+      target: label,
+      confirmLabel: '确认解绑',
+      danger: true,
+      iconName: 'devices',
+      onConfirm: function () { return api('/devices/' + encodeURIComponent(id), { method: 'DELETE', body: { confirm: true } }) },
+      after: async function () {
+        toast('设备已解绑', 'success')
+        if (state.route === 'devices') await loadDevices({ silent: false })
+        else if (state.route === 'dashboard') loadDashboard(true)
+      }
+    })
+  }
+
+  // =========================================================================
+  // 短 ID
+  // =========================================================================
+  function renderShortIds(view) {
+    var ps = state.pages.shortids || (state.pages.shortids = { q: '', page: 1, pageSize: 20 })
+    view.innerHTML = '<div class="page-enter">' +
+      '<div class="page-head"><div><h2 class="page-title">短 ID <span class="count-pill" id="shortids-count">' + (state.totals.shortids || '—') + '</span></h2><p class="page-desc">9 位数字短 ID 与完整 tailcat 地址一一对应。客户端登录后上报地址即可生成或刷新绑定；解绑后短 ID 立即失效。</p></div>' +
+      '<div class="page-tools"><div class="search-box">' + icon('search') + '<input id="shortids-search" data-search="shortids" type="search" placeholder="搜索短 ID / 地址 / 名称 / 账号…" value="' + esc(ps.q) + '" autocomplete="off" aria-label="搜索短 ID"></div></div></div>' +
+      '<div class="card table-card" id="shortids-region">' + tableSkeleton(6) + '</div></div>'
+    loadShortIds()
+  }
+
+  async function loadShortIds(opts) {
+    opts = opts || {}
+    var ps = state.pages.shortids
+    var region = document.getElementById('shortids-region')
+    if (!ps || !region) return
+    if (!opts.silent) region.innerHTML = tableSkeleton(5)
+    try {
+      var data = await api('/shortids?q=' + encodeURIComponent(ps.q) + '&page=' + ps.page + '&page_size=' + ps.pageSize)
+      if (!state.entered || state.route !== 'shortids') return
+      if (data.items.length === 0 && data.total > 0 && ps.page > 1) {
+        ps.page = Math.max(1, Math.ceil(data.total / ps.pageSize))
+        return loadShortIds(opts)
+      }
+      state.totals.shortids = data.total
+      var count = document.getElementById('shortids-count')
+      if (count) count.textContent = String(data.total)
+      var reg = document.getElementById('shortids-region')
+      if (!reg) return
+      reg.innerHTML = shortIdsTable(data) + (data.total > 0 ? pagination(data.total, ps.page, ps.pageSize) : '')
+    } catch (err) {
+      if (err.status === 401 || state.route !== 'shortids') return
+      var r = document.getElementById('shortids-region')
+      if (r) r.innerHTML = errorStateHtml(err)
+    }
+  }
+
+  function shortIdsTable(data) {
+    if (!data.items.length) {
+      return state.pages.shortids.q
+        ? emptyStateHtml('search', '没有找到匹配的短 ID', '换个关键词试试，或清空搜索框查看全部绑定。')
+        : emptyStateHtml('hash', '还没有短 ID 绑定', '客户端登录后上报 tailcat 地址，就会生成 9 位数字短 ID。')
+    }
+    var rows = data.items.map(function (s) {
+      var grouped = groupShortId(s.short_id)
+      return '<tr>' +
+        '<td data-label="短 ID"><div class="cell-main"><span class="shortid-text">' + esc(grouped) + '</span><button type="button" class="copy-inline" data-action="copy-value" data-value="' + esc(s.short_id) + '" data-msg="短 ID 已复制" title="复制短 ID" aria-label="复制短 ID">' + icon('copy') + '</button></div></td>' +
+        '<td data-label="名称">' + (s.name ? '<span class="cell-title">' + esc(s.name) + '</span>' : '<span class="muted">—</span>') + '</td>' +
+        '<td data-label="平台">' + (s.platform ? platformTag(s.platform) : '<span class="muted">—</span>') + '</td>' +
+        '<td data-label="完整地址"><div class="cell-main"><span class="addr-text" title="' + esc(s.address) + '">' + esc(s.address) + '</span><button type="button" class="copy-inline" data-action="copy-value" data-value="' + esc(s.address) + '" data-msg="完整地址已复制" title="复制完整地址" aria-label="复制完整地址">' + icon('copy') + '</button></div></td>' +
+        '<td data-label="归属账号"><span class="cell-title" style="font-weight:600">' + (s.owner ? esc(s.owner) : '<span class="muted">—</span>') + '</span></td>' +
+        '<td data-label="绑定时间"><div class="cell-stack"><span class="time-main">' + esc(fmtDate(s.created_at)) + '</span><span class="time-sub" title="' + esc(fmtFullDateTime(s.updated_at)) + '">' + esc(fmtTime(s.created_at)) + ' · 更新于 ' + esc(fmtRelative(s.updated_at)) + '</span></div></td>' +
+        '<td data-label="操作"><div class="row-actions"><button type="button" class="mini-btn danger" data-action="shortid-delete" data-shortid="' + esc(s.short_id) + '" data-name="' + esc(grouped + ' · ' + (s.owner || '未知归属')) + '" title="解绑短 ID" aria-label="解绑短 ID">' + icon('trash') + '</button></div></td>' +
+        '</tr>'
+    }).join('')
+    return '<div class="table-wrap"><table class="data-table responsive-table"><thead><tr><th>短 ID</th><th>名称</th><th>平台</th><th>完整地址</th><th>归属账号</th><th>绑定时间</th><th style="text-align:right">操作</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+  }
+
+  function confirmShortIdDelete(shortId, label) {
+    openConfirm({
+      title: '解绑该短 ID？',
+      message: '解绑后，这个 9 位短 ID 将立即失效，公开解析请求会返回 404；对应的完整地址之后可以重新上报，并获得一个新的短 ID。',
+      target: label,
+      confirmLabel: '确认解绑',
+      danger: true,
+      iconName: 'hash',
+      onConfirm: function () { return api('/shortids/' + encodeURIComponent(shortId), { method: 'DELETE', body: { confirm: true } }) },
+      after: async function () {
+        toast('短 ID 已解绑', 'success')
+        if (state.route === 'shortids') await loadShortIds({ silent: false })
+        else if (state.route === 'dashboard') loadDashboard(true)
+      }
+    })
+  }
+
+  // =========================================================================
+  // 审计日志
+  // =========================================================================
+  var ACTION_META = {
+    'op.login.success': { label: '登录成功', tone: 'green' },
+    'op.login.fail': { label: '登录失败', tone: 'red' },
+    'op.login.lock': { label: '账号临时锁定', tone: 'red' },
+    'login_recovery': { label: '恢复码登录', tone: 'blue' },
+    'op.recovery.regenerate': { label: '重新生成恢复码', tone: 'gold' },
+    'op.2fa.setup': { label: '生成二要素密钥', tone: 'gray' },
+    'op.2fa.enable': { label: '启用二要素', tone: 'green' },
+    'op.2fa.disable': { label: '关闭二要素', tone: 'red' },
+    'op.2fa.disable.fail': { label: '关闭二要素失败', tone: 'red' },
+    'op.logout': { label: '退出登录', tone: 'gray' },
+    'op.password.change': { label: '修改密码', tone: 'gold' },
+    'op.password.fail': { label: '改密失败', tone: 'red' },
+    'op.bootstrap': { label: '初始化管理员', tone: 'purple' },
+    'op.bootstrap.fail': { label: '初始化失败', tone: 'red' },
+    'user.disable': { label: '禁用用户', tone: 'amber' },
+    'user.enable': { label: '启用用户', tone: 'green' },
+    'user.reset_password': { label: '重置用户密码', tone: 'amber' },
+    'user.reset_totp': { label: '重置两步验证', tone: 'amber' },
+    'user.delete': { label: '删除用户', tone: 'red' },
+    'device.delete': { label: '解绑设备', tone: 'amber' },
+    'shortid.claim': { label: '上报短 ID', tone: 'blue' },
+    'shortid.rebind': { label: '短 ID 换绑', tone: 'amber' },
+    'shortid.unbind': { label: '解绑短 ID', tone: 'red' }
+  }
+  var TARGET_LABEL = { user: '用户', operator: '管理员', short_id: '短 ID', device: '设备' }
+  var DETAIL_LABEL = { platform: '平台', name: '名称', short_id: '短 ID', from: '原归属', to: '新归属', address: '地址', owner: '归属', username: '账号', device_id: '设备 ID', reason: '原因' }
+
+  function formatAuditDetail(raw) {
+    if (!raw) return ''
+    var text = String(raw)
+    try {
+      var obj = JSON.parse(text)
+      if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+        return Object.keys(obj).map(function (k) {
+          var v = obj[k]
+          if (v === null || v === undefined || v === '') return ''
+          return (DETAIL_LABEL[k] || k) + '：' + (typeof v === 'object' ? JSON.stringify(v) : String(v))
+        }).filter(Boolean).join(' · ')
+      }
+    } catch (e) {}
+    var reasonMap = { bad_password: '密码错误', bad_totp: '动态码错误', bad_recovery: '恢复码错误或已用过', totp_replay: '动态码重复使用', locked: '锁定期间尝试登录', 'invalid token': '令牌无效', captcha_expired: '验证码已过期', bad_captcha_missing: '未填验证码', bad_captcha_mismatch: '验证码错误', bad_captcha_malformed: '验证码令牌被篡改', bad_captcha_reused: '验证码重复使用' }
+    return reasonMap[text] || text
+  }
+
+  function renderAudit(view) {
+    var ps = state.pages.audit || (state.pages.audit = { page: 1, pageSize: 30, action: '' })
+    var filters = [
+      ['', '全部'],
+      ['op.login.success', '登录成功'],
+      ['op.login.fail', '登录失败'],
+      ['user.', '用户操作'],
+      ['device.', '设备操作'],
+      ['shortid.', '短 ID'],
+      ['op.password', '密码修改'],
+      ['op.bootstrap', '初始化']
+    ]
+    view.innerHTML = '<div class="page-enter">' +
+      '<div class="page-head"><div><h2 class="page-title">审计日志 <span class="count-pill" id="audit-count">' + (state.totals.audit || '—') + '</span></h2><p class="page-desc">管理员登录、改密以及用户、设备、短 ID 的敏感操作都会留痕，便于事后追溯。</p></div></div>' +
+      '<div class="filter-scroll"><div class="filter-row" id="audit-filters">' + filters.map(function (f) {
+        return '<button type="button" class="filter-pill' + (ps.action === f[0] ? ' active' : '') + '" data-action="audit-filter" data-value="' + esc(f[0]) + '">' + esc(f[1]) + '</button>'
+      }).join('') + '</div></div>' +
+      '<div class="card table-card" id="audit-region">' + tableSkeleton(7) + '</div></div>'
+    loadAudit()
+  }
+
+  async function loadAudit(opts) {
+    opts = opts || {}
+    var ps = state.pages.audit
+    var region = document.getElementById('audit-region')
+    if (!ps || !region) return
+    if (!opts.silent) region.innerHTML = tableSkeleton(7)
+    try {
+      var url = '/audit?page=' + ps.page + '&page_size=' + ps.pageSize + (ps.action ? '&action=' + encodeURIComponent(ps.action) : '')
+      var data = await api(url)
+      if (!state.entered || state.route !== 'audit') return
+      if (data.items.length === 0 && data.total > 0 && ps.page > 1) {
+        ps.page = Math.max(1, Math.ceil(data.total / ps.pageSize))
+        return loadAudit(opts)
+      }
+      state.totals.audit = data.total
+      var count = document.getElementById('audit-count')
+      if (count) count.textContent = String(data.total)
+      var reg = document.getElementById('audit-region')
+      if (!reg) return
+      reg.innerHTML = auditTable(data) + (data.total > 0 ? pagination(data.total, ps.page, ps.pageSize) : '')
+    } catch (err) {
+      if (err.status === 401 || state.route !== 'audit') return
+      var r = document.getElementById('audit-region')
+      if (r) r.innerHTML = errorStateHtml(err)
+    }
+  }
+
+  function auditTable(data) {
+    if (!data.items.length) {
+      return state.pages.audit.action
+        ? emptyStateHtml('search', '该分类下暂无记录', '切换其它分类，或选择「全部」查看完整日志。')
+        : emptyStateHtml('audit', '暂无审计记录', '登录、改密与管理操作发生后会记录在这里。')
+    }
+    var rows = data.items.map(function (a) {
+      var meta = ACTION_META[a.action] || { label: a.action || '未知动作', tone: 'gray' }
+      var detail = formatAuditDetail(a.detail)
+      var targetType = TARGET_LABEL[a.target_type] || a.target_type || ''
+      return '<tr>' +
+        '<td data-label="时间"><div class="cell-stack"><span class="time-main">' + esc(fmtDate(a.created_at)) + '</span><span class="time-sub">' + esc(fmtFullDateTime(a.created_at).slice(11)) + ' · ' + esc(fmtRelative(a.created_at)) + '</span></div></td>' +
+        '<td data-label="操作者"><span class="mono" style="font-size:12px;font-weight:600">' + esc(a.actor || '—') + '</span></td>' +
+        '<td data-label="动作"><span class="badge badge-' + meta.tone + '">' + esc(meta.label) + '</span></td>' +
+        '<td data-label="对象"><div class="cell-stack">' + (a.target_id ? '<span class="audit-target">' + esc(a.target_id) + '</span>' : '<span class="muted">—</span>') + (targetType ? '<span class="cell-sub">' + esc(targetType) + '</span>' : '') + '</div></td>' +
+        '<td data-label="详情">' + (detail ? '<div class="audit-detail" title="' + esc(detail) + '">' + esc(detail) + '</div>' : '<span class="muted">—</span>') + '</td>' +
+        '<td data-label="来源"><div class="cell-stack"><span class="audit-ip">' + esc(a.ip || '—') + '</span>' + (a.ua ? '<span class="audit-ua" title="' + esc(a.ua) + '">' + esc(a.ua) + '</span>' : '') + '</div></td>' +
+        '</tr>'
+    }).join('')
+    return '<div class="table-wrap"><table class="data-table responsive-table"><thead><tr><th>时间</th><th>操作者</th><th>动作</th><th>对象</th><th>详情</th><th>来源</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+  }
+
+  function setAuditFilter(value) {
+    var ps = state.pages.audit
+    if (!ps) return
+    ps.action = value
+    ps.page = 1
+    $all('#audit-filters .filter-pill').forEach(function (b) {
+      b.classList.toggle('active', (b.dataset.value || '') === value)
+    })
+    loadAudit()
+  }
+
+  // =========================================================================
+  // 版本发布
+  // =========================================================================
+  function releaseCardSkeleton() {
+    var out = ''
+    for (var i = 0; i < 4; i++) {
+      out += '<div class="card release-card"><div class="release-card-head"><div class="skel" style="width:46px;height:46px;border-radius:14px"></div><div class="skel-lines"><div class="skel skel-line w40"></div><div class="skel skel-line w25"></div></div></div><div class="skel" style="width:110px;height:26px"></div><div class="skel" style="width:75%;height:11px"></div><div class="skel" style="width:120px;height:34px;border-radius:10px"></div></div>'
+    }
+    return out
+  }
+  function releaseCardHtml(p, r) {
+    var name = platformLabel(p)
+    if (!r) {
+      return '<div class="card release-card"><div class="release-card-head"><div class="release-card-ico ' + p + '">' + icon(platformIcon(p)) + '</div><div><div class="release-card-name">' + name + '</div><div class="release-card-sub">暂无安装包</div></div></div>' +
+        '<div class="release-card-ver" style="color:var(--muted-2);font-size:18px">尚未发布</div>' +
+        '<div class="release-card-meta">把符合命名规则的安装包上传到 R2 后，这里会自动识别最新版本。</div></div>'
+    }
+    return '<div class="card release-card"><div class="release-card-head"><div class="release-card-ico ' + p + '">' + icon(platformIcon(p)) + '</div><div><div class="release-card-name">' + name + '</div><div class="release-card-sub">最新稳定版本</div></div></div>' +
+      '<div class="release-card-ver">v' + esc(r.version) + '</div>' +
+      '<div class="release-card-meta"><span class="mono">' + esc(r.file) + '</span><span>文件大小 ' + esc(fmtSize(r.size)) + '</span></div>' +
+      '<a class="btn btn-primary btn-sm" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + icon('download') + '下载安装包</a></div>'
+  }
+  function renderReleases(view) {
+    view.innerHTML = '<div class="page-enter">' +
+      '<div class="page-head"><div><h2 class="page-title">版本发布</h2><p class="page-desc">以下版本号从 R2 安装包文件名自动识别，发布新包后刷新页面即可看到最新版本。</p></div></div>' +
+      '<div class="releases-page" id="releases-region">' + releaseCardSkeleton() + '</div></div>'
+    loadReleases()
+  }
+  async function loadReleases() {
+    try {
+      var data = await api('/releases')
+      if (!state.entered || state.route !== 'releases') return
+      var reg = document.getElementById('releases-region')
+      if (!reg) return
+      var platforms = data.platforms || {}
+      reg.innerHTML = ['windows', 'android', 'linux', 'macos'].map(function (p) { return releaseCardHtml(p, platforms[p] || null) }).join('')
+    } catch (err) {
+      if (err.status === 401 || state.route !== 'releases') return
+      var r = document.getElementById('releases-region')
+      if (r) r.innerHTML = '<div class="card" style="grid-column:1/-1">' + errorStateHtml(err) + '</div>'
+    }
+  }
+
+  // =========================================================================
+  // 账户安全
+  // =========================================================================
+  function renderSecurity(view) {
+    var twofaOn = !!state.twofaEnabled
+    view.innerHTML = '<div class="page-enter">' +
+      '<div class="page-head"><div><h2 class="page-title">账户安全</h2><p class="page-desc">修改管理员登录密码，管理二要素认证与一次性恢复码。</p></div></div>' +
+      '<div class="security-grid">' +
+      '<div style="display:flex;flex-direction:column;gap:16px">' +
+      '<section class="card form-card">' +
+      '<div class="panel-head"><h2 class="panel-title">' + icon('key') + '修改登录密码</h2><span class="panel-note">修改后当前会话保留</span></div>' +
+      '<form id="password-form" novalidate autocomplete="off"><div class="form-grid">' +
+      '<div class="field" style="margin-bottom:0"><label for="old-password">当前密码</label><div class="input-wrap"><span class="input-ico">' + icon('lock') + '</span><input id="old-password" type="password" autocomplete="current-password" placeholder="输入当前密码" required><button type="button" class="input-trail" data-action="toggle-password" data-target="old-password" aria-label="显示密码">' + icon('eye', 'ico-sm') + '</button></div></div>' +
+      '<div class="field" style="margin-bottom:0"><label for="new-password">新密码</label><div class="input-wrap"><span class="input-ico">' + icon('key') + '</span><input id="new-password" data-pw-new="1" type="password" autocomplete="new-password" placeholder="至少 12 位，建议混合大小写、数字与符号" required><button type="button" class="input-trail" data-action="toggle-password" data-target="new-password" aria-label="显示密码">' + icon('eye', 'ico-sm') + '</button></div>' +
+      '<div class="pw-strength" id="pw-strength"><div class="pw-bars"><span class="pw-bar"></span><span class="pw-bar"></span><span class="pw-bar"></span><span class="pw-bar"></span></div><span class="pw-text" id="pw-strength-text"></span></div></div>' +
+      '<div class="field" style="margin-bottom:0"><label for="confirm-password">确认新密码</label><div class="input-wrap"><span class="input-ico">' + icon('shield') + '</span><input id="confirm-password" type="password" autocomplete="new-password" placeholder="再次输入新密码" required><button type="button" class="input-trail" data-action="toggle-password" data-target="confirm-password" aria-label="显示密码">' + icon('eye', 'ico-sm') + '</button></div></div>' +
+      '<div id="password-error" class="form-error" hidden style="margin:0"></div>' +
+      '<div id="password-success" class="form-success" hidden style="margin:0"></div>' +
+      '<div class="form-actions"><button type="submit" class="btn btn-primary" id="password-submit">更新密码</button><span class="form-hint" style="margin:0">更新后其它已登录会话会立即失效，当前会话保留。</span></div>' +
+      '</div></form></section>' +
+      '<section class="card form-card">' +
+      '<div class="panel-head"><h2 class="panel-title">' + icon('shield') + '二要素认证</h2><span class="panel-note">' + (twofaOn ? '已启用' : '未启用') + '</span></div>' +
+      '<div class="kv-row"><span class="k">当前状态</span><span class="v">' + (twofaOn ? '已启用：密码 + 图片验证码 + 动态码或恢复码' : '未启用：登录需要密码 + 图片验证码') + '</span></div>' +
+      '<div class="kv-row"><span class="k">替代方案</span><span class="v">一次性恢复码 / 本地脚本，均不需要手机 App</span></div>' +
+      '<div class="form-actions" style="margin-top:16px">' +
+      (twofaOn
+        ? '<button type="button" class="btn btn-danger-soft" data-action="twofa-disable">' + icon('alert', 'ico-sm') + '关闭二要素</button><span class="form-hint" style="margin:0">需要重新输入密码 + 当前动态码（或恢复码）。</span>'
+        : '<button type="button" class="btn btn-primary" data-action="twofa-enable" id="twofa-enable-btn">' + icon('shield', 'ico-sm') + '启用二要素</button><span class="form-hint" style="margin:0">会生成新的 TOTP 密钥，确认动态码后生效。</span>') +
+      '</div></section>' +
+      '<section class="card form-card">' +
+      '<div class="panel-head"><h2 class="panel-title">' + icon('key') + '一次性恢复码</h2><span class="panel-note" id="recovery-note">读取中…</span></div>' +
+      '<p class="form-hint" style="margin-top:0">恢复码是一次性备用码，登录时可直接替代动态码，不需要任何认证器 App。库里只保存哈希，明文只在生成时显示一次。</p>' +
+      '<div class="kv-row"><span class="k">可用 / 总数</span><span class="v mono" id="recovery-available">—</span></div>' +
+      '<div class="kv-row"><span class="k">生成时间</span><span class="v" id="recovery-created">—</span></div>' +
+      '<div class="form-actions" style="margin-top:16px"><button type="button" class="btn btn-primary" data-action="recovery-regenerate" id="recovery-regen-btn">' + icon('refresh', 'ico-sm') + '重新生成 10 个恢复码</button><span class="form-hint" style="margin:0">生成后旧的恢复码全部作废。</span></div>' +
+      '</section>' +
+      '</div>' +
+      '<div style="display:flex;flex-direction:column;gap:16px">' +
+      '<section class="card side-card"><div class="panel-head"><h2 class="panel-title">' + icon('shield') + '当前会话</h2></div>' +
+      '<div class="kv-row"><span class="k">管理员账号</span><span class="v mono">' + esc(state.username) + '</span></div>' +
+      '<div class="kv-row"><span class="k">登录方式</span><span class="v">' + (twofaOn ? '密码 + 图片验证码 + 二要素' : '密码 + 图片验证码') + '</span></div>' +
+      '<div class="kv-row"><span class="k">会话凭证</span><span class="v">HttpOnly · Secure · SameSite=Strict</span></div>' +
+      '<div class="kv-row"><span class="k">有效期</span><span class="v">2 小时，活跃自动续期</span></div>' +
+      '<div class="kv-row"><span class="k">失败保护</span><span class="v">连续 5 次失败锁定 15 分钟</span></div>' +
+      '</section>' +
+      '<section class="card side-card"><div class="panel-head"><h2 class="panel-title">' + icon('info') + '安全建议</h2></div>' +
+      '<ul class="tips">' +
+      '<li>' + icon('checkCircle') + '<span>管理员凭据只保存在可信的密码管理器中，不要通过聊天工具明文传输。</span></li>' +
+      '<li>' + icon('checkCircle') + '<span>恢复码同样属于凭据，请和密码分开存放；用掉一个就少一个。</span></li>' +
+      '<li>' + icon('checkCircle') + '<span>离开公共电脑前，请点击侧边栏底部的退出按钮结束会话。</span></li>' +
+      '<li>' + icon('checkCircle') + '<span>如怀疑凭据泄露，请立即修改密码并核对审计日志中的登录记录。</span></li>' +
+      '</ul>' +
+      '<div style="margin-top:16px"><button type="button" class="btn btn-danger-soft btn-sm" data-action="logout">' + icon('logout') + '退出当前登录</button></div>' +
+      '</section></div></div></div>'
+    loadRecoveryStatus()
+  }
+
+  // 二要素未启用时，主界面顶部显示醒目警告条（/me 的 twofa_enabled 驱动）。
+  function updateTwofaBanner() {
+    var el = document.getElementById('twofa-banner')
+    if (el) el.hidden = !!state.twofaEnabled
+  }
+
+  // 读取恢复码状态（只有数量与时间，接口不下发明文或哈希）。
+  async function loadRecoveryStatus() {
+    var note = document.getElementById('recovery-note')
+    try {
+      var data = await api('/recovery')
+      if (!state.entered || state.route !== 'security') return
+      var total = Number(data.total || 0)
+      var available = Number(data.available || 0)
+      var av = document.getElementById('recovery-available')
+      if (av) av.textContent = available + ' / ' + total
+      var created = document.getElementById('recovery-created')
+      if (created) created.textContent = data.created_at ? fmtDateTime(data.created_at) : '尚未生成'
+      if (note) note.textContent = total ? '可用 ' + available + ' 个' : '尚未生成'
+    } catch (err) {
+      if (err.status === 401) return
+      if (note) note.textContent = '读取失败'
+    }
+  }
+
+  // 启用二要素：先取一次性 secret，展示后输入当前 6 位动态码确认，确认成功才真正启用。
+  async function startTwofaEnable() {
+    var btn = document.getElementById('twofa-enable-btn') || document.getElementById('twofa-banner-btn')
+    if (btn) btn.disabled = true
+    try {
+      var data = await api('/2fa/setup', { method: 'POST', body: {} })
+      openModal(
+        '<div class="modal-icon">' + icon('shield') + '</div>' +
+        '<h3>启用二要素认证</h3>' +
+        '<p>把下面的密钥加入任意 TOTP 工具，或直接运行本机脚本 <span class="mono">tools\\totp_local.py</span> 得到动态码。</p>' +
+        '<div class="secret-box" id="twofa-secret">' + esc(data.secret) + '</div>' +
+        '<div class="secret-box">' + esc(data.uri) + '</div>' +
+        '<button type="button" class="link-btn" style="margin-top:10px" data-action="copy-value" data-value="' + esc(data.secret) + '" data-msg="密钥已复制">复制密钥</button>' +
+        '<div class="field" style="margin-top:14px"><label for="twofa-code">当前 6 位动态码</label><div class="input-wrap"><span class="input-ico">' + icon('shield') + '</span><input id="twofa-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" data-autofocus></div></div>' +
+        '<div class="modal-warn">' + icon('info', 'ico-sm') + '<span>密钥只显示这一次，请立即保存；也可以稍后在「一次性恢复码」里生成备用码。</span></div>' +
+        '<div class="modal-error" id="modal-error" hidden></div>' +
+        '<div class="modal-actions">' +
+        '<button type="button" class="btn btn-ghost" data-action="modal-cancel">取消</button>' +
+        '<button type="button" class="btn btn-primary" id="modal-confirm-btn" data-action="modal-confirm"><span class="btn-label">确认启用</span></button>' +
+        '</div>'
+      )
+      state.modalLabel = '确认启用'
+      state.modalBusy = false
+      state.modalConfirm = function () {
+        var codeInput = document.getElementById('twofa-code')
+        var code = codeInput ? codeInput.value.replace(/\D/g, '') : ''
+        return api('/2fa/enable', { method: 'POST', body: { secret: data.secret, code: code } })
+      }
+      state.modalAfter = async function () {
+        state.twofaEnabled = true
+        updateTwofaBanner()
+        toast('二要素已启用', 'success')
+        if (state.route === 'security') onHashChange()
+      }
+    } catch (err) {
+      if (err.status === 401) return
+      toast(errorMessage(err), 'error')
+    } finally {
+      if (btn) btn.disabled = false
+    }
+  }
+
+  // 关闭二要素（兜底开关）：重新输入密码 + 当前动态码或一个未使用的恢复码。
+  function startTwofaDisable() {
+    openModal(
+      '<div class="modal-icon danger">' + icon('alert') + '</div>' +
+      '<h3>关闭二要素认证</h3>' +
+      '<p>关闭后登录只需要管理员密码，安全性明显下降。请重新输入密码并核对当前动态码（或一个未使用的恢复码）。</p>' +
+      '<div class="field" style="margin-top:14px"><label for="twofa-password">当前密码</label><div class="input-wrap"><span class="input-ico">' + icon('lock') + '</span><input id="twofa-password" type="password" autocomplete="current-password" placeholder="输入当前密码" data-autofocus></div></div>' +
+      '<div class="field"><label for="twofa-factor">当前动态码或恢复码</label><div class="input-wrap"><span class="input-ico">' + icon('shield') + '</span><input id="twofa-factor" type="text" autocomplete="off" placeholder="6 位动态码，或 8 位恢复码"></div></div>' +
+      '<div class="modal-warn">' + icon('alert', 'ico-sm') + '<span>关闭期间任何人只需密码即可登录后台；建议随后立即重新启用。</span></div>' +
+      '<div class="modal-error" id="modal-error" hidden></div>' +
+      '<div class="modal-actions">' +
+      '<button type="button" class="btn btn-ghost" data-action="modal-cancel">取消</button>' +
+      '<button type="button" class="btn btn-danger" id="modal-confirm-btn" data-action="modal-confirm"><span class="btn-label">确认关闭</span></button>' +
+      '</div>'
+    )
+    state.modalLabel = '确认关闭'
+    state.modalBusy = false
+    state.modalConfirm = function () {
+      var pwdInput = document.getElementById('twofa-password')
+      var factorInput = document.getElementById('twofa-factor')
+      var password = pwdInput ? pwdInput.value : ''
+      var factor = factorInput ? factorInput.value : ''
+      var clean = factor.toUpperCase().replace(/[^0-9A-Z]/g, '')
+      var body = { password: password }
+      // 8 位视为恢复码，否则当作 6 位动态码。
+      if (clean.length === 8) body.recovery = clean
+      else body.code = factor.replace(/\D/g, '')
+      return api('/2fa/disable', { method: 'POST', body: body })
+    }
+    state.modalAfter = async function () {
+      state.twofaEnabled = false
+      updateTwofaBanner()
+      toast('二要素已关闭，登录仅需密码', 'info')
+      if (state.route === 'security') onHashChange()
+    }
+  }
+
+  // 重新生成恢复码：先确认，再把一次性明文放进弹窗展示。
+  function startRecoveryRegenerate() {
+    openConfirm({
+      title: '重新生成恢复码',
+      message: '将生成 10 个新的恢复码，现有恢复码（含未使用的）会立即全部作废。新码只显示这一次，请立即保存到本机凭据文件。',
+      confirmLabel: '生成新恢复码',
+      iconName: 'key',
+      onConfirm: function () {
+        return api('/recovery/regenerate', { method: 'POST', body: {} })
+      },
+      after: function (data) {
+        showRecoveryCodes(data)
+      }
+    })
+  }
+
+  function showRecoveryCodes(data) {
+    var codes = (data && data.codes) || []
+    state.recoveryCodes = codes.join('\n')
+    openModal(
+      '<div class="modal-icon">' + icon('key') + '</div>' +
+      '<h3>新的恢复码（只显示这一次）</h3>' +
+      '<p>请立即保存到可信位置。每个码只能使用一次，用掉后自动作废。</p>' +
+      '<div class="recovery-list">' + codes.map(function (code) {
+        return '<div class="recovery-code"><span>' + esc(code) + '</span><button type="button" class="copy-inline" data-action="copy-value" data-value="' + esc(code) + '" data-msg="恢复码已复制" aria-label="复制恢复码">' + icon('copy', 'ico-sm') + '</button></div>'
+      }).join('') + '</div>' +
+      '<button type="button" class="link-btn" style="margin-top:12px" data-action="copy-recovery-codes">全部复制</button>' +
+      '<div class="modal-warn">' + icon('alert', 'ico-sm') + '<span>关闭此窗口后无法再次查看这些恢复码；用完了可以回到「账户安全」重新生成。</span></div>' +
+      '<div class="modal-actions"><button type="button" class="btn btn-primary" data-action="modal-close" data-autofocus><span class="btn-label">我已保存</span></button></div>'
+    )
+    if (state.route === 'security') loadRecoveryStatus()
+  }
+
+  function updatePwStrength() {
+    var input = document.getElementById('new-password')
+    if (!input) return
+    var val = input.value
+    var score = 0
+    if (val.length >= 12) score += 1
+    if (val.length >= 16) score += 1
+    if (/[a-z]/.test(val) && /[A-Z]/.test(val)) score += 1
+    if (/\d/.test(val) && /[^A-Za-z0-9]/.test(val)) score += 1
+    var level = 0
+    var cls = 'weak'
+    var label = ''
+    if (val.length > 0) {
+      if (val.length < 12) { level = 1; cls = 'weak'; label = '较弱' }
+      else if (score <= 2) { level = 2; cls = 'mid'; label = '一般' }
+      else if (score === 3) { level = 3; cls = 'strong'; label = '良好' }
+      else { level = 4; cls = 'strong'; label = '很强' }
+    }
+    $all('#pw-strength .pw-bar').forEach(function (bar, i) {
+      bar.className = 'pw-bar' + (i < level ? ' on ' + cls : '')
+    })
+    var text = document.getElementById('pw-strength-text')
+    if (text) text.textContent = label
+  }
+
+  async function handlePasswordSubmit(event) {
+    event.preventDefault()
+    var form = event.target
+    var errBox = document.getElementById('password-error')
+    var okBox = document.getElementById('password-success')
+    var btn = document.getElementById('password-submit')
+    if (errBox) errBox.hidden = true
+    if (okBox) okBox.hidden = true
+    var oldP = document.getElementById('old-password').value
+    var newP = document.getElementById('new-password').value
+    var confirmP = document.getElementById('confirm-password').value
+    var msg = ''
+    if (!oldP) msg = '请输入当前密码'
+    else if (newP.length < 12) msg = '新密码至少需要 12 位字符'
+    else if (newP.length > 256) msg = '新密码过长'
+    else if (newP === oldP) msg = '新密码不能与当前密码相同'
+    else if (newP !== confirmP) msg = '两次输入的新密码不一致'
+    if (msg) {
+      if (errBox) { errBox.hidden = false; errBox.innerHTML = icon('alert', 'ico-sm') + '<span>' + esc(msg) + '</span>' }
+      return
+    }
+    btn.disabled = true
+    btn.classList.add('is-busy')
+    btn.innerHTML = '<span class="spinner"></span><span class="btn-label">正在更新…</span>'
+    try {
+      await api('/password', { method: 'POST', body: { old_password: oldP, new_password: newP }, allow401: true })
+      form.reset()
+      updatePwStrength()
+      if (okBox) { okBox.hidden = false; okBox.innerHTML = icon('checkCircle', 'ico-sm') + '<span>密码已更新，其他已登录会话已全部失效。</span>' }
+      toast('管理员密码已更新', 'success')
+    } catch (err) {
+      if (err.status === 401 && err.code === 'unauthorized') { handleSessionLost(); return }
+      if (errBox) { errBox.hidden = false; errBox.innerHTML = icon('alert', 'ico-sm') + '<span>' + esc(errorMessage(err)) + '</span>' }
+    } finally {
+      btn.disabled = false
+      btn.classList.remove('is-busy')
+      btn.innerHTML = '更新密码'
+    }
+  }
+
+  // =========================================================================
+  // 刷新 / 退出 / 动作分发
+  // =========================================================================
+  async function refreshCurrent(showToast) {
+    if (!state.entered || state.refreshBusy) return
+    var r = state.route
+    if (r === 'security') return
+    state.refreshBusy = true
+    var btn = document.getElementById('refresh-btn')
+    if (btn) btn.classList.add('is-spinning')
+    try {
+      if (r === 'dashboard') await loadDashboard(true)
+      else if (r === 'users') await loadUsers({ silent: false })
+      else if (r === 'devices') await loadDevices({ silent: false })
+      else if (r === 'shortids') await loadShortIds({ silent: false })
+      else if (r === 'audit') await loadAudit({ silent: false })
+      else if (r === 'releases') await loadReleases()
+      if (showToast && state.entered) toast('已刷新', 'success')
+    } finally {
+      state.refreshBusy = false
+      var b = document.getElementById('refresh-btn')
+      if (b) b.classList.remove('is-spinning')
+    }
+  }
+
+  async function doLogout() {
+    try { await api('/logout', { method: 'POST', allow401: true }) } catch (e) {}
+    showLogin('已安全退出。')
+  }
+
+  function togglePassword(btn) {
+    var input = document.getElementById(btn.dataset.target)
+    if (!input) return
+    var show = input.type === 'password'
+    input.type = show ? 'text' : 'password'
+    btn.innerHTML = icon(show ? 'eyeOff' : 'eye', 'ico-sm')
+    btn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码')
+  }
+
+  function onDocumentClick(e) {
+    var userRow = e.target.closest ? e.target.closest('tr[data-user]') : null
+    if (userRow && !(e.target.closest('button, a, input, label'))) {
+      openUserDrawer(userRow.dataset.user)
+      return
+    }
+    var el = e.target.closest ? e.target.closest('[data-action]') : null
+    if (!el) return
+    var action = el.dataset.action
+    if (action === 'toggle-password') { togglePassword(el); return }
+    if (action === 'refresh-captcha') { if (!state.entered) loadCaptcha(); return }
+    if (action === 'login-mode-toggle') { setLoginMode(state.loginMode === 'recovery' ? 'totp' : 'recovery'); return }
+    if (action === 'twofa-enable') { startTwofaEnable(); return }
+    if (action === 'twofa-disable') { startTwofaDisable(); return }
+    if (action === 'recovery-regenerate') { startRecoveryRegenerate(); return }
+    if (action === 'copy-recovery-codes') { copyText(state.recoveryCodes || '', '全部恢复码已复制'); return }
+    if (action === 'open-sidebar') { openSidebar(); return }
+    if (action === 'close-sidebar') { closeSidebar(); return }
+    if (action === 'logout') { doLogout(); return }
+    if (action === 'refresh') { refreshCurrent(true); return }
+    if (action === 'modal-confirm') { handleModalConfirm(); return }
+    if (action === 'modal-cancel' || action === 'modal-close') { closeModal(true); return }
+    if (action === 'modal-overlay') {
+      if (e.target === el && el.dataset.locked !== '1') closeModal(true)
+      return
+    }
+    if (action === 'drawer-close') {
+      if (e.target === el || el.tagName === 'BUTTON') closeDrawer(true)
+      return
+    }
+    if (action === 'copy-value') { copyText(el.dataset.value || '', el.dataset.msg || '已复制'); return }
+    if (action === 'copy-temp') { copyText(state.tempPassword, '临时密码已复制'); return }
+    if (action === 'goto-page') { goPage(Number(el.dataset.page)); return }
+    if (action === 'audit-filter') { setAuditFilter(el.dataset.value || ''); return }
+    if (action === 'user-detail') { openUserDrawer(el.dataset.username); return }
+    if (action === 'user-op') { startUserOp(el.dataset.op, el.dataset.username); return }
+    if (action === 'device-delete') { confirmDeviceDelete(el.dataset.id, el.dataset.name); return }
+    if (action === 'shortid-delete') { confirmShortIdDelete(el.dataset.shortid, el.dataset.name); return }
+  }
+
+  function onDocumentInput(e) {
+    var t = e.target
+    if (!t) return
+    if (t.id === 'login-totp') {
+      if (state.loginMode === 'recovery') {
+        // 恢复码：只保留 0-9 / A-Z，满 4 位自动加分隔符（后端也接受无分隔符的写法）。
+        var clean = t.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 8)
+        var formatted = clean.length > 4 ? clean.slice(0, 4) + '-' + clean.slice(4) : clean
+        if (t.value !== formatted) t.value = formatted
+        if (!state.lockTimer) setLoginError('')
+        return
+      }
+      var digits = t.value.replace(/\D/g, '').slice(0, 6)
+      if (t.value !== digits) t.value = digits
+      if (!state.lockTimer) setLoginError('')
+      return
+    }
+    if (t.id === 'login-password') {
+      if (!state.lockTimer) setLoginError('')
+      return
+    }
+    if (t.id === 'login-captcha') {
+      // 验证码自动大写、只保留字母数字，最多 6 位。
+      var upper = String(t.value || '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 6)
+      if (t.value !== upper) t.value = upper
+      if (!state.lockTimer) setLoginError('')
+      return
+    }
+    if (t.id === 'new-password') {
+      updatePwStrength()
+      var ok = document.getElementById('password-success')
+      if (ok) ok.hidden = true
+      return
+    }
+    if (t.dataset && t.dataset.search) {
+      var key = t.dataset.search
+      var value = t.value
+      var ps = state.pages[key]
+      if (!ps) return
+      debounceTimer(key, function () {
+        ps.q = value.trim()
+        ps.page = 1
+        if (state.route === key) reloadList(key)
+      }, 280)
+    }
+  }
+
+  function onDocumentSubmit(e) {
+    if (!e.target) return
+    if (e.target.id === 'login-form') { handleLoginSubmit(e); return }
+    if (e.target.id === 'password-form') { handlePasswordSubmit(e); return }
+  }
+
+  function onDocumentKeydown(e) {
+    if (e.key !== 'Escape') return
+    var modalRoot = document.getElementById('modal-root')
+    if (modalRoot && modalRoot.children.length) {
+      var overlay = modalRoot.querySelector('.modal-overlay')
+      if (overlay && overlay.dataset.locked === '1') return
+      closeModal(true)
+      return
+    }
+    var drawerRoot = document.getElementById('drawer-root')
+    if (drawerRoot && drawerRoot.children.length) { closeDrawer(true); return }
+    var sb = document.getElementById('sidebar')
+    if (sb && sb.classList.contains('open')) closeSidebar()
+  }
+
+  // =========================================================================
+  // 启动
+  // =========================================================================
+  async function boot() {
+    var yearEl = document.getElementById('login-year')
+    if (yearEl) yearEl.textContent = String(new Date().getFullYear())
+    $all('[data-icon]').forEach(function (el) { el.innerHTML = icon(el.dataset.icon) })
+    document.addEventListener('click', onDocumentClick)
+    document.addEventListener('input', onDocumentInput)
+    document.addEventListener('submit', onDocumentSubmit)
+    document.addEventListener('keydown', onDocumentKeydown)
+    window.addEventListener('hashchange', function () { if (state.entered) onHashChange() })
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && state.entered && state.route === 'dashboard') loadDashboard(true)
+    })
+    try {
+      var me = await api('/me', { allow401: true })
+      if (me && me.username) { await enterApp(me); return }
+    } catch (e) {
+      // 未登录或网络异常都回到登录页
+    }
+    showLogin()
+  }
+
+  boot()
+})()
+</script>
+</body>
+</html>

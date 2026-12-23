@@ -1,31 +1,21 @@
-# SealDesk security policy
+# TailDesk 安全策略
 
-This repository is maintained independently of RustDesk. Do not send SealDesk
-credentials or fork-specific vulnerability reports to RustDesk's support inbox.
+本仓库独立维护，与 RustDesk 无关。不要把 TailDesk 的凭据或漏洞报告发给 RustDesk 的支持邮箱。
 
-## Private reports
+## 私下报告
 
-Use [GitHub private vulnerability reporting](https://github.com/runseal-labs/sealdesk/security/advisories/new)
-when it is enabled for this repository. If that form is unavailable, contact a
-repository maintainer through the contact information on their GitHub profile
-to arrange a private channel before sharing exploit details or private data.
-There is no separate SealDesk security email address or guaranteed response SLA
-published at present.
+本仓库开启的情况下，请用 [GitHub 私密漏洞报告](https://github.com/muduge/TailDesk/security/advisories/new)。
+如果那个入口不可用，请通过仓库维护者 GitHub 主页上的联系方式先约一个私密渠道，再分享漏洞细节或隐私数据。
+目前没有单独的安全邮箱，也不承诺响应时限。
 
-Include the affected source revision/build, operating systems, connection path
-(Tailcat, encrypted LAN, or RustDesk-compatible direct IP), impact, and minimal
-reproduction steps. Replace addresses, passwords, keys, and identifiable
-screenshots with synthetic values.
+报告里请带上：受影响的源码版本/构建、操作系统、连接方式（Tailcat、加密局域网、或 RustDesk 兼容直连 IP）、影响、最小的复现步骤。
+地址、密码、密钥和可识别的截图请替换成假的。
 
-## Scope and credentials
+## 范围与凭据
 
-- SealDesk's own transports require encryption. RustDesk-compatible direct-IP
-  sessions are unencrypted and explicitly identified.
-- Pairing codes and `tc...` addresses are credentials. Never attach them to a
-  public issue. QR expiry is an import check, not server-side revocation.
-- Android signing material must remain outside the checkout.
-- Reports for unmodified upstream behavior may also need coordination with
-  RustDesk, but fork-specific triage starts here.
+- TailDesk 自己的传输都要求加密；RustDesk 兼容直连是**不加密**的，并且界面会明确标注。
+- 配对码和 `tc...` 地址属于凭据，不要贴到公开 issue。二维码过期只是导入时的检查，不是服务端吊销。
+- Android 签名材料必须放在仓库外。
+- 上游原样行为的报告可能还需要和 RustDesk 协调，但这个 fork 自己的排查从这里开始。
 
-Only the latest source revision is actively maintained during the alpha phase.
-No bug-bounty program or support for old alpha builds is promised.
+目前只维护最新的源码版本；没有漏洞赏金计划，也不承诺支持旧版本。

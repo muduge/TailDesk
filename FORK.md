@@ -1,6 +1,6 @@
-# Maintaining the SealDesk fork
+# Maintaining the TailDesk fork
 
-SealDesk is an independent RustDesk fork focused on user-initiated remote
+TailDesk is an independent RustDesk fork focused on user-initiated remote
 desktop sessions. It retains the session, permissions, codecs, input, clipboard,
 and file-transfer implementation where used. It replaces the RustDesk ID-server
 connection path with Tailcat pairing and restores limited discovery/direct-IP
@@ -8,25 +8,27 @@ interoperability.
 
 ## Product boundary
 
-- Public/Internet connections use `tc...` addresses and `SEALDESK:` pairing
+- Public/Internet connections use `tc...` addresses and `TAILDESK:` pairing
   codes over Tailcat's encrypted direct or DERP transport.
-- SealDesk local discovery and direct transport work without Internet access,
+- TailDesk local discovery and direct transport work without Internet access,
   with signed key exchange, encrypted sessions, and host approval.
 - Hosts may remember controller keys and permissions and later revoke them.
 - Original RustDesk peers use their existing discovery/direct-IP protocol and
   password or click authorization. These compatibility sessions are unencrypted
-  and explicitly identified. SealDesk encrypted-handshake failures do not fall
+  and explicitly identified. TailDesk encrypted-handshake failures do not fall
   back to the legacy protocol.
 - Both direct protocols share TCP 21118. The listener binds only this host's
   private IPv4 (10/8, 172.16/12, 192.168/16) and IPv6 ULA addresses, and only
   while sharing is on. It does not fall back to 0.0.0.0 or ::. Discovery
   remains private-IPv4 UDP 21119. `enable-lan-discovery` and `direct-server`
   control discovery replies and the TCP listener. Plaintext RustDesk
-  compatibility is off unless `sealdesk-rustdesk-compat` is `Y`.
+  compatibility is off unless `rustdesk-compat` is `Y`.
 - Incoming sessions are accepted only while sharing is enabled. Linux has no
   installed systemd daemon, autostart, or tray process.
-- RustDesk hbbs/hbbr registration and relay, account synchronization, and address
-  books are outside this fork's supported product scope.
+- RustDesk hbbs/hbbr registration and relay are outside this fork's supported
+  product scope. TailDesk has its own cloud account, device sync, short IDs and
+  address book (see `cloud/cf-worker/`); they are unrelated to RustDesk's
+  official account or address book.
 
 The Tailcat service key is stored in local application configuration. Do not
 describe it as rotating on every launch. Reset the address explicitly when
@@ -39,7 +41,7 @@ revoking it; normal stop/start is a lifecycle action, not credential revocation.
 | `libs/tailcat-ffi/` | Go encrypted networking and C ABI |
 | `src/tailcat.rs`, `src/tailcat/` | Rust transport, pairing, local channel authentication, lifecycle, recovery |
 | `src/lan.rs` | Discovery, signed encrypted direct transport, shared-port protocol selection |
-| `flutter/lib/**/sealdesk_*` | Pairing, scanner, discovery, and host/controller UI |
+| `flutter/lib/desktop/cloud/`、`flutter/lib/desktop/ui/`、`flutter/lib/common/widgets/session_*.dart` | 云端账号 / 短 ID / 设备列表 / 会话 UI 与 TailDesk 品牌改造 |
 | `libs/base/src/config/keys.rs` | Shared configuration option names |
 | `build.rs`, `build.py`, platform packaging | Native transport integration, branding, application lifecycle |
 
@@ -52,7 +54,7 @@ a transport feature was removed.
 
 The original baseline is upstream RustDesk 1.5.1:
 `e910029f510fc9738424984eb3c1e7c63ede0d2a` (local tag `upstream/1.5.1`).
-SealDesk's product version and retained peer-protocol version are independent.
+TailDesk's product version and retained peer-protocol version are independent.
 
 Review upstream security, codec, and platform changes individually. Preserve
 authorship and `cherry picked from` provenance; do not merge removed ID/account
@@ -89,5 +91,5 @@ See [BUILDING.md](BUILDING.md) for the supported build recipe and
 A successful library build does not establish GUI, mobile-device, or cross-NAT
 acceptance. Keep those results tied to the tested platform and source revision.
 
-The maintained SealDesk guides are [README.md](README.md) and
+The maintained TailDesk guides are [README.md](README.md) and
 [README.zh-CN.md](README.zh-CN.md).

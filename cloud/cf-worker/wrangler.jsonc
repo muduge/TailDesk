@@ -1,0 +1,31 @@
+// TailDesk Cloud - Cloudflare Workers 配置
+// 部署前把下面 d1_databases[0].database_id 换成 `wrangler d1 create taildesk-db` 输出的 id。
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "taildesk-cloud",
+  "main": "src/index.js",
+  "compatibility_date": "2025-01-01",
+  "observability": {
+    "enabled": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "taildesk-db",
+      "database_id": "8a55fd4c-24d0-4131-8188-8ca1da74a884"
+    }
+  ],
+  // 官网静态资源（index.html / icon.png / og-image.png）。
+  // /api/* 与 /download/* 没有对应文件，会回落到 Worker 处理。
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "none"
+  },
+  // 安装包放在 R2（25MB+，超过静态资源单文件 25MiB 上限），由 Worker 流式返回。
+  "r2_buckets": [
+    {
+      "binding": "DOWNLOADS",
+      "bucket_name": "taildesk-downloads"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-> **Inherited RustDesk policy translation.** For SealDesk's current reporting contact, use [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md).
+> **Inherited RustDesk policy translation.** For TailDesk's current reporting contact, use [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md).
 
 
 # 贡献者公约行为准则
