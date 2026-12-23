@@ -14,6 +14,20 @@ TailDesk 是我们自研的**远程桌面与协助工具**：把远程协助做�
 - **便携仅被控版**：单个 exe，免安装、零解压、零日志，放 U 盘即可给别人连
 - **多平台**：Windows x64、Android arm64、Linux x64
 
+## 数据边界：哪些走云端，哪些不走
+
+连接数据面是点对点的（WireGuard 加密），但**控制面默认由 TailDesk 托管的云端提供**（Cloudflare Worker，`https://taildesk.muduge.cc.cd`）：
+
+| 用途 | 默认去向 | 可以怎么换 |
+| --- | --- | --- |
+| 账号注册/登录、TOTP、地址簿、设备列表与在线心跳 | TailDesk 托管云端（源码 `cloud/cf-worker/` 在本仓库） | 把 `cloud/cf-worker` 部署到自己的 Cloudflare 账号，客户端填「云端基址」（`taildesk-cloud-url`）指向它 |
+| 9 位短 ID 的注册与解析 | 同上（需登录云端账号） | 同上 |
+| 打洞失败时的 DERP 中继 | tailcat 公共 DERP（`https://tailcat.dev/derpmap.json`），只转发密文 | 「中继设置」里填自己的 DERP map（见 [docs/DERP.md](docs/DERP.md)） |
+| 画面 / 键鼠 / 文件 / 终端 | 端到端 WireGuard，优先 P2P 直连 | — |
+| 二维码 / `TAILDESK:` 配对码 | 本地生成、本地解析（内含地址与密码），不经云端 | — |
+
+所以默认配置下，**账号、地址簿与设备元数据（设备的 `tc` 地址、名称、平台、最后在线时间）会经过 TailDesk 的托管云端**；只有把控制面与 DERP 都换成自己的，才是「数据不出自己的网络」。不登录云端账号时，用完整 `tc…` 地址、`TAILDESK:` 配对码或扫码连接，不需要云端。
+
 ## 下载
 
 官网：**https://taildesk.muduge.cc.cd**

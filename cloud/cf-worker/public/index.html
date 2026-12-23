@@ -1199,7 +1199,7 @@
                 <span class="feature-tag">AGPL-3.0</span>
               </div>
               <h3>开源，可自建</h3>
-              <p>TailDesk 在 RustDesk（AGPL-3.0）与 tailcat 基础上演进而来，是我们自己的项目：源码公开可审查（github.com/muduge/TailDesk）。云端控制面与中继可以自建，数据留在自己的网络里。</p>
+              <p>TailDesk 在 RustDesk（AGPL-3.0）与 tailcat 基础上演进而来，是我们自己的项目：源码公开可审查（github.com/muduge/TailDesk）。云端控制面（Cloudflare Worker）与中继（DERP）默认使用 TailDesk 托管与 tailcat 公共节点；两者都可以自建，换成自己的之后数据才留在自己的网络里。</p>
             </article>
           </div>
         </div>
@@ -1212,7 +1212,7 @@
         <div class="section-head center" data-reveal>
           <span class="kicker">上手</span>
           <h2 class="section-title" id="how-title">三步，从安装到看见对方的屏幕。</h2>
-          <p class="section-sub">整个过程不需要配置 VPN、端口映射或 ID 服务器。需要同步地址簿、开启 TOTP 时，再登录云端账号。</p>
+          <p class="section-sub">整个过程不需要配置 VPN、端口映射或 ID 服务器。同步地址簿、开启 TOTP、使用 9 位短 ID 时才需要登录云端账号（默认是 TailDesk 托管云端）。</p>
         </div>
         <div class="steps">
           <div data-reveal>
@@ -1340,7 +1340,7 @@
             <div class="security-copy">
               <span class="kicker">安全</span>
               <h2 class="section-title" id="security-title">连接可以很简单，<br class="br-desktop">防护不必复杂。</h2>
-              <p>数据面由 WireGuard 加密，DERP 中继只转发密文；是否放行由被控端的你决定，账号数据则留在你选择的控制面里。</p>
+              <p>数据面由 WireGuard 加密，DERP 中继只转发密文；是否放行由被控端的你决定。账号、地址簿与设备在线状态默认保存在 TailDesk 托管的云端（taildesk.muduge.cc.cd），可以换成自建控制面。</p>
               <div class="security-chips" aria-label="安全特性">
                 <span class="sec-chip"><svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>WireGuard</span>
                 <span class="sec-chip"><svg class="icon" aria-hidden="true"><use href="#i-lock"></use></svg>TOTP</span>
@@ -1375,8 +1375,8 @@
               <div data-reveal style="--reveal-delay:260ms">
                 <article class="sec-item">
                   <span class="sec-icon"><svg class="icon" aria-hidden="true"><use href="#i-server"></use></svg></span>
-                  <h3>数据留在自己的控制面</h3>
-                  <p>地址簿与设备在线状态保存在你使用的控制面；可以登录托管云端，也可以自建，让数据不出自己的网络。</p>
+                  <h3>控制面默认托管，也可以自建</h3>
+                  <p>默认情况下，账号、地址簿与设备在线状态保存在 TailDesk 托管的云端（taildesk.muduge.cc.cd）。把 cloud/cf-worker 部署到你自己的 Cloudflare 账号，并在客户端填上自己的云端基址，这些数据才只留在你自己的网络里。</p>
                 </article>
               </div>
             </div>
@@ -1549,14 +1549,14 @@
             <article class="about-card">
               <span class="about-k">03 · AGPL-3.0</span>
               <h3>开放与自建</h3>
-              <p>代码以 AGPL-3.0 许可开放，可以逐行审查；也可以自建控制面与中继，按自己的网络环境部署。</p>
+              <p>代码以 AGPL-3.0 许可开放，可以逐行审查；控制面与中继也能按自己的网络环境自建。</p>
             </article>
           </div>
         </div>
         <div class="selfhost" id="selfhost" data-reveal style="--reveal-delay:120ms">
           <div>
             <h3>想完全自己托管？</h3>
-            <p>把控制面部署到自己的服务器，接入自己的 DERP 中继，地址簿与设备状态就留在自己的网络里。部署方式与配置见 GitHub 仓库。</p>
+            <p>默认连接用 TailDesk 托管云端与 tailcat 公共 DERP（只转发密文）。要完全自托管：把 cloud/cf-worker 部署到自己的 Cloudflare 账号，在客户端填自己的云端基址，再在「中继设置」里换成自己的 DERP map —— 地址簿、设备状态与中继流量才只留在自己的网络里。说明见 GitHub 仓库 cloud/cf-worker/README.md 与 docs/DERP.md。</p>
           </div>
           <a class="btn btn-ghost" href="https://github.com/muduge/TailDesk" target="_blank" rel="noopener noreferrer">
             查看自建说明
