@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../../common/taildesk_http.dart';
 import 'package:taildesk/models/platform_model.dart';
 
 /// 本地选项 key（与项目既有约定一致：都用 `bind.mainGetLocalOption` 读写）。
@@ -349,19 +350,20 @@ class TailDeskCloudApi extends ChangeNotifier {
     http.Response response;
     try {
       final Future<http.Response> pending;
+      final client = tailDeskCloudClient;
       switch (method) {
         case 'GET':
-          pending = http.get(uri, headers: headers);
+          pending = client.get(uri, headers: headers);
           break;
         case 'POST':
-          pending = http.post(
+          pending = client.post(
             uri,
             headers: headers,
             body: jsonEncode(body ?? const <String, dynamic>{}),
           );
           break;
         case 'DELETE':
-          pending = http.delete(uri, headers: headers);
+          pending = client.delete(uri, headers: headers);
           break;
         default:
           throw ArgumentError('unsupported method: $method');

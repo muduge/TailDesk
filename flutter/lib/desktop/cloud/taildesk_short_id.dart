@@ -19,6 +19,7 @@ import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import '../../common/taildesk_http.dart';
 
 import '../../common/taildesk_short_id_format.dart';
 import '../../models/platform_model.dart';
@@ -317,7 +318,7 @@ class TailDeskShortId extends ChangeNotifier {
       _claiming = true;
       notifyListeners();
       try {
-        final response = await http
+        final response = await tailDeskCloudClient
             .post(
               Uri.parse('$base/api/shortid/claim'),
               headers: <String, String>{
@@ -474,7 +475,7 @@ class TailDeskShortId extends ChangeNotifier {
     }
     http.Response response;
     try {
-      response = await http.get(
+          response = await tailDeskCloudClient.get(
         uri,
         headers: const <String, String>{'Accept': 'application/json'},
       ).timeout(_requestTimeout);
