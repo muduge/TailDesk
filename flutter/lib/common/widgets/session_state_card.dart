@@ -179,7 +179,8 @@ class SessionStateCard extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 subtitle!,
-                maxLines: 2,
+                // 断线原因往往比较长，之前 2 行会把关键信息截断；放宽到 6 行。
+                maxLines: 6,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: c.subText,

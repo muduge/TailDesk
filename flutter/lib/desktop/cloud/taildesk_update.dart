@@ -69,7 +69,12 @@ class TailDeskUpdate extends ChangeNotifier {
         base = base.substring(0, base.length - 1);
       }
       final platform = currentPlatform();
-      final uri = Uri.parse('$base/api/update/latest?platform=$platform');
+      // 当前版本本身是预发布（如 1.0.0-beta.1）时，显式带 channel=beta 接收后续 beta；
+      // 稳定版用户不带，服务端只返回稳定版，避免被推送到 beta。
+      final current = (await bind.mainGetVersion()).trim();
+      final channel = current.contains('-') ? '&channel=beta' : '';
+      final uri =
+          Uri.parse('$base/api/update/latest?platform=$platform$channel');
       final response = await http
           .get(uri, headers: const {'Accept': 'application/json'})
           .timeout(_timeout);
@@ -95,7 +100,6 @@ class TailDeskUpdate extends ChangeNotifier {
       if (version.isEmpty || url.isEmpty) {
         throw Exception('bad update payload');
       }
-      final current = (await bind.mainGetVersion()).trim();
       checkedAt = DateTime.now();
       if (isNewer(version, current)) {
         latestVersion = version;

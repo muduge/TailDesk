@@ -31,8 +31,12 @@ extern "C" HANDLE open_session_wallpaper(DWORD session)
         if (path.size() > 2 && path[1] == L':' && ImpersonateLoggedOnUser(token)) {
             file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE |
                 FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-            if (!RevertToSelf())
-                std::terminate();
+            if (!RevertToSelf()) {
+                // 不要 std::terminate：那会让整个被控端服务进程崩溃、断掉所有会话。
+                // 这次壁纸读取失败即可。
+                CloseHandle(file);
+                file = INVALID_HANDLE_VALUE;
+            }
         }
     }
     CloseHandle(token);

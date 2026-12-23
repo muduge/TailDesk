@@ -656,23 +656,33 @@ pub async fn connect(addr: &str, timeout_ms: u64) -> ResultType<hbb_common::Stre
 
     let addr = addr.to_owned();
     let token = transport::local_token();
-    let local = spawn_blocking(move || forward(&addr, timeout_ms, &token)).await??;
-    let address = local.0.to_str()?;
-    let mut stream = timeout(Duration::from_secs(5), TcpStream::connect(address)).await??;
-    stream.set_nodelay(true)?;
-    timeout(Duration::from_secs(1), stream.write_all(&token)).await??;
-    let mut acknowledgement = [0];
-    timeout(
-        Duration::from_secs(2),
-        stream.read_exact(&mut acknowledgement),
-    )
-    .await??;
-    if acknowledgement != [1] {
-        bail!("Local tailcat forward rejected authentication");
+    // 整个建连（Go forward + 本地 TCP + token 握手）受同一个 timeout_ms 预算约束：
+    // 以前只限了 Go 的 forward，后面的 connect/write/read 各自另有 5s+1s+2s，
+    // 最坏总耗时能到 ~26s，超过调用方 18s 的语义。
+    let total = Duration::from_millis(timeout_ms.max(1));
+    let fut = async move {
+        let local = spawn_blocking(move || forward(&addr, timeout_ms, &token)).await??;
+        let address = local.0.to_str()?;
+        let mut stream = timeout(Duration::from_secs(5), TcpStream::connect(address)).await??;
+        stream.set_nodelay(true)?;
+        timeout(Duration::from_secs(1), stream.write_all(&token)).await??;
+        let mut acknowledgement = [0];
+        timeout(
+            Duration::from_secs(2),
+            stream.read_exact(&mut acknowledgement),
+        )
+        .await??;
+        if acknowledgement != [1] {
+            bail!("Local tailcat forward rejected authentication");
+        }
+        let local_addr = stream.local_addr()?;
+        log::info!("tailcat tunnel ready");
+        Ok(hbb_common::Stream::from(stream, local_addr))
+    };
+    match timeout(total, fut).await {
+        Ok(result) => result,
+        Err(_) => bail!("tailcat connect timed out after {} ms", timeout_ms),
     }
-    let local_addr = stream.local_addr()?;
-    log::info!("tailcat tunnel ready");
-    Ok(hbb_common::Stream::from(stream, local_addr))
 }
 
 #[cfg(test)]

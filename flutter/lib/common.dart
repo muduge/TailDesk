@@ -1377,9 +1377,10 @@ String translateMsgboxText(String text) {
   }
   List<String> words = text.split(' ');
   if (words.length > 1 && words[0].endsWith('_tip')) {
-    words[0] = translate(words[0]);
-    final rest = text.substring(words[0].length + 1);
-    return '${words[0]} ${translate(rest)}';
+    // 用原文的 key 长度切 remaining，不能用译文长度（中文译文长度不同会错位/越界）。
+    final key = words[0];
+    final rest = text.substring(key.length + 1);
+    return '${translate(key)} ${translate(rest)}';
   }
   return translate(text);
 }

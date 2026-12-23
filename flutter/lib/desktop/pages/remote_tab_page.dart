@@ -202,7 +202,8 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
 
   /// Ctrl+Alt+Shift+C 开关控制中心；Esc 关闭（先于远端按键转发）。
   bool _handleSessionKeyEvent(KeyEvent event) {
-    if (event is KeyUpEvent) return false;
+    // 只认 KeyDownEvent：按住不放的 KeyRepeatEvent 会反复开关控制中心。
+    if (event is! KeyDownEvent) return false;
     final hk = HardwareKeyboard.instance;
     final ctrl = hk.isControlPressed;
     final alt = hk.isAltPressed;

@@ -264,8 +264,11 @@ class _SessionSwitchRowState extends State<SessionSwitchRow> {
       onTap: widget.onChanged == null
           ? null
           : () {
-              setState(() => _value = !_value);
-              widget.onChanged!(!widget.value);
+              // 用本地 _value 取反，而不是旧 props 的 widget.value：
+              // 快速连点时两次会拿到同一个旧值，导致第二次操作被吞。
+              final next = !_value;
+              setState(() => _value = next);
+              widget.onChanged!(next);
             },
       child: Row(
         children: [

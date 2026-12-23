@@ -136,6 +136,13 @@ func fetchDERPMap(ctx context.Context, source, mode string) (*tailcfg.DERPMap, e
 // timeout, which must cover probing a dead home region plus a fallback relay.
 const clientStartupTimeout = 2 * startupTimeout
 
+// clientMapFetchTimeout caps the DERP map fetch during client-side relay
+// failover. The controller-side budget is: pinned probe (4s) + map fetch (4s)
+// + candidate probes (4s) = 12s, leaving ~6s of Rust's 18s CONNECT_TIMEOUT for
+// the actual tunnel handshake. Using startupTimeout (10s) here would consume
+// the whole 18s budget before the handshake even starts.
+const clientMapFetchTimeout = 4 * time.Second
+
 type clientRelayChoice struct {
 	pinned   *tailcfg.DERPRegion
 	chosen   *tailcfg.DERPRegion
@@ -194,17 +201,20 @@ func selectClientRelay(ctx context.Context, ci *tailcat.ConnInfo, source, mode s
 	choice.pinErr = err
 	logf("client pinned relay region %s unreachable: %v; probing other regions", regionLabel(pinned), err)
 	if ctx.Err() != nil {
-		return choice, err
+		return choice, transportError(ctx, "DERP relay/bootstrap", ctx.Err())
 	}
 
 	if dm == nil {
-		mctx, mcancel := context.WithTimeout(ctx, startupTimeout)
+		mctx, mcancel := context.WithTimeout(ctx, clientMapFetchTimeout)
 		var mapErr error
 		dm, mapErr = fetchDERPMap(mctx, source, mode)
 		mcancel()
 		if mapErr != nil {
 			logf("client relay failover: DERP map fetch failed: %v", mapErr)
-			return choice, err
+			if ctx.Err() != nil {
+				return choice, transportError(ctx, "DERP relay/bootstrap", ctx.Err())
+			}
+			return choice, mapErr
 		}
 	}
 	if canonical := canonicalDERPRegion(dm, pinned); canonical != nil {
@@ -228,7 +238,7 @@ func selectClientRelay(ctx context.Context, ci *tailcat.ConnInfo, source, mode s
 	}
 	results := probeRegions(ctx, candidates, identity)
 	if ctx.Err() != nil {
-		return choice, err
+		return choice, transportError(ctx, "DERP relay/bootstrap", ctx.Err())
 	}
 	reachable := make([]regionProbeResult, 0, len(results))
 	for _, res := range results {
@@ -241,6 +251,9 @@ func selectClientRelay(ctx context.Context, ci *tailcat.ConnInfo, source, mode s
 	}
 	if len(reachable) == 0 {
 		logf("client relay failover: no reachable alternative region")
+		if ctx.Err() != nil {
+			return choice, transportError(ctx, "DERP relay/bootstrap", ctx.Err())
+		}
 		return choice, err
 	}
 	sort.Slice(reachable, func(i, j int) bool {

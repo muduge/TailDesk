@@ -1932,7 +1932,14 @@ impl Connection {
         msg_out.set_login_response(res);
         self.send(msg_out).await;
         #[cfg(windows)]
-        if sub_service && self.is_remote() && self.lr.request_wallpaper {
+        if sub_service
+            && self.is_remote()
+            && self.lr.request_wallpaper
+            // 隐私模式下不能把真实桌面壁纸（可能是个人照片）发给主控；
+            // 只读观看（disable_keyboard + disable_clipboard 都被置位）时也不发。
+            && !crate::privacy_mode::is_in_privacy_mode()
+            && !(self.disable_keyboard && self.disable_clipboard)
+        {
             let mut sender = self.inner.clone();
             tokio::spawn(async move {
                 if let Some(preview) = crate::platform::desktop_wallpaper_preview().await {

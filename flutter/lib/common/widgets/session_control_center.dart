@@ -139,12 +139,22 @@ class _SessionControlCenterBodyState extends State<SessionControlCenterBody> {
   void initState() {
     super.initState();
     _future = _buildContent();
+    // 质量监视数据 / 录屏状态是 ChangeNotifier，不监听的话「连接质量」和
+    // 「录屏」会永远停在打开那一刻的快照。
+    widget.ffi.qualityMonitorModel.addListener(_onLiveModelChanged);
+    widget.ffi.recordingModel.addListener(_onLiveModelChanged);
   }
 
   @override
   void didUpdateWidget(covariant SessionControlCenterBody oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.ffi != widget.ffi || oldWidget.id != widget.id) {
+      if (oldWidget.ffi != widget.ffi) {
+        oldWidget.ffi.qualityMonitorModel.removeListener(_onLiveModelChanged);
+        oldWidget.ffi.recordingModel.removeListener(_onLiveModelChanged);
+        widget.ffi.qualityMonitorModel.addListener(_onLiveModelChanged);
+        widget.ffi.recordingModel.addListener(_onLiveModelChanged);
+      }
       _future = _buildContent();
     }
   }
@@ -152,7 +162,18 @@ class _SessionControlCenterBodyState extends State<SessionControlCenterBody> {
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    widget.ffi.qualityMonitorModel.removeListener(_onLiveModelChanged);
+    widget.ffi.recordingModel.removeListener(_onLiveModelChanged);
     super.dispose();
+  }
+
+  /// 质量数据或录屏状态变化时，刷新当前正在显示的相关分组（节流到 _scheduleRefresh）。
+  void _onLiveModelChanged() {
+    if (!mounted) return;
+    if (_group == SessionControlGroup.connection ||
+        _group == SessionControlGroup.session) {
+      _scheduleRefresh();
+    }
   }
 
   /// 交互后延迟重拉一次分组内容，把乐观 UI 对齐回会话真实状态。
@@ -408,6 +429,8 @@ class _SessionControlCenterBodyState extends State<SessionControlCenterBody> {
     } else {
       openMonitorInTheSameTab(display, widget.ffi, pi);
     }
+    // 单选行是本地乐观状态；切换后重拉一次，让未选中的行取消高亮。
+    _scheduleRefresh();
   }
 
   // --------------------------------------------------------------- 画质
@@ -454,7 +477,11 @@ class _SessionControlCenterBodyState extends State<SessionControlCenterBody> {
                     TextStyle(fontSize: 11.5, color: SessionColors.text)),
           ),
           SessionSegmented<String>(
-            options: codecs.map((m) => (m.value, _textOf(m.child))).toList(),
+            // 只展示真正可选的编码；不可用的（onChanged==null）放进来会被点亮却发不出去。
+            options: codecs
+                .where((m) => m.onChanged != null)
+                .map((m) => (m.value, _textOf(m.child)))
+                .toList(),
             value: selected.isEmpty ? null : selected.first,
             onChanged: (v) {
               for (final m in codecs) {
@@ -597,17 +624,11 @@ class _SessionControlCenterBodyState extends State<SessionControlCenterBody> {
         value: !muted,
         height: widget.rowHeight,
         onChanged: perms['audio'] != false
-            ? (v) => bind.sessionToggleOption(
-                sessionId: _sid, value: 'disable-audio')
-            : null,
-      ),
-      SessionSwitchRow(
-        label: '静音',
-        value: muted,
-        height: widget.rowHeight,
-        onChanged: perms['audio'] != false
-            ? (v) => bind.sessionToggleOption(
-                sessionId: _sid, value: 'disable-audio')
+            ? (v) {
+                bind.sessionToggleOption(
+                    sessionId: _sid, value: 'disable-audio');
+                _scheduleRefresh();
+              }
             : null,
       ),
       const SessionDivider(),
@@ -884,7 +905,11 @@ class _SessionControlCenterBodyState extends State<SessionControlCenterBody> {
         icon: recording ? Icons.stop_circle_outlined : Icons.videocam_outlined,
         danger: recording,
         active: recording,
-        onTap: () => ffi.recordingModel.toggle(),
+        onTap: () {
+          ffi.recordingModel.toggle();
+          // recordingModel 变化也会触发 _onLiveModelChanged；这里再兜底刷新一次。
+          _scheduleRefresh();
+        },
       ),
     ];
     // 文件传输 / 摄像头 / 终端 / 端口映射 / 重启 / 刷新 / 截图 / 锁屏 等。
